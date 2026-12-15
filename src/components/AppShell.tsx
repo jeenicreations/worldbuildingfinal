@@ -264,11 +264,11 @@ export const AppShell: React.FC<AppShellProps> = ({
               <button
                 type="button"
                 onClick={() => handleNavigate('sheets-settings')}
-                title={dbSyncMessage || 'MongoDB + Express Backend Synced'}
+                title={dbSyncMessage || 'Express + Firebase API Backend Synced'}
                 className="hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-bold border cursor-pointer bg-emerald-500/18 text-emerald-200 border-emerald-400/40 hover:bg-emerald-500/28"
               >
                 <Database className="h-3.5 w-3.5" />
-                MongoDB ✓
+                API DB ✓
               </button>
             )}
 

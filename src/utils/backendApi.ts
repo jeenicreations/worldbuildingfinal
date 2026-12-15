@@ -4,10 +4,19 @@ const API_BASE = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '');
 
 export interface BackendHealth {
   ok: boolean;
+  service?: string;
+  activeBackend?: 'firebase' | 'mongodb' | 'none';
+  firebaseConfigured?: boolean;
+  firebaseConnected?: boolean;
+  firebaseAdminConfigured?: boolean;
+  firebaseProjectId?: string;
+  firebaseMode?: 'admin' | 'client-sdk' | string;
+  firebaseError?: string | null;
   mongoConfigured: boolean;
   mongoConnected: boolean;
   dbName: string | null;
   error: string | null;
+  timestamp?: string;
 }
 
 export async function fetchBackendHealth(): Promise<BackendHealth | null> {
@@ -22,6 +31,8 @@ export async function fetchBackendHealth(): Promise<BackendHealth | null> {
 
 export async function fetchStoreFromBackend(): Promise<{
   ok: boolean;
+  backend?: string;
+  projectId?: string;
   store?: AppDataStore;
   code?: string;
   error?: string;
@@ -32,7 +43,12 @@ export async function fetchStoreFromBackend(): Promise<{
     if (!res.ok || !data.ok) {
       return { ok: false, code: data.code, error: data.error || `HTTP ${res.status}` };
     }
-    return { ok: true, store: data.store as AppDataStore };
+    return {
+      ok: true,
+      backend: data.backend,
+      projectId: data.projectId,
+      store: data.store as AppDataStore,
+    };
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : 'Network error' };
   }
@@ -40,6 +56,7 @@ export async function fetchStoreFromBackend(): Promise<{
 
 export async function pushStoreToBackend(store: AppDataStore): Promise<{
   ok: boolean;
+  backend?: string;
   syncedAt?: string;
   code?: string;
   error?: string;
@@ -54,7 +71,7 @@ export async function pushStoreToBackend(store: AppDataStore): Promise<{
     if (!res.ok || !data.ok) {
       return { ok: false, code: data.code, error: data.error || `HTTP ${res.status}` };
     }
-    return { ok: true, syncedAt: data.syncedAt };
+    return { ok: true, backend: data.backend, syncedAt: data.syncedAt };
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : 'Network error' };
   }

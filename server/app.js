@@ -3,6 +3,14 @@ import express from 'express';
 import mongoose from 'mongoose';
 import { connectDB, isMongoConfigured, isMongoConnected } from './db.js';
 import {
+  FIREBASE_CONFIG,
+  checkFirebaseBackendHealth,
+  classifyFirebaseError,
+  isFirebaseAdminConfigured,
+  readFullStoreFromFirebaseBackend,
+  writeFullStoreToFirebaseBackend,
+} from './firebaseBackend.js';
+import {
   AppMetaModel,
   AttendanceRosterModel,
   DailyAttendanceModel,
@@ -30,7 +38,7 @@ app.use(
 );
 app.use(express.json({ limit: '15mb' }));
 
-// Health endpoint (does not fail even if MongoDB is offline)
+// Health endpoint reporting Firebase Firestore + optional MongoDB status
 app.get('/api/health', async (_req, res) => {
   const configured = isMongoConfigured();
   let connected = isMongoConnected();
@@ -45,37 +53,32 @@ app.get('/api/health', async (_req, res) => {
     }
   }
 
+  const fb = await checkFirebaseBackendHealth();
+  const activeBackend = fb.connected
+    ? fb.mode === 'admin'
+      ? 'firebase-admin'
+      : 'firebase-sdk'
+    : connected
+    ? 'mongodb'
+    : 'firebase-offline';
+
   res.json({
     ok: true,
     service: 'worldbuilding-payments-api',
+    activeBackend,
+    firebaseConfigured: fb.configured,
+    firebaseConnected: fb.connected,
+    firebaseAdminConfigured: isFirebaseAdminConfigured(),
+    firebaseProjectId: fb.projectId,
+    firebaseMode: fb.mode,
+    firebaseError: fb.error,
     mongoConfigured: configured,
     mongoConnected: connected,
-    dbName: connected ? mongoose.connection.name : null,
-    error,
+    dbName: fb.connected ? fb.projectId : connected ? mongoose.connection.name : null,
+    error: error || fb.error,
     timestamp: new Date().toISOString(),
   });
 });
-
-// Middleware ensuring MongoDB connection for data endpoints
-async function requireDB(_req, res, next) {
-  if (!isMongoConfigured()) {
-    return res.status(503).json({
-      ok: false,
-      code: 'MONGO_NOT_CONFIGURED',
-      error: 'MONGODB_URI is not set in environment variables.',
-    });
-  }
-  try {
-    await connectDB();
-    return next();
-  } catch (err) {
-    return res.status(503).json({
-      ok: false,
-      code: 'MONGO_CONNECTION_FAILED',
-      error: err instanceof Error ? err.message : 'Failed to connect to MongoDB.',
-    });
-  }
-}
 
 async function readFullStoreFromMongo() {
   const [
@@ -206,152 +209,217 @@ async function syncCompoundCollection(Model, docs, keyA, keyB) {
   }
 }
 
-// GET full 2026 store from MongoDB
-app.get('/api/store', requireDB, async (_req, res) => {
-  try {
-    const store = await readFullStoreFromMongo();
-    res.json({ ok: true, store });
-  } catch (err) {
-    console.error('GET /api/store failed:', err);
-    res.status(500).json({ ok: false, error: err instanceof Error ? err.message : String(err) });
+async function writeFullStoreToMongo(body) {
+  const dailyEarningDocs = [];
+  for (const [employeeId, dateMap] of Object.entries(body.dailyEarnings || {})) {
+    for (const [isoDate, amount] of Object.entries(dateMap || {})) {
+      if (Number(amount) > 0) {
+        dailyEarningDocs.push({ employeeId, isoDate, amount: Number(amount) });
+      }
+    }
   }
-});
 
-// PUT full 2026 store into MongoDB collections
-app.put('/api/store', requireDB, async (req, res) => {
-  try {
-    const body = req.body;
-    if (!body || typeof body !== 'object' || !Array.isArray(body.staffProfiles)) {
-      return res.status(400).json({ ok: false, error: 'Invalid store payload.' });
-    }
-
-    const dailyEarningDocs = [];
-    for (const [employeeId, dateMap] of Object.entries(body.dailyEarnings || {})) {
-      for (const [isoDate, amount] of Object.entries(dateMap || {})) {
-        if (Number(amount) > 0) {
-          dailyEarningDocs.push({ employeeId, isoDate, amount: Number(amount) });
-        }
+  const dailyIncentiveDocs = [];
+  for (const [employeeId, dateMap] of Object.entries(body.dailyIncentives || {})) {
+    for (const [isoDate, amount] of Object.entries(dateMap || {})) {
+      if (Number(amount) > 0) {
+        dailyIncentiveDocs.push({ employeeId, isoDate, amount: Number(amount) });
       }
     }
-
-    const dailyIncentiveDocs = [];
-    for (const [employeeId, dateMap] of Object.entries(body.dailyIncentives || {})) {
-      for (const [isoDate, amount] of Object.entries(dateMap || {})) {
-        if (Number(amount) > 0) {
-          dailyIncentiveDocs.push({ employeeId, isoDate, amount: Number(amount) });
-        }
-      }
-    }
-
-    const dailyVideoDocs = [];
-    for (const [editorId, dateMap] of Object.entries(body.dailyVideos || {})) {
-      for (const [isoDate, count] of Object.entries(dateMap || {})) {
-        if (Number(count) > 0) {
-          dailyVideoDocs.push({ editorId, isoDate, count: Number(count) });
-        }
-      }
-    }
-
-    const dailyAttendanceDocs = [];
-    for (const [staffId, dateMap] of Object.entries(body.dailyAttendance || {})) {
-      for (const [isoDate, rec] of Object.entries(dateMap || {})) {
-        if (typeof rec === 'string') {
-          dailyAttendanceDocs.push({
-            staffId: String(staffId),
-            isoDate,
-            status: rec === 'Absent' ? 'Absent' : 'Present',
-          });
-        } else if (rec && typeof rec === 'object' && rec.status) {
-          dailyAttendanceDocs.push({
-            staffId: String(staffId),
-            isoDate,
-            status: rec.status === 'Absent' ? 'Absent' : 'Present',
-            ...(rec.checkInTime ? { checkInTime: rec.checkInTime } : {}),
-            ...(rec.checkInPhoto ? { checkInPhoto: rec.checkInPhoto } : {}),
-            ...(rec.checkInTimestamp ? { checkInTimestamp: rec.checkInTimestamp } : {}),
-            ...(rec.checkInMethod ? { checkInMethod: rec.checkInMethod } : {}),
-            ...(rec.checkOutTime ? { checkOutTime: rec.checkOutTime } : {}),
-            ...(rec.checkOutPhoto ? { checkOutPhoto: rec.checkOutPhoto } : {}),
-            ...(rec.checkOutTimestamp ? { checkOutTimestamp: rec.checkOutTimestamp } : {}),
-            ...(rec.checkOutMethod ? { checkOutMethod: rec.checkOutMethod } : {}),
-            ...(rec.totalDuration ? { totalDuration: rec.totalDuration } : {}),
-          });
-        }
-      }
-    }
-
-    await Promise.all([
-      syncKeyedCollection(StaffProfileModel, body.staffProfiles || [], 'id'),
-      syncKeyedCollection(EarningsEmployeeModel, body.earningsRoster || [], 'id'),
-      syncCompoundCollection(DailyEarningModel, dailyEarningDocs, 'employeeId', 'isoDate'),
-      syncCompoundCollection(DailyIncentiveModel, dailyIncentiveDocs, 'employeeId', 'isoDate'),
-      syncKeyedCollection(EditorProfileModel, body.editorsRoster || [], 'id'),
-      syncCompoundCollection(DailyVideoModel, dailyVideoDocs, 'editorId', 'isoDate'),
-      syncKeyedCollection(AttendanceRosterModel, body.attendanceRoster || [], 'staffId'),
-      syncCompoundCollection(DailyAttendanceModel, dailyAttendanceDocs, 'staffId', 'isoDate'),
-      syncKeyedCollection(SalaryPayoutModel, body.salaryPayouts || [], 'id'),
-      syncKeyedCollection(OldEmployeeModel, body.oldEmployees || [], 'archiveId'),
-      syncKeyedCollection(RecentlyDeletedModel, body.recentlyDeleted || [], 'deleteId'),
-      AppMetaModel.findOneAndUpdate(
-        { key: 'main' },
-        {
-          key: 'main',
-          version: 1,
-          idSequenceCounter: Number(body.idSequenceCounter || 0),
-          settings: body.settings || {},
-          updatedAt: new Date().toISOString(),
-        },
-        { upsert: true, new: true }
-      ),
-    ]);
-
-    res.json({ ok: true, syncedAt: new Date().toISOString() });
-  } catch (err) {
-    console.error('PUT /api/store failed:', err);
-    res.status(500).json({ ok: false, error: err instanceof Error ? err.message : String(err) });
   }
-});
 
-// Individual REST resource routes for direct API access & inspection
-app.get('/api/staff', requireDB, async (_req, res) => {
-  const items = await StaffProfileModel.find({}, { _id: 0 }).sort({ id: 1 }).lean();
-  res.json({ ok: true, items });
-});
+  const dailyVideoDocs = [];
+  for (const [editorId, dateMap] of Object.entries(body.dailyVideos || {})) {
+    for (const [isoDate, count] of Object.entries(dateMap || {})) {
+      if (Number(count) > 0) {
+        dailyVideoDocs.push({ editorId, isoDate, count: Number(count) });
+      }
+    }
+  }
 
-app.get('/api/earnings', requireDB, async (_req, res) => {
-  const [roster, daily] = await Promise.all([
-    EarningsEmployeeModel.find({}, { _id: 0 }).lean(),
-    DailyEarningModel.find({}, { _id: 0 }).lean(),
+  const dailyAttendanceDocs = [];
+  for (const [staffId, dateMap] of Object.entries(body.dailyAttendance || {})) {
+    for (const [isoDate, rec] of Object.entries(dateMap || {})) {
+      if (typeof rec === 'string') {
+        dailyAttendanceDocs.push({
+          staffId: String(staffId),
+          isoDate,
+          status: rec === 'Absent' ? 'Absent' : 'Present',
+        });
+      } else if (rec && typeof rec === 'object' && rec.status) {
+        dailyAttendanceDocs.push({
+          staffId: String(staffId),
+          isoDate,
+          status: rec.status === 'Absent' ? 'Absent' : 'Present',
+          ...(rec.checkInTime ? { checkInTime: rec.checkInTime } : {}),
+          ...(rec.checkInPhoto ? { checkInPhoto: rec.checkInPhoto } : {}),
+          ...(rec.checkInTimestamp ? { checkInTimestamp: rec.checkInTimestamp } : {}),
+          ...(rec.checkInMethod ? { checkInMethod: rec.checkInMethod } : {}),
+          ...(rec.checkOutTime ? { checkOutTime: rec.checkOutTime } : {}),
+          ...(rec.checkOutPhoto ? { checkOutPhoto: rec.checkOutPhoto } : {}),
+          ...(rec.checkOutTimestamp ? { checkOutTimestamp: rec.checkOutTimestamp } : {}),
+          ...(rec.checkOutMethod ? { checkOutMethod: rec.checkOutMethod } : {}),
+          ...(rec.totalDuration ? { totalDuration: rec.totalDuration } : {}),
+        });
+      }
+    }
+  }
+
+  await Promise.all([
+    syncKeyedCollection(StaffProfileModel, body.staffProfiles || [], 'id'),
+    syncKeyedCollection(EarningsEmployeeModel, body.earningsRoster || [], 'id'),
+    syncCompoundCollection(DailyEarningModel, dailyEarningDocs, 'employeeId', 'isoDate'),
+    syncCompoundCollection(DailyIncentiveModel, dailyIncentiveDocs, 'employeeId', 'isoDate'),
+    syncKeyedCollection(EditorProfileModel, body.editorsRoster || [], 'id'),
+    syncCompoundCollection(DailyVideoModel, dailyVideoDocs, 'editorId', 'isoDate'),
+    syncKeyedCollection(AttendanceRosterModel, body.attendanceRoster || [], 'staffId'),
+    syncCompoundCollection(DailyAttendanceModel, dailyAttendanceDocs, 'staffId', 'isoDate'),
+    syncKeyedCollection(SalaryPayoutModel, body.salaryPayouts || [], 'id'),
+    syncKeyedCollection(OldEmployeeModel, body.oldEmployees || [], 'archiveId'),
+    syncKeyedCollection(RecentlyDeletedModel, body.recentlyDeleted || [], 'deleteId'),
+    AppMetaModel.findOneAndUpdate(
+      { key: 'main' },
+      {
+        key: 'main',
+        version: 1,
+        idSequenceCounter: Number(body.idSequenceCounter || 0),
+        settings: body.settings || {},
+        updatedAt: new Date().toISOString(),
+      },
+      { upsert: true, new: true }
+    ),
   ]);
-  res.json({ ok: true, roster, daily });
+}
+
+async function loadUnifiedBackendStore() {
+  // Primary: Firebase Firestore backend (srikanthmentneo)
+  try {
+    const fb = await readFullStoreFromFirebaseBackend();
+    return { ok: true, backend: `firebase-${fb.mode}`, store: fb.store };
+  } catch (fbErr) {
+    const classified = classifyFirebaseError(fbErr);
+    // Fallback to MongoDB if configured
+    if (isMongoConfigured()) {
+      try {
+        await connectDB();
+        const store = await readFullStoreFromMongo();
+        return { ok: true, backend: 'mongodb', store };
+      } catch (mongoErr) {
+        return {
+          ok: false,
+          code: classified.code,
+          error: `${classified.message} | MongoDB fallback failed: ${
+            mongoErr instanceof Error ? mongoErr.message : String(mongoErr)
+          }`,
+        };
+      }
+    }
+    return {
+      ok: false,
+      code: classified.code,
+      error: classified.message,
+    };
+  }
+}
+
+// GET full 2026 store (Firebase Firestore backend + optional MongoDB fallback)
+app.get('/api/store', async (_req, res) => {
+  const result = await loadUnifiedBackendStore();
+  if (!result.ok) {
+    return res.status(503).json({ ok: false, code: result.code, error: result.error });
+  }
+  return res.json({
+    ok: true,
+    backend: result.backend,
+    projectId: FIREBASE_CONFIG.projectId,
+    store: result.store,
+  });
 });
 
-app.get('/api/incentives', requireDB, async (_req, res) => {
-  const items = await DailyIncentiveModel.find({}, { _id: 0 }).lean();
-  res.json({ ok: true, items });
+// PUT full 2026 store into Firebase Firestore (and MongoDB if configured)
+app.put('/api/store', async (req, res) => {
+  const body = req.body;
+  if (!body || typeof body !== 'object' || !Array.isArray(body.staffProfiles)) {
+    return res.status(400).json({ ok: false, error: 'Invalid store payload.' });
+  }
+
+  let firebaseResult = null;
+  let firebaseError = null;
+  try {
+    firebaseResult = await writeFullStoreToFirebaseBackend(body);
+  } catch (err) {
+    firebaseError = classifyFirebaseError(err);
+  }
+
+  let mongoSynced = false;
+  let mongoError = null;
+  if (isMongoConfigured()) {
+    try {
+      await connectDB();
+      await writeFullStoreToMongo(body);
+      mongoSynced = true;
+    } catch (err) {
+      mongoError = err instanceof Error ? err.message : String(err);
+    }
+  }
+
+  if (firebaseResult || mongoSynced) {
+    return res.json({
+      ok: true,
+      backend: firebaseResult ? `firebase-${firebaseResult.mode}` : 'mongodb',
+      firebaseProjectId: FIREBASE_CONFIG.projectId,
+      writesCount: firebaseResult?.writesCount ?? 0,
+      mongoSynced,
+      syncedAt: new Date().toISOString(),
+    });
+  }
+
+  return res.status(503).json({
+    ok: false,
+    code: firebaseError?.code || 'DB_WRITE_FAILED',
+    error: firebaseError?.message || mongoError || 'Failed to save store to Firebase or MongoDB.',
+  });
 });
 
-app.get('/api/attendance', requireDB, async (_req, res) => {
-  const [roster, daily] = await Promise.all([
-    AttendanceRosterModel.find({}, { _id: 0 }).sort({ staffId: 1 }).lean(),
-    DailyAttendanceModel.find({}, { _id: 0 }).lean(),
-  ]);
-  res.json({ ok: true, roster, daily });
-});
+// Individual REST resource routes backed by unified Firebase / MongoDB store
+async function withUnifiedStore(res, selector) {
+  const result = await loadUnifiedBackendStore();
+  if (!result.ok) {
+    return res.status(503).json({ ok: false, code: result.code, error: result.error });
+  }
+  return res.json({ ok: true, backend: result.backend, ...selector(result.store) });
+}
 
-app.get('/api/payouts', requireDB, async (_req, res) => {
-  const items = await SalaryPayoutModel.find({}, { _id: 0 }).sort({ date: -1 }).lean();
-  res.json({ ok: true, items });
-});
+app.get('/api/staff', async (_req, res) =>
+  withUnifiedStore(res, (s) => ({ items: s.staffProfiles }))
+);
 
-app.get('/api/old-employees', requireDB, async (_req, res) => {
-  const items = await OldEmployeeModel.find({}, { _id: 0 }).lean();
-  res.json({ ok: true, items });
-});
+app.get('/api/earnings', async (_req, res) =>
+  withUnifiedStore(res, (s) => ({ roster: s.earningsRoster, daily: s.dailyEarnings }))
+);
 
-app.get('/api/recently-deleted', requireDB, async (_req, res) => {
-  const items = await RecentlyDeletedModel.find({}, { _id: 0 }).sort({ deletedAt: -1 }).lean();
-  res.json({ ok: true, items });
-});
+app.get('/api/incentives', async (_req, res) =>
+  withUnifiedStore(res, (s) => ({ items: s.dailyIncentives }))
+);
+
+app.get('/api/editors', async (_req, res) =>
+  withUnifiedStore(res, (s) => ({ roster: s.editorsRoster, daily: s.dailyVideos }))
+);
+
+app.get('/api/attendance', async (_req, res) =>
+  withUnifiedStore(res, (s) => ({ roster: s.attendanceRoster, daily: s.dailyAttendance }))
+);
+
+app.get('/api/payouts', async (_req, res) =>
+  withUnifiedStore(res, (s) => ({ items: s.salaryPayouts }))
+);
+
+app.get('/api/old-employees', async (_req, res) =>
+  withUnifiedStore(res, (s) => ({ items: s.oldEmployees }))
+);
+
+app.get('/api/recently-deleted', async (_req, res) =>
+  withUnifiedStore(res, (s) => ({ items: s.recentlyDeleted }))
+);
 
 export default app;

@@ -221,12 +221,15 @@ export function useAppStore(isUnlocked = true) {
     }
   }, [store]);
 
-  // Initial MongoDB hydration (pull remote store if non-empty; otherwise push local store if non-empty)
+  // Initial Express Backend DB hydration (Firebase Firestore primary + optional MongoDB fallback)
   useEffect(() => {
     let cancelled = false;
     (async () => {
       const res = await fetchStoreFromBackend();
       if (cancelled) return;
+
+      const backendLabel =
+        res.backend === 'mongodb' ? 'MongoDB Backend' : 'Firebase Backend';
 
       if (res.ok && res.store) {
         const remoteHasData = storeHasDomainData(res.store);
@@ -234,28 +237,36 @@ export function useAppStore(isUnlocked = true) {
 
         if (remoteHasData) {
           skipNextDbPushRef.current = true;
-          setStore(res.store);
+          setStore((prev) => mergeStoresByUpdatedAt(prev, res.store!));
           setDbSyncStatus('synced');
-          setDbSyncMessage('Loaded from MongoDB');
+          setDbSyncMessage(`Connected to ${backendLabel}`);
         } else if (localHasData) {
           setDbSyncStatus('syncing');
           const pushRes = await pushStoreToBackend(store);
           if (!cancelled) {
             if (pushRes.ok) {
               setDbSyncStatus('synced');
-              setDbSyncMessage('Migrated local data to MongoDB');
+              setDbSyncMessage(`Migrated local data to ${backendLabel}`);
+            } else if (pushRes.code === 'FIREBASE_PERMISSION_DENIED') {
+              setDbSyncStatus('not-configured');
+              setDbSyncMessage(
+                pushRes.error || 'Firebase backend permission denied — check Rules or Service Account'
+              );
             } else {
               setDbSyncStatus('error');
-              setDbSyncMessage(pushRes.error || 'Failed to push local data to MongoDB');
+              setDbSyncMessage(pushRes.error || `Failed to push local data to ${backendLabel}`);
             }
           }
         } else {
           setDbSyncStatus('synced');
-          setDbSyncMessage('Connected to MongoDB');
+          setDbSyncMessage(`Connected to ${backendLabel}`);
         }
-      } else if (res.code === 'MONGO_NOT_CONFIGURED') {
+      } else if (res.code === 'MONGO_NOT_CONFIGURED' || res.code === 'FIREBASE_PERMISSION_DENIED') {
         setDbSyncStatus('not-configured');
-        setDbSyncMessage(res.error || 'MONGODB_URI not configured');
+        setDbSyncMessage(
+          res.error ||
+            'Backend Firebase needs Firestore Rules or FIREBASE_SERVICE_ACCOUNT_JSON'
+        );
       } else {
         setDbSyncStatus('offline');
         setDbSyncMessage(res.error || 'Backend server offline — using localStorage');
@@ -270,7 +281,7 @@ export function useAppStore(isUnlocked = true) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // 500ms debounced MongoDB auto-sync on any state change after initial hydration
+  // 500ms debounced Express Firebase/MongoDB auto-sync on any state change after initial hydration
   useEffect(() => {
     if (!dbReadyRef.current) return;
     if (skipNextDbPushRef.current) {
@@ -288,13 +299,20 @@ export function useAppStore(isUnlocked = true) {
       const res = await pushStoreToBackend(store);
       if (res.ok) {
         setDbSyncStatus('synced');
-        setDbSyncMessage('Saved to MongoDB');
-      } else if (res.code === 'MONGO_NOT_CONFIGURED') {
+        setDbSyncMessage(
+          res.backend === 'mongodb'
+            ? 'Saved via Express MongoDB API'
+            : 'Saved via Express Firebase API'
+        );
+      } else if (res.code === 'MONGO_NOT_CONFIGURED' || res.code === 'FIREBASE_PERMISSION_DENIED') {
         setDbSyncStatus('not-configured');
-        setDbSyncMessage(res.error || 'MONGODB_URI not configured');
+        setDbSyncMessage(
+          res.error ||
+            'Backend Firebase needs Firestore Rules or FIREBASE_SERVICE_ACCOUNT_JSON'
+        );
       } else {
         setDbSyncStatus('offline');
-        setDbSyncMessage(res.error || 'Could not reach Express/MongoDB backend');
+        setDbSyncMessage(res.error || 'Could not reach Express Firebase backend');
       }
     }, 500);
 
@@ -311,15 +329,17 @@ export function useAppStore(isUnlocked = true) {
     const res = await pushStoreToBackend(store);
     if (res.ok) {
       setDbSyncStatus('synced');
-      setDbSyncMessage('Synced to MongoDB');
-      return { ok: true, message: 'All 2026 records saved to MongoDB.' };
+      const label =
+        res.backend === 'mongodb' ? 'Express MongoDB Backend' : 'Express Firebase Backend';
+      setDbSyncMessage(`Synced via ${label}`);
+      return { ok: true, message: `All 2026 records saved via ${label}.` };
     }
-    if (res.code === 'MONGO_NOT_CONFIGURED') {
+    if (res.code === 'MONGO_NOT_CONFIGURED' || res.code === 'FIREBASE_PERMISSION_DENIED') {
       setDbSyncStatus('not-configured');
     } else {
       setDbSyncStatus('error');
     }
-    const msg = res.error || 'MongoDB sync failed.';
+    const msg = res.error || 'Backend Firebase sync failed.';
     setDbSyncMessage(msg);
     return { ok: false, message: msg };
   }, [store]);
@@ -329,17 +349,19 @@ export function useAppStore(isUnlocked = true) {
     const res = await fetchStoreFromBackend();
     if (res.ok && res.store) {
       skipNextDbPushRef.current = true;
-      setStore(res.store);
+      setStore((prev) => mergeStoresByUpdatedAt(prev, res.store!));
       setDbSyncStatus('synced');
-      setDbSyncMessage('Pulled fresh data from MongoDB');
-      return { ok: true, message: 'Loaded latest records from MongoDB.' };
+      const label =
+        res.backend === 'mongodb' ? 'Express MongoDB Backend' : 'Express Firebase Backend';
+      setDbSyncMessage(`Pulled fresh data from ${label}`);
+      return { ok: true, message: `Loaded latest records from ${label}.` };
     }
-    if (res.code === 'MONGO_NOT_CONFIGURED') {
+    if (res.code === 'MONGO_NOT_CONFIGURED' || res.code === 'FIREBASE_PERMISSION_DENIED') {
       setDbSyncStatus('not-configured');
     } else {
       setDbSyncStatus('error');
     }
-    const msg = res.error || 'Could not load from MongoDB.';
+    const msg = res.error || 'Could not load from Express Firebase backend.';
     setDbSyncMessage(msg);
     return { ok: false, message: msg };
   }, []);

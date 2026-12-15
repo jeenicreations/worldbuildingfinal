@@ -220,7 +220,7 @@ export const GoogleSheetsSettingsView: React.FC<GoogleSheetsSettingsViewProps> =
         </div>
       </div>
 
-      {/* Express + MongoDB Backend Card */}
+      {/* Express.js + Firebase Backend Card */}
       <div className="glass-card rounded-2xl p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
@@ -229,10 +229,11 @@ export const GoogleSheetsSettingsView: React.FC<GoogleSheetsSettingsViewProps> =
             </div>
             <div>
               <h3 className="font-display font-bold neon-emerald text-sm sm:text-base">
-                Express.js + MongoDB Backend
+                Express.js + Firebase Backend Database
               </h3>
               <p className="text-xs text-slate-300">
-                Multi-device persistence via MongoDB collections (500ms auto-sync)
+                Server API persistence to Firebase Firestore (Project:{' '}
+                <code className="text-amber-200">srikanthmentneo</code>) + optional MongoDB mirror
               </p>
             </div>
           </div>
@@ -252,16 +253,16 @@ export const GoogleSheetsSettingsView: React.FC<GoogleSheetsSettingsViewProps> =
 
         <div className="p-3.5 rounded-xl glass-subcard text-xs text-slate-300 space-y-1">
           <div>
-            <strong className="text-white">Local Setup:</strong> Add{' '}
-            <code className="text-cyan-200">MONGODB_URI</code> to a{' '}
-            <code className="text-cyan-200">.env</code> file (see{' '}
-            <code className="text-cyan-200">.env.example</code>) and run{' '}
-            <code className="text-cyan-200">npm run dev:all</code>.
+            <strong className="text-white">Primary Firebase Backend:</strong> Connected directly
+            via <code className="text-cyan-200">/api/store</code> &amp; REST endpoints to
+            Firestore project <code className="text-amber-200">srikanthmentneo</code>.
           </div>
           <div>
-            <strong className="text-white">Vercel Production:</strong> Add{' '}
+            <strong className="text-white">Optional Production Admin Key:</strong> Set{' '}
+            <code className="text-cyan-200">FIREBASE_SERVICE_ACCOUNT_JSON</code> (recommended
+            when Firestore rules restrict public access) or optional{' '}
             <code className="text-cyan-200">MONGODB_URI</code> in{' '}
-            <em>Vercel Project Settings → Environment Variables</em> and redeploy.
+            <code className="text-cyan-200">.env</code> / <em>Vercel Environment Variables</em>.
           </div>
         </div>
 
@@ -275,20 +276,20 @@ export const GoogleSheetsSettingsView: React.FC<GoogleSheetsSettingsViewProps> =
                   ok: false,
                   text: 'Express backend unreachable. Start server or check Vercel /api/health.',
                 });
-              } else if (!health.mongoConfigured) {
+              } else if (health.firebaseConnected) {
                 setFeedback({
-                  ok: false,
-                  text: 'Express API is running, but MONGODB_URI is not set in environment variables.',
+                  ok: true,
+                  text: `Express + Firebase Connected ✓ (Project: ${health.firebaseProjectId || 'srikanthmentneo'}, Mode: ${health.firebaseMode || 'sdk'}${health.mongoConnected ? `, + MongoDB (${health.dbName})` : ''})`,
                 });
-              } else if (!health.mongoConnected) {
+              } else if (health.mongoConnected) {
                 setFeedback({
-                  ok: false,
-                  text: `MongoDB connection error: ${health.error || 'Unknown error'}`,
+                  ok: true,
+                  text: `Express + MongoDB Connected ✓ (Database: ${health.dbName || 'default'}; Firebase status: ${health.firebaseError || 'unavailable'})`,
                 });
               } else {
                 setFeedback({
-                  ok: true,
-                  text: `Express + MongoDB Connected ✓ (Database: ${health.dbName || 'default'})`,
+                  ok: false,
+                  text: `Express API online, database error: ${health.firebaseError || health.error || 'Check Firestore Rules or FIREBASE_SERVICE_ACCOUNT_JSON'}`,
                 });
               }
             }}
@@ -306,7 +307,7 @@ export const GoogleSheetsSettingsView: React.FC<GoogleSheetsSettingsViewProps> =
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-500/30 text-emerald-100 border border-emerald-300/50 hover:bg-emerald-500/45 cursor-pointer"
           >
             <RefreshCw className="h-3.5 w-3.5" />
-            Push Local Data to MongoDB
+            Push Data via Express Backend
           </button>
 
           <button
@@ -318,7 +319,7 @@ export const GoogleSheetsSettingsView: React.FC<GoogleSheetsSettingsViewProps> =
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-white/10 text-slate-200 border border-white/20 hover:bg-white/18 cursor-pointer"
           >
             <Download className="h-3.5 w-3.5" />
-            Pull Latest from MongoDB
+            Pull Latest from Express Backend
           </button>
         </div>
       </div>
