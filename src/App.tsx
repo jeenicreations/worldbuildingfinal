@@ -93,6 +93,11 @@ export default function App() {
     syncStatus,
     syncMessage,
     cloudHydrated,
+    firebaseStatus,
+    firebaseMessage,
+    syncFirebaseNow,
+    pullFromFirebaseNow,
+    testFirebaseNow,
     syncNow,
     pushSheetsFullNow,
     dbSyncStatus,
@@ -321,6 +326,8 @@ export default function App() {
       onSelectSection={setActiveSection}
       syncStatus={syncStatus}
       syncMessage={syncMessage}
+      firebaseStatus={firebaseStatus}
+      firebaseMessage={firebaseMessage}
       dbSyncStatus={dbSyncStatus}
       dbSyncMessage={dbSyncMessage}
       lastSyncedAt={store.settings.lastSyncedAt}
@@ -594,9 +601,14 @@ export default function App() {
         <GoogleSheetsSettingsView
           settings={store.settings}
           syncStatus={syncStatus}
+          firebaseStatus={firebaseStatus}
+          firebaseMessage={firebaseMessage}
           dbSyncStatus={dbSyncStatus}
           dbSyncMessage={dbSyncMessage}
           onUpdateSettings={updateSettings}
+          onSyncFirebaseNow={syncFirebaseNow}
+          onPullFromFirebase={pullFromFirebaseNow}
+          onTestFirebase={testFirebaseNow}
           onSyncNow={syncNow}
           onPushSheetsFullNow={pushSheetsFullNow}
           onSyncDbNow={syncDbNow}

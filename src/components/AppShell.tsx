@@ -28,6 +28,8 @@ interface AppShellProps {
   onSelectSection: (section: NavSection) => void;
   syncStatus: SyncStatus;
   syncMessage?: string;
+  firebaseStatus: DbSyncStatus;
+  firebaseMessage?: string;
   dbSyncStatus: DbSyncStatus;
   dbSyncMessage?: string;
   lastSyncedAt: string | null;
@@ -105,8 +107,8 @@ const NAV_ITEMS: NavItemConfig[] = [
   },
   {
     id: 'sheets-settings',
-    label: 'Google Sheets Backup Settings',
-    subtitle: '3s two-way sync & JSON backup',
+    label: 'Cloud DB & Backup Settings',
+    subtitle: 'Firebase Live DB, Sheets & JSON',
     glassClass: 'glass-indigo',
     icon: FileSpreadsheet,
   },
@@ -117,6 +119,8 @@ export const AppShell: React.FC<AppShellProps> = ({
   onSelectSection,
   syncStatus,
   syncMessage,
+  firebaseStatus,
+  firebaseMessage,
   dbSyncStatus,
   dbSyncMessage,
   lastSyncedAt,
@@ -222,38 +226,51 @@ export const AppShell: React.FC<AppShellProps> = ({
               <span className="hidden lg:inline">{soundOn ? 'Sound' : 'Muted'}</span>
             </button>
 
+            {/* Firebase Live Cloud Database Pill */}
             <button
               type="button"
               onClick={() => handleNavigate('sheets-settings')}
-              title={dbSyncMessage || 'MongoDB + Express Backend Status'}
+              title={firebaseMessage || 'Firebase Firestore Live Sync (srikanthmentneo)'}
               className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-bold border cursor-pointer transition-all ${
-                dbSyncStatus === 'synced'
-                  ? 'bg-emerald-500/18 text-emerald-200 border-emerald-400/40 hover:bg-emerald-500/28'
-                  : dbSyncStatus === 'syncing' || dbSyncStatus === 'checking'
-                  ? 'bg-cyan-500/18 text-cyan-200 border-cyan-400/40'
-                  : dbSyncStatus === 'not-configured'
-                  ? 'bg-amber-500/18 text-amber-200 border-amber-400/40 hover:bg-amber-500/28'
-                  : 'bg-white/8 text-slate-300 border-white/15 hover:bg-white/14'
+                firebaseStatus === 'synced'
+                  ? 'bg-emerald-500/20 text-emerald-100 border-emerald-400/50 hover:bg-emerald-500/30 shadow-[0_0_14px_-4px_rgba(0,255,157,0.55)]'
+                  : firebaseStatus === 'syncing' || firebaseStatus === 'checking'
+                  ? 'bg-amber-500/20 text-amber-100 border-amber-400/45'
+                  : firebaseStatus === 'error'
+                  ? 'bg-rose-500/22 text-rose-200 border-rose-400/45 hover:bg-rose-500/32'
+                  : 'bg-white/10 text-slate-300 border-white/18 hover:bg-white/16'
               }`}
             >
-              {dbSyncStatus === 'syncing' || dbSyncStatus === 'checking' ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              {firebaseStatus === 'syncing' || firebaseStatus === 'checking' ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-amber-300" />
               ) : (
-                <Database className="h-3.5 w-3.5" />
+                <Database className="h-3.5 w-3.5 text-emerald-300" />
               )}
               <span className="hidden md:inline">
-                {dbSyncStatus === 'synced'
-                  ? 'MongoDB Synced ✓'
-                  : dbSyncStatus === 'syncing'
-                  ? 'Saving DB...'
-                  : dbSyncStatus === 'checking'
-                  ? 'Connecting DB...'
-                  : dbSyncStatus === 'not-configured'
-                  ? 'Set MONGODB_URI'
-                  : 'Local Mode'}
+                {firebaseStatus === 'synced'
+                  ? 'Firebase Live ✓'
+                  : firebaseStatus === 'syncing'
+                  ? 'Saving Firebase...'
+                  : firebaseStatus === 'checking'
+                  ? 'Connecting Firebase...'
+                  : firebaseStatus === 'error'
+                  ? 'Firebase Setup'
+                  : 'Firebase Offline'}
               </span>
-              <span className="md:hidden">DB</span>
+              <span className="md:hidden">FB</span>
             </button>
+
+            {dbSyncStatus === 'synced' && (
+              <button
+                type="button"
+                onClick={() => handleNavigate('sheets-settings')}
+                title={dbSyncMessage || 'MongoDB + Express Backend Synced'}
+                className="hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-bold border cursor-pointer bg-emerald-500/18 text-emerald-200 border-emerald-400/40 hover:bg-emerald-500/28"
+              >
+                <Database className="h-3.5 w-3.5" />
+                MongoDB ✓
+              </button>
+            )}
 
             {syncStatus === 'synced' && (
               <span
@@ -288,25 +305,29 @@ export const AppShell: React.FC<AppShellProps> = ({
               </button>
             )}
 
-            {syncStatus === 'not-configured' ? (
+            {syncStatus === 'not-configured' && firebaseStatus !== 'synced' ? (
               <button
                 type="button"
                 onClick={() => handleNavigate('sheets-settings')}
                 className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full text-xs font-bold bg-indigo-500/22 text-indigo-100 border border-indigo-400/45 hover:bg-indigo-500/32 cursor-pointer"
               >
                 <RefreshCw className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">Connect Google Sheet</span>
-                <span className="sm:hidden">Sheet</span>
+                <span className="hidden sm:inline">Connect Cloud DB</span>
+                <span className="sm:hidden">Sync</span>
               </button>
             ) : (
               <button
                 type="button"
                 onClick={onSyncNow}
-                disabled={syncStatus === 'syncing'}
-                title="Sync Mobile & Laptop with Google Sheets now"
+                disabled={syncStatus === 'syncing' || firebaseStatus === 'syncing'}
+                title="Sync Mobile & Laptop with Firebase & Google Sheets now"
                 className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full text-xs font-bold bg-gradient-to-r from-cyan-500/80 to-violet-600/80 text-white border border-cyan-300/50 hover:brightness-110 shadow-[0_0_16px_-4px_rgba(0,245,255,0.6)] disabled:opacity-50 cursor-pointer"
               >
-                <RefreshCw className={`h-3.5 w-3.5 ${syncStatus === 'syncing' ? 'animate-spin' : ''}`} />
+                <RefreshCw
+                  className={`h-3.5 w-3.5 ${
+                    syncStatus === 'syncing' || firebaseStatus === 'syncing' ? 'animate-spin' : ''
+                  }`}
+                />
                 <span>Sync Now ↻</span>
               </button>
             )}
@@ -400,24 +421,24 @@ export const AppShell: React.FC<AppShellProps> = ({
 
       {/* Main Content Area */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 space-y-5">
-        {syncStatus === 'not-configured' && activeSection !== 'sheets-settings' && (
-          <div className="glass-accent-gold rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        {firebaseStatus === 'error' && activeSection !== 'sheets-settings' && (
+          <div className="glass-accent-magenta rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="min-w-0">
-              <div className="font-display text-xs sm:text-sm font-bold neon-gold">
-                CLOUD SYNC URL SETUP REQUIRED (SHARED MULTI-DEVICE SYNC)
+              <div className="font-display text-xs sm:text-sm font-bold neon-magenta">
+                FIREBASE FIRESTORE PERMISSIONS NOTICE (srikanthmentneo)
               </div>
               <p className="text-xs text-slate-200 mt-0.5">
-                <code className="text-amber-200">CLOUD_SYNC_URL</code> still contains the placeholder URL.
-                Paste your deployed Google Apps Script Web App URL once so Phone &amp; Laptop sync every 3 seconds.
+                {firebaseMessage ||
+                  'Check Firestore Database rules in Firebase Console so Mobile & Laptop sync in real time.'}
               </p>
             </div>
             <button
               type="button"
               onClick={() => handleNavigate('sheets-settings')}
-              className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-amber-500 to-orange-500 text-white border border-amber-300/60 shadow-[0_0_16px_-4px_rgba(255,215,0,0.65)] hover:brightness-110 cursor-pointer shrink-0"
+              className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-rose-500 to-amber-500 text-white border border-rose-300/60 hover:brightness-110 cursor-pointer shrink-0"
             >
-              <FileSpreadsheet className="h-3.5 w-3.5" />
-              Setup Cloud Sync URL
+              <Database className="h-3.5 w-3.5" />
+              Open Cloud DB Settings
             </button>
           </div>
         )}

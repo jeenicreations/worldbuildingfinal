@@ -35,6 +35,14 @@ import {
   isValidCloudSyncUrl,
   pushFullStateToSheets,
 } from '../utils/googleSheets';
+import {
+  FirestoreSnapshotCache,
+  createEmptyFirestoreCache,
+  fetchStoreFromFirebase,
+  pushStoreDiffToFirebase,
+  subscribeToFirebaseStore,
+  testFirebaseConnection,
+} from '../utils/firebaseDb';
 
 export const STORAGE_KEY = 'wb_payments_2026_v2';
 const LEGACY_STORAGE_KEY = 'wb_payments_2026_v1';
@@ -183,11 +191,17 @@ export function useAppStore(isUnlocked = true) {
   );
   const [syncMessage, setSyncMessage] = useState<string>('');
   const [cloudHydrated, setCloudHydrated] = useState<boolean>(false);
+  const [firebaseStatus, setFirebaseStatus] = useState<DbSyncStatus>('checking');
+  const [firebaseMessage, setFirebaseMessage] = useState<string>('Connecting to Firebase (srikanthmentneo)...');
   const [dbSyncStatus, setDbSyncStatus] = useState<DbSyncStatus>('checking');
   const [dbSyncMessage, setDbSyncMessage] = useState<string>('');
   const syncTimerRef = useRef<number | null>(null);
+  const firebaseTimerRef = useRef<number | null>(null);
   const dbTimerRef = useRef<number | null>(null);
   const storeRef = useRef<AppDataStore>(store);
+  const firebaseCacheRef = useRef<FirestoreSnapshotCache>(createEmptyFirestoreCache());
+  const firebaseReadyRef = useRef(false);
+  const skipNextFirebasePushRef = useRef(false);
   const dbReadyRef = useRef(false);
   const skipNextDbPushRef = useRef(false);
   const sheetsReadyRef = useRef(false);
@@ -334,12 +348,94 @@ export function useAppStore(isUnlocked = true) {
   useEffect(() => {
     if (!isUnlocked) return;
     let cancelled = false;
+
+    // 1. Firebase Firestore initial hydration + real-time multi-device listener
+    setFirebaseStatus('checking');
+    setFirebaseMessage('Connecting to Firebase (srikanthmentneo)...');
+    let unsubFirebase: (() => void) | null = null;
+
+    (async () => {
+      const fbRes = await fetchStoreFromFirebase(firebaseCacheRef.current);
+      if (cancelled) return;
+
+      if (fbRes.ok) {
+        if (fbRes.hasData && fbRes.state) {
+          const merged = mergeStoresByUpdatedAt(storeRef.current, fbRes.state);
+          if (getDomainFingerprint(merged) !== getDomainFingerprint(storeRef.current)) {
+            skipNextFirebasePushRef.current = true;
+            skipNextSheetsPushRef.current = true;
+            skipNextDbPushRef.current = true;
+            setStore(merged);
+          }
+          // Push any local-only updates into Firebase right away
+          const pushMerged = await pushStoreDiffToFirebase(merged, firebaseCacheRef.current);
+          if (!cancelled) {
+            if (pushMerged.ok) {
+              setFirebaseStatus('synced');
+              setFirebaseMessage('Firebase Live Synced (srikanthmentneo) ✓');
+            } else {
+              setFirebaseStatus(pushMerged.code === 'OFFLINE' ? 'offline' : 'error');
+              setFirebaseMessage(pushMerged.message);
+            }
+          }
+        } else if (storeHasDomainData(storeRef.current)) {
+          setFirebaseStatus('syncing');
+          const seedRes = await pushStoreDiffToFirebase(
+            storeRef.current,
+            firebaseCacheRef.current
+          );
+          if (!cancelled) {
+            if (seedRes.ok) {
+              setFirebaseStatus('synced');
+              setFirebaseMessage('Local data saved to Firebase Firestore ✓');
+            } else {
+              setFirebaseStatus(seedRes.code === 'OFFLINE' ? 'offline' : 'error');
+              setFirebaseMessage(seedRes.message);
+            }
+          }
+        } else {
+          setFirebaseStatus('synced');
+          setFirebaseMessage('Firebase Firestore Connected (srikanthmentneo) ✓');
+        }
+
+        firebaseReadyRef.current = true;
+        setCloudHydrated(true);
+
+        // Subscribe to real-time cross-device updates from Mobile <-> Laptop
+        unsubFirebase = subscribeToFirebaseStore(
+          firebaseCacheRef.current,
+          (remotePartial) => {
+            const merged = mergeStoresByUpdatedAt(storeRef.current, remotePartial);
+            if (getDomainFingerprint(merged) !== getDomainFingerprint(storeRef.current)) {
+              skipNextFirebasePushRef.current = true;
+              skipNextSheetsPushRef.current = true;
+              skipNextDbPushRef.current = true;
+              setStore(merged);
+            }
+            setFirebaseStatus('synced');
+            setFirebaseMessage('Firebase Live Synced ✓');
+          },
+          (code, message) => {
+            setFirebaseStatus(code === 'OFFLINE' ? 'offline' : 'error');
+            setFirebaseMessage(message);
+          }
+        );
+      } else {
+        firebaseReadyRef.current = true;
+        setFirebaseStatus(fbRes.code === 'OFFLINE' ? 'offline' : 'error');
+        setFirebaseMessage(fbRes.message);
+      }
+    })();
+
     const url = storeRef.current.settings.googleSheetsUrl.trim();
     if (!isValidCloudSyncUrl(url)) {
       sheetsReadyRef.current = true;
       setCloudHydrated(true);
       setSyncStatus('not-configured');
-      return;
+      return () => {
+        cancelled = true;
+        if (unsubFirebase) unsubFirebase();
+      };
     }
 
     (async () => {
@@ -382,8 +478,123 @@ export function useAppStore(isUnlocked = true) {
 
     return () => {
       cancelled = true;
+      if (unsubFirebase) unsubFirebase();
     };
   }, [isUnlocked]);
+
+  // 300ms Coalesced Real-Time Firebase Firestore Diff Push on any local edit
+  useEffect(() => {
+    if (!isUnlocked || !firebaseReadyRef.current) return;
+    if (skipNextFirebasePushRef.current) {
+      skipNextFirebasePushRef.current = false;
+      return;
+    }
+
+    if (firebaseTimerRef.current) {
+      window.clearTimeout(firebaseTimerRef.current);
+    }
+
+    setFirebaseStatus('syncing');
+    firebaseTimerRef.current = window.setTimeout(async () => {
+      const res = await pushStoreDiffToFirebase(storeRef.current, firebaseCacheRef.current);
+      if (res.ok) {
+        setFirebaseStatus('synced');
+        setFirebaseMessage('Firebase Live Synced ✓');
+      } else {
+        setFirebaseStatus(res.code === 'OFFLINE' ? 'offline' : 'error');
+        setFirebaseMessage(res.message);
+      }
+    }, 300);
+
+    return () => {
+      if (firebaseTimerRef.current) {
+        window.clearTimeout(firebaseTimerRef.current);
+      }
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    isUnlocked,
+    store.staffProfiles,
+    store.earningsRoster,
+    store.dailyEarnings,
+    store.dailyIncentives,
+    store.editorsRoster,
+    store.dailyVideos,
+    store.attendanceRoster,
+    store.dailyAttendance,
+    store.salaryPayouts,
+    store.oldEmployees,
+    store.recentlyDeleted,
+    store.tombstones,
+    store.idSequenceCounter,
+    store.settings.googleSheetsUrl,
+    store.settings.sheetTitle,
+    store.settings.autoSyncEnabled,
+  ]);
+
+  const syncFirebaseNow = useCallback(async (): Promise<{ ok: boolean; message: string }> => {
+    setFirebaseStatus('syncing');
+    const fbRes = await fetchStoreFromFirebase(firebaseCacheRef.current);
+    if (!fbRes.ok) {
+      setFirebaseStatus(fbRes.code === 'OFFLINE' ? 'offline' : 'error');
+      setFirebaseMessage(fbRes.message);
+      return { ok: false, message: fbRes.message };
+    }
+    const merged =
+      fbRes.hasData && fbRes.state
+        ? mergeStoresByUpdatedAt(storeRef.current, fbRes.state)
+        : storeRef.current;
+
+    if (getDomainFingerprint(merged) !== getDomainFingerprint(storeRef.current)) {
+      skipNextFirebasePushRef.current = true;
+      skipNextSheetsPushRef.current = true;
+      skipNextDbPushRef.current = true;
+      setStore(merged);
+    }
+
+    const pushRes = await pushStoreDiffToFirebase(merged, firebaseCacheRef.current);
+    if (pushRes.ok) {
+      setFirebaseStatus('synced');
+      setFirebaseMessage('Firebase Live Synced (srikanthmentneo) ✓');
+      return {
+        ok: true,
+        message: 'Two-way Firebase Firestore sync complete (Mobile ↔ Firebase ↔ Laptop) ✓',
+      };
+    }
+    setFirebaseStatus(pushRes.code === 'OFFLINE' ? 'offline' : 'error');
+    setFirebaseMessage(pushRes.message);
+    return { ok: false, message: pushRes.message };
+  }, []);
+
+  const pullFromFirebaseNow = useCallback(async (): Promise<{ ok: boolean; message: string }> => {
+    setFirebaseStatus('checking');
+    const fbRes = await fetchStoreFromFirebase(firebaseCacheRef.current);
+    if (!fbRes.ok) {
+      setFirebaseStatus(fbRes.code === 'OFFLINE' ? 'offline' : 'error');
+      setFirebaseMessage(fbRes.message);
+      return { ok: false, message: fbRes.message };
+    }
+    if (fbRes.hasData && fbRes.state) {
+      const merged = mergeStoresByUpdatedAt(storeRef.current, fbRes.state);
+      skipNextFirebasePushRef.current = true;
+      skipNextSheetsPushRef.current = true;
+      skipNextDbPushRef.current = true;
+      setStore(merged);
+      setFirebaseStatus('synced');
+      setFirebaseMessage('Pulled latest records from Firebase ✓');
+      return { ok: true, message: 'Loaded latest records from Firebase Firestore ✓' };
+    }
+    setFirebaseStatus('synced');
+    setFirebaseMessage('Firebase Firestore connected (empty)');
+    return { ok: true, message: 'Firebase Firestore connected (no remote records yet).' };
+  }, []);
+
+  const testFirebaseNow = useCallback(async (): Promise<{ ok: boolean; message: string }> => {
+    const res = await testFirebaseConnection();
+    setFirebaseStatus(res.ok ? 'synced' : res.code === 'OFFLINE' ? 'offline' : 'error');
+    setFirebaseMessage(res.message);
+    return { ok: res.ok, message: res.message };
+  }, []);
 
   // Live Cross-Device Polling (every 3 seconds + window focus / visibilitychange)
   useEffect(() => {
@@ -489,10 +700,13 @@ export function useAppStore(isUnlocked = true) {
 
   const syncNow = useCallback(
     async (testOnly = false): Promise<{ ok: boolean; message: string }> => {
+      // Always sync Firebase Firestore first
+      const fbSync = await syncFirebaseNow();
+
       const url = storeRef.current.settings.googleSheetsUrl.trim();
       if (!isValidCloudSyncUrl(url)) {
         setSyncStatus('not-configured');
-        return { ok: false, message: 'Please enter your Google Apps Script Web App URL first.' };
+        return fbSync;
       }
       setSyncStatus('syncing');
 
@@ -1925,6 +2139,11 @@ export function useAppStore(isUnlocked = true) {
     syncStatus,
     syncMessage,
     cloudHydrated,
+    firebaseStatus,
+    firebaseMessage,
+    syncFirebaseNow,
+    pullFromFirebaseNow,
+    testFirebaseNow,
     syncNow,
     pushSheetsFullNow,
     dbSyncStatus,

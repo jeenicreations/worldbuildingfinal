@@ -12,15 +12,21 @@ import {
 import { AppSettings, DbSyncStatus, SyncStatus } from '../types';
 import { fetchBackendHealth } from '../utils/backendApi';
 import { formatDateTimeIST } from '../utils/calendar2026';
+import { firebaseConfig } from '../utils/firebaseDb';
 import { CLOUD_SYNC_URL, isValidCloudSyncUrl } from '../utils/googleSheets';
 import APPS_SCRIPT_SNIPPET from '../../google-apps-script/Code.gs?raw';
 
 interface GoogleSheetsSettingsViewProps {
   settings: AppSettings;
   syncStatus: SyncStatus;
+  firebaseStatus: DbSyncStatus;
+  firebaseMessage?: string;
   dbSyncStatus: DbSyncStatus;
   dbSyncMessage?: string;
   onUpdateSettings: (partial: Partial<AppSettings>) => void;
+  onSyncFirebaseNow: () => Promise<{ ok: boolean; message: string }>;
+  onPullFromFirebase: () => Promise<{ ok: boolean; message: string }>;
+  onTestFirebase: () => Promise<{ ok: boolean; message: string }>;
   onSyncNow: (testOnly?: boolean) => Promise<{ ok: boolean; message: string }>;
   onPushSheetsFullNow: () => Promise<{ ok: boolean; message: string }>;
   onSyncDbNow: () => Promise<{ ok: boolean; message: string }>;
@@ -32,9 +38,14 @@ interface GoogleSheetsSettingsViewProps {
 export const GoogleSheetsSettingsView: React.FC<GoogleSheetsSettingsViewProps> = ({
   settings,
   syncStatus,
+  firebaseStatus,
+  firebaseMessage,
   dbSyncStatus,
   dbSyncMessage,
   onUpdateSettings,
+  onSyncFirebaseNow,
+  onPullFromFirebase,
+  onTestFirebase,
   onSyncNow,
   onPushSheetsFullNow,
   onSyncDbNow,
@@ -122,14 +133,90 @@ export const GoogleSheetsSettingsView: React.FC<GoogleSheetsSettingsViewProps> =
         </div>
         <div>
           <h2 className="font-display text-lg sm:text-xl font-bold neon-violet">
-            CLOUD SYNC, MONGODB &amp; JSON BACKUP
+            FIREBASE CLOUD DB, GOOGLE SHEETS &amp; JSON BACKUP
           </h2>
           <p className="text-sm text-slate-300 mt-1">
-            Bi-directional Google Sheets sync (<code className="text-cyan-200">3s</code> polling +{' '}
-            <code className="text-cyan-200">updatedAt</code> merge via{' '}
-            <code className="text-cyan-200">CLOUD_SYNC_URL</code>), Express/MongoDB backend (
-            <code className="text-cyan-200">/api/store</code>), and instant local cache.
+            Real-time multi-device sync via Firebase Firestore (<code className="text-emerald-200">{firebaseConfig.projectId}</code>), optional Google Sheets (<code className="text-cyan-200">3s</code> polling), Express/MongoDB, and portable JSON backup.
           </p>
+        </div>
+      </div>
+
+      {/* Firebase Firestore Cloud Database Card (Primary Real-Time Database) */}
+      <div className="glass-accent-emerald rounded-2xl p-6 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5">
+            <div className="h-9 w-9 rounded-xl bg-amber-500/25 border border-amber-300/50 text-amber-200 flex items-center justify-center">
+              <Database className="h-4 w-4" />
+            </div>
+            <div>
+              <h3 className="font-display font-bold neon-gold text-sm sm:text-base">
+                Firebase Cloud Firestore ({firebaseConfig.projectId})
+              </h3>
+              <p className="text-xs text-slate-200">
+                Real-time two-way sync across all phones, tablets &amp; laptops using Firestore collections
+              </p>
+            </div>
+          </div>
+
+          <span
+            className={`px-3 py-1 rounded-full text-xs font-bold border ${
+              firebaseStatus === 'synced'
+                ? 'bg-emerald-500/25 text-emerald-100 border-emerald-300/55'
+                : firebaseStatus === 'error'
+                ? 'bg-rose-500/25 text-rose-100 border-rose-300/55'
+                : 'bg-white/10 text-slate-100 border-white/25'
+            }`}
+          >
+            {firebaseMessage || firebaseStatus}
+          </span>
+        </div>
+
+        <div className="p-3.5 rounded-xl glass-subcard text-xs text-slate-300 space-y-1">
+          <div>
+            <strong className="text-white">Connected Project:</strong>{' '}
+            <code className="text-cyan-200">{firebaseConfig.projectId}</code> ({firebaseConfig.authDomain})
+          </div>
+          <div>
+            <strong className="text-white">Firestore Rules Note:</strong> Ensure{' '}
+            <code className="text-amber-200">Firestore Database → Rules</code> allows read &amp; write access (or Test Mode) so any unlocked browser stores and receives live changes.
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={async () => {
+              const res = await onTestFirebase();
+              setFeedback({ ok: res.ok, text: res.message });
+            }}
+            className="px-3.5 py-2 rounded-xl text-xs font-bold bg-white/15 text-white border border-white/25 hover:bg-white/22 cursor-pointer"
+          >
+            Test Firebase Connection
+          </button>
+
+          <button
+            type="button"
+            onClick={async () => {
+              const res = await onSyncFirebaseNow();
+              setFeedback({ ok: res.ok, text: res.message });
+            }}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-emerald-500 to-cyan-500 text-white border border-emerald-300/50 hover:brightness-110 cursor-pointer"
+          >
+            <RefreshCw className="h-3.5 w-3.5" />
+            Sync Now with Firebase
+          </button>
+
+          <button
+            type="button"
+            onClick={async () => {
+              const res = await onPullFromFirebase();
+              setFeedback({ ok: res.ok, text: res.message });
+            }}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-white/10 text-slate-100 border border-white/20 hover:bg-white/18 cursor-pointer"
+          >
+            <Download className="h-3.5 w-3.5" />
+            Pull Latest from Firebase
+          </button>
         </div>
       </div>
 
