@@ -1,0 +1,321 @@
+import React, { useMemo, useState } from 'react';
+import {
+  AlertTriangle,
+  Check,
+  CheckCircle2,
+  Copy,
+  ExternalLink,
+  Link2,
+  MessageCircle,
+  Search,
+  UserCheck,
+} from 'lucide-react';
+import { EmployeeBadge } from '../components/EmployeeBadge';
+import { StaffProfile } from '../types';
+import { cleanDigits, formatEmployeeDisplayName } from '../utils/format';
+
+interface OwnStaffAttendanceViewProps {
+  staffProfiles: StaffProfile[];
+  staffById: Map<number, StaffProfile>;
+  onOpenStaffProfile: (staffId: number) => void;
+}
+
+export const OwnStaffAttendanceView: React.FC<OwnStaffAttendanceViewProps> = ({
+  staffProfiles,
+  staffById,
+  onOpenStaffProfile,
+}) => {
+  const activeStaff = useMemo(
+    () => staffProfiles.filter((s) => s.status === 'active').sort((a, b) => a.id - b.id),
+    [staffProfiles]
+  );
+
+  const [staffIdInput, setStaffIdInput] = useState<string>(() =>
+    activeStaff.length > 0 ? String(activeStaff[0].id) : ''
+  );
+  const [search, setSearch] = useState('');
+  const [copiedId, setCopiedId] = useState<number | null>(null);
+
+  const parsedId = useMemo(() => {
+    const n = parseInt(staffIdInput.trim(), 10);
+    return Number.isFinite(n) && n > 0 ? n : null;
+  }, [staffIdInput]);
+
+  const matchedStaff = parsedId !== null ? staffById.get(parsedId) : undefined;
+
+  const buildLink = (id: number) => {
+    if (typeof window === 'undefined') return `/?empId=${id}`;
+    return `${window.location.origin}/?empId=${id}`;
+  };
+
+  const handleCopy = async (id: number) => {
+    const url = buildLink(id);
+    try {
+      await navigator.clipboard.writeText(url);
+    } catch {
+      // Fallback if clipboard blocked
+    }
+    setCopiedId(id);
+    window.setTimeout(() => setCopiedId((prev) => (prev === id ? null : prev)), 2500);
+  };
+
+  const buildWhatsAppHref = (staff: StaffProfile) => {
+    const url = buildLink(staff.id);
+    const digits = cleanDigits(staff.phone || '', 10);
+    const msg = encodeURIComponent(
+      `Hello ${staff.fullName}, here is your personal WORLDBUILDING Own Attendance & Portal Link (opens Front Camera + GPS verification): ${url}`
+    );
+    return digits.length === 10
+      ? `https://wa.me/91${digits}?text=${msg}`
+      : `https://wa.me/?text=${msg}`;
+  };
+
+  const filteredStaff = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return activeStaff.filter((s) => {
+      if (!q) return true;
+      return (
+        String(s.id) === q ||
+        `id #${s.id}`.includes(q) ||
+        s.fullName.toLowerCase().includes(q) ||
+        s.nickname.toLowerCase().includes(q) ||
+        (s.jobRole || '').toLowerCase().includes(q)
+      );
+    });
+  }, [activeStaff, search]);
+
+  return (
+    <div className="space-y-6">
+      {/* Header */}
+      <div>
+        <h2 className="font-display text-xl sm:text-2xl font-extrabold text-[#0F172A] tracking-tight flex items-center gap-2">
+          <Link2 className="h-6 w-6 text-emerald-600" />
+          Own Staff Attendance (ID-to-Link Generator)
+        </h2>
+        <p className="text-xs sm:text-sm text-slate-600 mt-1">
+          Enter any Staff ID (1, 2, 3...) to generate their private self-service link (?empId=...). Opening their link auto-launches their Front Camera + GPS verification with zero data leakage.
+        </p>
+      </div>
+
+      {/* ID-to-Link Lookup Generator Card */}
+      <div className="glass-card rounded-3xl p-5 sm:p-6 space-y-5 border border-emerald-200">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
+          <div>
+            <label
+              htmlFor="own-att-staff-id"
+              className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5"
+            >
+              Enter Staff ID (1, 2, 3...)
+            </label>
+            <input
+              id="own-att-staff-id"
+              type="text"
+              inputMode="numeric"
+              value={staffIdInput}
+              onChange={(e) => setStaffIdInput(cleanDigits(e.target.value, 6))}
+              placeholder="e.g., 1"
+              className="glass-input w-full px-4 py-3 rounded-2xl text-base font-extrabold tabular-nums"
+            />
+          </div>
+
+          <div className="md:col-span-2">
+            <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
+              Or Select Active Employee
+            </label>
+            <select
+              value={matchedStaff ? String(matchedStaff.id) : ''}
+              onChange={(e) => setStaffIdInput(e.target.value)}
+              className="glass-input w-full px-4 py-3 rounded-2xl text-sm font-semibold"
+            >
+              <option value="">-- Choose Employee from Staff Personal Details --</option>
+              {activeStaff.map((s) => (
+                <option key={s.id} value={String(s.id)}>
+                  ID #{s.id} — {formatEmployeeDisplayName(s.fullName, s.nickname)} ({s.jobRole || 'Staff'})
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        {/* Lookup Result */}
+        {matchedStaff ? (
+          <div className="p-4 sm:p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <EmployeeBadge
+                fullName={matchedStaff.fullName}
+                nickname={matchedStaff.nickname}
+                staffId={matchedStaff.id}
+                staffProfile={matchedStaff}
+                colorHex={matchedStaff.colorHex}
+                onOpenStaffProfile={onOpenStaffProfile}
+                extraTag={
+                  <span className="text-[11px] font-semibold text-slate-600">
+                    {matchedStaff.jobRole || 'Staff'} &bull; {matchedStaff.phone || 'No Phone'}
+                  </span>
+                }
+              />
+
+              {matchedStaff.facePhoto ? (
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 self-start sm:self-center">
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                  Reference Face Ready
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-800 border border-amber-300 self-start sm:self-center">
+                  <AlertTriangle className="h-3.5 w-3.5" />
+                  Upload Reference Face Photo in HR first
+                </span>
+              )}
+            </div>
+
+            <div className="p-3 rounded-xl bg-white border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="min-w-0">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                  Generated Personal Own-Attendance URL
+                </div>
+                <code className="text-xs sm:text-sm font-bold text-indigo-700 break-all">
+                  {buildLink(matchedStaff.id)}
+                </code>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => void handleCopy(matchedStaff.id)}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-[#0F172A] text-white hover:bg-slate-800 cursor-pointer"
+                >
+                  {copiedId === matchedStaff.id ? (
+                    <>
+                      <Check className="h-3.5 w-3.5 text-emerald-400" />
+                      Copied ✓
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="h-3.5 w-3.5" />
+                      Copy Link
+                    </>
+                  )}
+                </button>
+
+                <a
+                  href={buildWhatsAppHref(matchedStaff)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700"
+                >
+                  <MessageCircle className="h-3.5 w-3.5" />
+                  Share to WhatsApp
+                </a>
+
+                <a
+                  href={buildLink(matchedStaff.id)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 px-3 py-2 rounded-xl text-xs font-bold bg-sky-50 text-sky-800 border border-sky-200 hover:bg-sky-100"
+                >
+                  <ExternalLink className="h-3.5 w-3.5" />
+                  Open
+                </a>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-xs text-slate-600 flex items-center gap-2">
+            <UserCheck className="h-4 w-4 text-slate-500 shrink-0" />
+            <span>
+              {staffIdInput
+                ? `No active staff member found with ID #${staffIdInput}. Create the profile in Staff Personal Details first.`
+                : 'Enter a Staff ID above to auto-generate their personal attendance & earnings link.'}
+            </span>
+          </div>
+        )}
+      </div>
+
+      {/* Quick Directory of All Staff Attendance Links */}
+      <div className="space-y-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <h3 className="font-display text-base font-bold text-[#0F172A]">
+            All Active Staff Attendance Links ({filteredStaff.length})
+          </h3>
+          <div className="relative max-w-xs w-full">
+            <Search className="h-4 w-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search by ID #, Name, Role..."
+              className="glass-input w-full pl-9 pr-3 py-2 rounded-xl text-xs"
+            />
+          </div>
+        </div>
+
+        <div className="glass-card rounded-2xl overflow-hidden">
+          {filteredStaff.length === 0 ? (
+            <div className="p-10 text-center text-sm text-slate-600">
+              No active staff members found. Add staff in Staff Personal Details first.
+            </div>
+          ) : (
+            <div className="divide-y divide-slate-200">
+              {filteredStaff.map((staff) => (
+                <div
+                  key={staff.id}
+                  className="p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3 hover:bg-slate-50/80"
+                >
+                  <div className="min-w-0">
+                    <EmployeeBadge
+                      fullName={staff.fullName}
+                      nickname={staff.nickname}
+                      staffId={staff.id}
+                      staffProfile={staff}
+                      colorHex={staff.colorHex}
+                      onOpenStaffProfile={onOpenStaffProfile}
+                      size="sm"
+                      extraTag={
+                        <span className="text-[11px] font-semibold text-slate-600">
+                          {staff.jobRole || 'Staff'}
+                        </span>
+                      }
+                    />
+                    <div className="text-[11px] font-mono text-indigo-700 mt-1 truncate">
+                      {buildLink(staff.id)}
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => void handleCopy(staff.id)}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 text-[#0F172A] border border-slate-300 hover:bg-slate-200 cursor-pointer"
+                    >
+                      {copiedId === staff.id ? (
+                        <>
+                          <Check className="h-3.5 w-3.5 text-emerald-600" />
+                          Copied ✓
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="h-3.5 w-3.5" />
+                          Copy Link
+                        </>
+                      )}
+                    </button>
+
+                    <a
+                      href={buildWhatsAppHref(staff)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100"
+                    >
+                      <MessageCircle className="h-3.5 w-3.5" />
+                      WhatsApp
+                    </a>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};

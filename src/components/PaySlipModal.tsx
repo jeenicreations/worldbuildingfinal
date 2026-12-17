@@ -21,7 +21,7 @@ export const PaySlipModal: React.FC<PaySlipModalProps> = ({ paySlip, onClose }) 
   if (!paySlip) return null;
 
   const monthTitle = getMonthTitle2026(paySlip.monthKey);
-  const netPayable = paySlip.baseEarnings + paySlip.incentives - paySlip.deductionsOrExpenses;
+  const netPayable = paySlip.baseEarnings + paySlip.incentives;
 
   const handleNativeShare = async () => {
     const res = await sharePaySlipNative(paySlip);
@@ -96,14 +96,8 @@ export const PaySlipModal: React.FC<PaySlipModalProps> = ({ paySlip, onClose }) 
                 + {formatINR(paySlip.incentives)}
               </span>
             </div>
-            <div className="px-4 py-2.5 flex items-center justify-between">
-              <span className="text-slate-700 font-medium">Deductions / Staff Expenses</span>
-              <span className="font-bold text-amber-800 tabular-nums">
-                - {formatINR(paySlip.deductionsOrExpenses)}
-              </span>
-            </div>
             <div className="px-4 py-2.5 flex items-center justify-between bg-slate-50">
-              <span className="text-[#0F172A] font-bold">Net Earnable</span>
+              <span className="text-[#0F172A] font-bold">Combined Earned</span>
               <span className="font-extrabold text-[#0F172A] tabular-nums">
                 {formatINR(netPayable)}
               </span>

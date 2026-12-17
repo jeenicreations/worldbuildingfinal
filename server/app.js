@@ -159,7 +159,6 @@ async function readFullStoreFromMongo() {
     attendanceRoster,
     dailyAttendance,
     staffLiveRadar: meta?.staffLiveRadar || {},
-    expenses: [],
     salaryPayouts,
     oldEmployees,
     recentlyDeleted,

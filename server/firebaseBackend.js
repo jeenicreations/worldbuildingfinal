@@ -30,7 +30,6 @@ export const COLLECTIONS = {
   dailyVideos: 'wb_daily_videos',
   attendanceRoster: 'wb_attendance_roster',
   dailyAttendance: 'wb_daily_attendance',
-  expenses: 'wb_expenses',
   salaryPayouts: 'wb_salary_payouts',
   oldEmployees: 'wb_old_employees',
   recentlyDeleted: 'wb_recently_deleted',
@@ -158,9 +157,6 @@ export async function readFullStoreFromFirebaseBackend() {
   const attendanceRoster = Array.from(raw.get(COLLECTIONS.attendanceRoster)?.values() || []).sort(
     (a, b) => (a.staffId || 0) - (b.staffId || 0)
   );
-  const expenses = Array.from(raw.get(COLLECTIONS.expenses)?.values() || []).sort((a, b) =>
-    String(b.date || '').localeCompare(String(a.date || ''))
-  );
   const salaryPayouts = Array.from(raw.get(COLLECTIONS.salaryPayouts)?.values() || []).sort((a, b) =>
     String(b.date || '').localeCompare(String(a.date || ''))
   );
@@ -216,7 +212,6 @@ export async function readFullStoreFromFirebaseBackend() {
       attendanceRoster,
       dailyAttendance,
       staffLiveRadar: radarDoc.map && typeof radarDoc.map === 'object' ? radarDoc.map : {},
-      expenses,
       salaryPayouts,
       oldEmployees,
       recentlyDeleted,
@@ -308,9 +303,6 @@ function buildTargetCollectionMap(body) {
         ...rec,
       });
     }
-  }
-  for (const x of body.expenses || []) {
-    put(COLLECTIONS.expenses, x.id, x);
   }
   for (const p of body.salaryPayouts || []) {
     put(COLLECTIONS.salaryPayouts, p.id, p);

@@ -131,6 +131,6 @@ export function verifyInsideOfficeRadius(
     configured: true,
     distanceMeters,
     radiusMeters,
-    message: `You are outside the office location. Please reach the office to mark attendance. (${distanceMeters}m away; allowed radius: ${radiusMeters}m)`,
+    message: `You are outside the office location — currently ${distanceMeters} meters away (Allowed: ${radiusMeters}m). Please reach the office to mark attendance.`,
   };
 }

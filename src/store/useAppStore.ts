@@ -10,8 +10,6 @@ import {
   DbSyncStatus,
   EarningsEmployee,
   EditorProfile,
-  ExpenseCategory,
-  ExpenseRecord,
   OldEmployeeRecord,
   RecentlyDeletedItem,
   SalaryPayout,
@@ -74,7 +72,6 @@ const DEFAULT_STORE: AppDataStore = {
   attendanceRoster: [],
   dailyAttendance: {},
   staffLiveRadar: {},
-  expenses: [],
   salaryPayouts: [],
   oldEmployees: [],
   recentlyDeleted: [],
@@ -129,7 +126,6 @@ function loadInitialStore(): AppDataStore {
         parsed.staffLiveRadar && typeof parsed.staffLiveRadar === 'object'
           ? parsed.staffLiveRadar
           : {},
-      expenses: Array.isArray(parsed.expenses) ? parsed.expenses : [],
       salaryPayouts: Array.isArray(parsed.salaryPayouts) ? parsed.salaryPayouts : [],
       oldEmployees: Array.isArray(parsed.oldEmployees) ? parsed.oldEmployees : [],
       recentlyDeleted: Array.isArray(parsed.recentlyDeleted) ? parsed.recentlyDeleted : [],
@@ -204,7 +200,6 @@ function storeHasDomainData(s: AppDataStore): boolean {
     s.earningsRoster.length > 0 ||
     (s.editorsRoster || []).length > 0 ||
     s.attendanceRoster.length > 0 ||
-    (s.expenses || []).length > 0 ||
     s.salaryPayouts.length > 0 ||
     s.oldEmployees.length > 0 ||
     s.recentlyDeleted.length > 0 ||
@@ -223,7 +218,6 @@ function getDomainFingerprint(s: AppDataStore): string {
     attendanceRoster: s.attendanceRoster,
     dailyAttendance: s.dailyAttendance,
     staffLiveRadar: s.staffLiveRadar || {},
-    expenses: s.expenses || [],
     salaryPayouts: s.salaryPayouts,
     oldEmployees: s.oldEmployees,
     recentlyDeleted: s.recentlyDeleted,
@@ -597,7 +591,6 @@ export function useAppStore(isUnlocked = true) {
     store.attendanceRoster,
     store.dailyAttendance,
     store.staffLiveRadar,
-    store.expenses,
     store.salaryPayouts,
     store.oldEmployees,
     store.recentlyDeleted,
@@ -767,7 +760,6 @@ export function useAppStore(isUnlocked = true) {
     store.attendanceRoster,
     store.dailyAttendance,
     store.staffLiveRadar,
-    store.expenses,
     store.salaryPayouts,
     store.oldEmployees,
     store.recentlyDeleted,
@@ -1983,68 +1975,6 @@ export function useAppStore(isUnlocked = true) {
     });
   }, []);
 
-  // ---------------- EXPENSES TRACKER ----------------
-  const addExpenseRecord = useCallback(
-    (input: {
-      date: string;
-      category: ExpenseCategory;
-      staffId: number | null;
-      employeeId?: string;
-      description: string;
-      amount: number;
-      paidBy: string;
-    }) => {
-      const now = Date.now();
-      const record: ExpenseRecord = {
-        id: makeUid('exp'),
-        date: input.date,
-        category: input.category,
-        staffId: input.staffId,
-        employeeId: input.employeeId,
-        description: input.description.trim(),
-        amount: Math.round(input.amount),
-        paidBy: input.paidBy.trim() || 'Company Cash',
-        timestamp: new Date(now).toISOString(),
-        updatedAt: now,
-      };
-      setStore((prev) => ({
-        ...prev,
-        expenses: [record, ...(prev.expenses || [])].sort(
-          (a, b) => b.date.localeCompare(a.date) || b.timestamp.localeCompare(a.timestamp)
-        ),
-      }));
-    },
-    []
-  );
-
-  const deleteExpenseRecord = useCallback((expenseId: string) => {
-    const now = Date.now();
-    setStore((prev) => {
-      const target = (prev.expenses || []).find((x) => x.id === expenseId);
-      if (!target) return prev;
-      const staff = target.staffId !== null ? prev.staffProfiles.find((s) => s.id === target.staffId) : null;
-      const item: RecentlyDeletedItem = {
-        deleteId: makeUid('del'),
-        category: 'Expense Record',
-        deletedAt: new Date(now).toISOString(),
-        recordDate: target.date,
-        label: `${target.category}: ${target.description}${
-          staff ? ` (ID #${staff.id} ${staff.nickname || staff.fullName})` : ''
-        }`,
-        amount: target.amount,
-        originalData: { expense: target },
-        updatedAt: now,
-        targetKey: `expense:${expenseId}`,
-      };
-      return {
-        ...prev,
-        expenses: (prev.expenses || []).filter((x) => x.id !== expenseId),
-        recentlyDeleted: [item, ...prev.recentlyDeleted],
-        tombstones: { ...(prev.tombstones || {}), [`expense:${expenseId}`]: now },
-      };
-    });
-  }, []);
-
   // ---------------- SALARY TAKEN / PAYOUTS ----------------
   const addSalaryPayout = useCallback(
     (input: {
@@ -2305,16 +2235,6 @@ export function useAppStore(isUnlocked = true) {
           dailyVideos: { ...(next.dailyVideos || {}), [ed.id]: videosMap || {} },
           dailyVideosUpdatedAt: { ...(next.dailyVideosUpdatedAt || {}), [ed.id]: restoredTs },
         };
-      } else if (item.category === 'Expense Record') {
-        const { expense } = data as { expense: ExpenseRecord };
-        const restoredExp: ExpenseRecord = { ...expense, updatedAt: now };
-        next = {
-          ...next,
-          expenses: [
-            restoredExp,
-            ...(next.expenses || []).filter((x) => x.id !== expense.id),
-          ].sort((a, b) => b.date.localeCompare(a.date) || b.timestamp.localeCompare(a.timestamp)),
-        };
       }
 
       return next;
@@ -2378,7 +2298,6 @@ export function useAppStore(isUnlocked = true) {
           parsed.staffLiveRadar && typeof parsed.staffLiveRadar === 'object'
             ? parsed.staffLiveRadar
             : {},
-        expenses: Array.isArray(parsed.expenses) ? parsed.expenses : [],
         salaryPayouts: Array.isArray(parsed.salaryPayouts) ? parsed.salaryPayouts : [],
         oldEmployees: Array.isArray(parsed.oldEmployees) ? parsed.oldEmployees : [],
         recentlyDeleted: Array.isArray(parsed.recentlyDeleted) ? parsed.recentlyDeleted : [],
@@ -2461,8 +2380,6 @@ export function useAppStore(isUnlocked = true) {
     setDailyVideoCount,
     deleteDailyVideoCount,
     deleteEditorProfile,
-    addExpenseRecord,
-    deleteExpenseRecord,
     addSalaryPayout,
     deleteSalaryPayout,
     restoreDeletedItem,

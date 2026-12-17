@@ -15,7 +15,6 @@ import {
   AttendanceRosterEntry,
   EarningsEmployee,
   EditorProfile,
-  ExpenseRecord,
   OldEmployeeRecord,
   RecentlyDeletedItem,
   SalaryPayout,
@@ -57,7 +56,6 @@ const COLLECTIONS = {
   dailyVideos: 'wb_daily_videos',
   attendanceRoster: 'wb_attendance_roster',
   dailyAttendance: 'wb_daily_attendance',
-  expenses: 'wb_expenses',
   salaryPayouts: 'wb_salary_payouts',
   oldEmployees: 'wb_old_employees',
   recentlyDeleted: 'wb_recently_deleted',
@@ -223,10 +221,6 @@ export function buildFirestoreCollectionDocs(
     }
   }
 
-  for (const x of store.expenses || []) {
-    put(COLLECTIONS.expenses, x.id, x as unknown as Record<string, unknown>);
-  }
-
   for (const p of store.salaryPayouts) {
     put(COLLECTIONS.salaryPayouts, p.id, p as unknown as Record<string, unknown>);
   }
@@ -265,9 +259,6 @@ function reconstructStoreFromRawMaps(
   const attendanceRoster = Array.from(
     rawCollections.get(COLLECTIONS.attendanceRoster)?.values() || []
   ).map((d) => d as unknown as AttendanceRosterEntry);
-  const expenses = Array.from(rawCollections.get(COLLECTIONS.expenses)?.values() || []).map(
-    (d) => d as unknown as ExpenseRecord
-  );
   const salaryPayouts = Array.from(rawCollections.get(COLLECTIONS.salaryPayouts)?.values() || []).map(
     (d) => d as unknown as SalaryPayout
   );
@@ -323,7 +314,6 @@ function reconstructStoreFromRawMaps(
     earningsRoster.length > 0 ||
     editorsRoster.length > 0 ||
     attendanceRoster.length > 0 ||
-    expenses.length > 0 ||
     salaryPayouts.length > 0 ||
     oldEmployees.length > 0 ||
     recentlyDeleted.length > 0;
@@ -346,7 +336,6 @@ function reconstructStoreFromRawMaps(
         radarDoc?.map && typeof radarDoc.map === 'object'
           ? (radarDoc.map as Record<string, StaffLiveRadarStatus>)
           : {},
-      expenses,
       salaryPayouts,
       oldEmployees,
       recentlyDeleted,

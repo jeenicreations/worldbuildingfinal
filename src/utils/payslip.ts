@@ -11,7 +11,6 @@ export interface PaySlipData {
   payoutNote?: string;
   baseEarnings: number;
   incentives: number;
-  deductionsOrExpenses: number;
   thisPayoutAmount?: number;
   totalSalaryPaid: number;
   remainingBalance: number;
@@ -31,15 +30,14 @@ export function getMonthTitle2026(monthKey: string): string {
 
 export function buildPaySlipSummaryText(data: PaySlipData): string {
   const monthTitle = getMonthTitle2026(data.monthKey);
-  const netEarnable = data.baseEarnings + data.incentives - data.deductionsOrExpenses;
+  const netEarnable = data.baseEarnings + data.incentives;
   return [
     `WORLDBUILDING PAYMENTS — PAY SLIP (${monthTitle})`,
     `Employee: ${data.employeeName}${data.staffId ? ` (ID #${data.staffId})` : ''}`,
     data.payoutDate ? `Payout Date: ${formatReadableDate(data.payoutDate)}` : null,
     `Base Earnings: Rs. ${Math.round(data.baseEarnings).toLocaleString('en-IN')}`,
     `Incentives Earned: Rs. ${Math.round(data.incentives).toLocaleString('en-IN')}`,
-    `Deductions / Staff Expenses: Rs. ${Math.round(data.deductionsOrExpenses).toLocaleString('en-IN')}`,
-    `Net Payable: Rs. ${Math.round(netEarnable).toLocaleString('en-IN')}`,
+    `Combined Earned: Rs. ${Math.round(netEarnable).toLocaleString('en-IN')}`,
     data.thisPayoutAmount
       ? `This Payout: Rs. ${Math.round(data.thisPayoutAmount).toLocaleString('en-IN')}`
       : null,
@@ -55,7 +53,7 @@ export function createPaySlipPdfDoc(data: PaySlipData): { doc: jsPDF; fileName: 
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
   const pageWidth = doc.internal.pageSize.getWidth();
   const monthTitle = getMonthTitle2026(data.monthKey);
-  const netEarnable = data.baseEarnings + data.incentives - data.deductionsOrExpenses;
+  const netEarnable = data.baseEarnings + data.incentives;
 
   // Clean crisp dark-slate header bar
   doc.setFillColor(15, 23, 42);
@@ -94,12 +92,11 @@ export function createPaySlipPdfDoc(data: PaySlipData): { doc: jsPDF; fileName: 
     doc.text(`Payout Date: ${formatReadableDate(data.payoutDate)}`, 105, 59.5);
   }
 
-  // Earnings & Deductions Breakdown Table
+  // Earnings Breakdown Table
   const rows: (string | number)[][] = [
     ['Base Daily Earnings', pdfINR(data.baseEarnings)],
     ['Incentives Added', pdfINR(data.incentives)],
-    ['Deductions / Staff Expenses', `- ${pdfINR(data.deductionsOrExpenses)}`],
-    ['Net Payable Amount', pdfINR(netEarnable)],
+    ['Combined Earned', pdfINR(netEarnable)],
   ];
   if (data.thisPayoutAmount && data.thisPayoutAmount > 0) {
     rows.push([

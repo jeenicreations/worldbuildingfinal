@@ -5,7 +5,6 @@ import { PaySlipModal } from '../components/PaySlipModal';
 import {
   AttendanceRecord,
   EarningsEmployee,
-  ExpenseRecord,
   SalaryPayout,
   StaffProfile,
 } from '../types';
@@ -25,7 +24,6 @@ interface SalaryPayoutsViewProps {
   dailyEarnings: Record<string, Record<string, number>>;
   dailyIncentives: Record<string, Record<string, number>>;
   dailyAttendance: Record<string, Record<string, AttendanceRecord>>;
-  expenses: ExpenseRecord[];
   salaryPayouts: SalaryPayout[];
   onOpenTakeSalary: (emp?: EarningsEmployee) => void;
   onDeletePayout: (payout: SalaryPayout) => void;
@@ -38,7 +36,6 @@ export const SalaryPayoutsView: React.FC<SalaryPayoutsViewProps> = ({
   dailyEarnings,
   dailyIncentives,
   dailyAttendance,
-  expenses,
   salaryPayouts,
   onOpenTakeSalary,
   onDeletePayout,
@@ -59,14 +56,6 @@ export const SalaryPayoutsView: React.FC<SalaryPayoutsViewProps> = ({
     const incentives = Object.entries(dailyIncentives[emp.id] || {})
       .filter(([dt]) => dt.startsWith(monthKey))
       .reduce((a, [, b]) => a + b, 0);
-
-    const deductionsOrExpenses = expenses
-      .filter(
-        (x) =>
-          x.date.startsWith(monthKey) &&
-          (x.employeeId === emp.id || (emp.staffId !== null && x.staffId === emp.staffId))
-      )
-      .reduce((a, b) => a + b.amount, 0);
 
     const allEarn2026 = Object.values(dailyEarnings[emp.id] || {}).reduce((a, b) => a + b, 0);
     const allInc2026 = Object.values(dailyIncentives[emp.id] || {}).reduce((a, b) => a + b, 0);
@@ -102,7 +91,6 @@ export const SalaryPayoutsView: React.FC<SalaryPayoutsViewProps> = ({
       payoutNote: payout?.note,
       baseEarnings,
       incentives,
-      deductionsOrExpenses,
       thisPayoutAmount: payout?.amount,
       totalSalaryPaid,
       remainingBalance: allEarn2026 + allInc2026 - totalSalaryPaid,

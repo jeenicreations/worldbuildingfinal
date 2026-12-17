@@ -240,8 +240,10 @@ export const OfficeRadarView: React.FC<OfficeRadarViewProps> = ({
                   : zone === 'break'
                     ? 'On Break'
                     : record?.checkOutPhoto
-                      ? 'Left / Checked Out'
-                      : 'Outside / Not Checked In';
+                      ? `Left / Checked Out${distanceMeters != null ? ` (${distanceMeters} meters away)` : ''}`
+                      : distanceMeters != null
+                        ? `Outside Office — ${distanceMeters} meters away`
+                        : 'Outside / Not Checked In';
 
               const badgeStyle =
                 zone === 'inside'

@@ -52,8 +52,8 @@ export type NavSection =
   | 'daily-earnings'
   | 'daily-incentives'
   | 'editors-videos'
-  | 'expenses-tracker'
   | 'staff-attendance'
+  | 'own-staff-attendance'
   | 'office-radar'
   | 'staff-details'
   | 'salary-payouts'
@@ -169,32 +169,10 @@ export interface OldEmployeeRecord {
   };
 }
 
-export type ExpenseCategory =
-  | 'Office'
-  | 'Staff Advance'
-  | 'Travel'
-  | 'Equipment'
-  | 'Food & Welfare'
-  | 'Other';
-
-export interface ExpenseRecord {
-  id: string;
-  date: string; // YYYY-MM-DD
-  category: ExpenseCategory;
-  staffId: number | null; // Optional link to staff for deductions/reporting
-  employeeId?: string; // Optional link to EarningsEmployee
-  description: string;
-  amount: number;
-  paidBy: string;
-  timestamp: string;
-  updatedAt?: number;
-}
-
 export type RecentlyDeletedCategory =
   | 'Daily Earning'
   | 'Daily Incentive'
   | 'Daily Video Count'
-  | 'Expense Record'
   | 'Editor'
   | 'Attendance Mark'
   | 'Salary Payout'
@@ -240,7 +218,6 @@ export interface AppDataStore {
   attendanceRoster: AttendanceRosterEntry[];
   dailyAttendance: Record<string, Record<string, AttendanceRecord>>;
   staffLiveRadar?: Record<string, StaffLiveRadarStatus>;
-  expenses: ExpenseRecord[];
   salaryPayouts: SalaryPayout[];
   oldEmployees: OldEmployeeRecord[];
   recentlyDeleted: RecentlyDeletedItem[];

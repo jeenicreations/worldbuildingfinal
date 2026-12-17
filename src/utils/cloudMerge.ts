@@ -276,14 +276,6 @@ export function mergeStoresByUpdatedAt(
     tombstones
   );
 
-  const expenses = mergeKeyedEntities(
-    local.expenses || [],
-    Array.isArray(remote.expenses) ? remote.expenses : [],
-    (x) => x.id,
-    'expense',
-    tombstones
-  ).sort((a, b) => b.date.localeCompare(a.date) || b.timestamp.localeCompare(a.timestamp));
-
   const staffLiveRadar: Record<string, StaffLiveRadarStatus> = {
     ...(local.staffLiveRadar || {}),
   };
@@ -339,7 +331,6 @@ export function mergeStoresByUpdatedAt(
     attendanceRoster,
     dailyAttendance,
     staffLiveRadar,
-    expenses,
     salaryPayouts,
     oldEmployees,
     recentlyDeleted,

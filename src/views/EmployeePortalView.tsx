@@ -1,14 +1,16 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Award,
   Cake,
   CalendarDays,
+  CalendarRange,
   Camera,
   CheckCircle2,
   Clock,
   Coffee,
   FileText,
   Film,
+  Gift,
   MapPin,
   RefreshCw,
   ShieldAlert,
@@ -29,12 +31,12 @@ import {
   DbSyncStatus,
   EarningsEmployee,
   EditorProfile,
-  ExpenseRecord,
   SalaryPayout,
   StaffLiveRadarStatus,
   StaffProfile,
 } from '../types';
 import {
+  formatReadableDate,
   getDayInfo2026,
   getISTHourMinute,
   getMonthMetaFromIso,
@@ -42,10 +44,15 @@ import {
   MONTHS_2026,
 } from '../utils/calendar2026';
 import { formatEmployeeDisplayName, formatINR } from '../utils/format';
+import {
+  getCurrentPositionPromise,
+  isOfficeGeofenceConfigured,
+  verifyInsideOfficeRadius,
+} from '../utils/gps';
 import { PaySlipData } from '../utils/payslip';
 import { isSoundEnabled, playAlertTone, setSoundEnabled } from '../utils/sound';
 
-export interface TopPerformerSummary {
+export interface SpotlightEarner {
   name: string;
   amount: number;
 }
@@ -60,10 +67,11 @@ interface EmployeePortalViewProps {
   dailyVideos: Record<string, Record<string, number>>;
   dailyAttendance: Record<string, Record<string, AttendanceRecord>>;
   salaryPayouts: SalaryPayout[];
-  expenses: ExpenseRecord[];
   staffLiveRadar: Record<string, StaffLiveRadarStatus>;
   settings: AppSettings;
-  topPerformerToday: TopPerformerSummary | null;
+  yesterdayTopPerformer: SpotlightEarner | null;
+  todayTopIncentiveEarner: SpotlightEarner | null;
+  todayIncentiveEarners: SpotlightEarner[];
   dbStatus: DbSyncStatus;
   onSyncNow: () => void;
   onCheckInCapture: (
@@ -82,7 +90,19 @@ interface EmployeePortalViewProps {
     method?: AttendanceCaptureMethod,
     gps?: AttendanceGpsPing
   ) => void;
+  onRecordGpsPing: (staffId: number, gps: AttendanceGpsPing) => void;
   onToggleBreak: (staffId: number, onBreak: boolean) => void;
+}
+
+function addOneMonthIso2026(isoDate: string): string {
+  const parts = isoDate.split('-').map((n) => parseInt(n, 10));
+  if (parts.length !== 3 || parts.some((n) => !Number.isFinite(n))) return '2026-12-31';
+  const [yr, mo, dy] = parts;
+  const nextMonth = mo >= 12 ? 12 : mo + 1;
+  const monthMeta = MONTHS_2026.find((m) => m.monthNumber === nextMonth);
+  const maxDay = monthMeta ? monthMeta.daysCount : 31;
+  const clampedDay = Math.min(dy, maxDay);
+  return `${yr}-${String(nextMonth).padStart(2, '0')}-${String(clampedDay).padStart(2, '0')}`;
 }
 
 export const EmployeePortalView: React.FC<EmployeePortalViewProps> = ({
@@ -95,14 +115,16 @@ export const EmployeePortalView: React.FC<EmployeePortalViewProps> = ({
   dailyVideos,
   dailyAttendance,
   salaryPayouts,
-  expenses,
   staffLiveRadar,
   settings,
-  topPerformerToday,
+  yesterdayTopPerformer,
+  todayTopIncentiveEarner,
+  todayIncentiveEarners,
   dbStatus,
   onSyncNow,
   onCheckInCapture,
   onCheckOutCapture,
+  onRecordGpsPing,
   onToggleBreak,
 }) => {
   const todayIst = getTodayIST2026();
@@ -112,16 +134,35 @@ export const EmployeePortalView: React.FC<EmployeePortalViewProps> = ({
   const [soundOn, setSoundOn] = useState(isSoundEnabled());
   const [cameraMode, setCameraMode] = useState<CameraCaptureMode | null>(null);
   const [dropMessage, setDropMessage] = useState('');
-  const [zoomPhoto, setZoomPhoto] = useState<{ src: string; title: string; subtitle: string } | null>(null);
+  const [zoomPhoto, setZoomPhoto] = useState<{ src: string; title: string; subtitle: string } | null>(
+    null
+  );
   const [paySlipModal, setPaySlipModal] = useState<PaySlipData | null>(null);
   const [lunchBannerVisible, setLunchBannerVisible] = useState(false);
+
+  // Live Haversine GPS state measured on portal load & refresh
+  const [liveGpsStatus, setLiveGpsStatus] = useState<{
+    checking: boolean;
+    allowed: boolean;
+    distanceMeters: number | null;
+    radiusMeters: number;
+    message: string;
+  }>({
+    checking: false,
+    allowed: true,
+    distanceMeters: null,
+    radiusMeters: settings.officeRadiusMeters || 100,
+    message: '',
+  });
+
+  const autoLaunchedCameraRef = useRef(false);
 
   const selectedMonthMeta = useMemo(
     () => MONTHS_2026.find((m) => m.key === selectedMonthKey) || currentMonthMeta,
     [selectedMonthKey, currentMonthMeta]
   );
 
-  // Check Automated Birthday Wishes (Day & Month match in IST)
+  // Automated Birthday Wishes (IST Day & Month match)
   const isBirthdayToday = useMemo(() => {
     if (!staff?.dob || staff.dob.length < 10) return false;
     return staff.dob.slice(5, 10) === todayIst.slice(5, 10);
@@ -147,13 +188,15 @@ export const EmployeePortalView: React.FC<EmployeePortalViewProps> = ({
               body: 'Lunch Time Reminder! Please have your lunch 🍱',
             });
           } else if (Notification.permission === 'default') {
-            Notification.requestPermission().then((perm) => {
-              if (perm === 'granted') {
-                new Notification('WORLDBUILDING Lunch Break', {
-                  body: 'Lunch Time Reminder! Please have your lunch 🍱',
-                });
-              }
-            }).catch(() => undefined);
+            Notification.requestPermission()
+              .then((perm) => {
+                if (perm === 'granted') {
+                  new Notification('WORLDBUILDING Lunch Break', {
+                    body: 'Lunch Time Reminder! Please have your lunch 🍱',
+                  });
+                }
+              })
+              .catch(() => undefined);
           }
         }
       } else if (!inLunchWindow) {
@@ -165,6 +208,59 @@ export const EmployeePortalView: React.FC<EmployeePortalViewProps> = ({
     const timer = window.setInterval(checkLunchWindow, 30_000);
     return () => window.clearInterval(timer);
   }, [staff, todayIst]);
+
+  const refreshLiveGpsDistance = useCallback(async () => {
+    if (!staff) return;
+    const radius = settings.officeRadiusMeters || 100;
+    if (!isOfficeGeofenceConfigured(settings)) {
+      setLiveGpsStatus({
+        checking: false,
+        allowed: true,
+        distanceMeters: null,
+        radiusMeters: radius,
+        message: '',
+      });
+      return;
+    }
+
+    setLiveGpsStatus((prev) => ({ ...prev, checking: true, radiusMeters: radius }));
+    try {
+      const pos = await getCurrentPositionPromise();
+      const check = verifyInsideOfficeRadius(pos.lat, pos.lng, settings);
+      onRecordGpsPing(staff.id, {
+        lat: pos.lat,
+        lng: pos.lng,
+        accuracy: pos.accuracy,
+        distanceMeters: check.distanceMeters,
+        insideOffice: check.allowed,
+        recordedAt: new Date().toISOString(),
+      });
+      setLiveGpsStatus({
+        checking: false,
+        allowed: check.allowed,
+        distanceMeters: check.distanceMeters,
+        radiusMeters: check.radiusMeters,
+        message: check.message,
+      });
+    } catch (err) {
+      setLiveGpsStatus({
+        checking: false,
+        allowed: false,
+        distanceMeters: null,
+        radiusMeters: radius,
+        message:
+          err instanceof Error
+            ? err.message
+            : 'Enable GPS Location permission to verify office distance.',
+      });
+    }
+  }, [staff, settings, onRecordGpsPing]);
+
+  useEffect(() => {
+    if (staff) {
+      void refreshLiveGpsDistance();
+    }
+  }, [staff, refreshLiveGpsDistance]);
 
   const linkedEarningsEmp = useMemo(() => {
     if (!staff) return undefined;
@@ -188,7 +284,22 @@ export const EmployeePortalView: React.FC<EmployeePortalViewProps> = ({
   );
   const myRadar = staff ? staffLiveRadar[String(staff.id)] : undefined;
 
-  // Compute Editor Video Metrics
+  // Auto-launch full-screen Front Camera when ?empId=... opens (if HR face exists & today attendance still pending)
+  useEffect(() => {
+    if (!staff || autoLaunchedCameraRef.current) return;
+    if (!staff.facePhoto) return;
+    const completedBoth = Boolean(todayRecord?.checkInPhoto && todayRecord?.checkOutPhoto);
+    if (completedBoth) {
+      autoLaunchedCameraRef.current = true;
+      return;
+    }
+    autoLaunchedCameraRef.current = true;
+    const nextMode: CameraCaptureMode =
+      todayRecord?.checkInPhoto && !todayRecord?.checkOutPhoto ? 'check-out' : 'check-in';
+    setCameraMode(nextMode);
+  }, [staff, todayRecord]);
+
+  // Editor Video Metrics
   const videoStats = useMemo(() => {
     if (!linkedEditor) {
       return { today: 0, month: 0, year: 0, recentLogs: [] as { date: string; count: number }[] };
@@ -215,7 +326,7 @@ export const EmployeePortalView: React.FC<EmployeePortalViewProps> = ({
     };
   }, [linkedEditor, dailyVideos, selectedMonthKey, todayIst]);
 
-  // Compute Earnings, Active Incentives, Deductions & Pay Slip Metrics
+  // Dual Earnings View: (1) Current Calendar Month Total + (2) Salary-to-Salary Cycle Total (Mid-Month Gap)
   const financialStats = useMemo(() => {
     const empIdKey = linkedEarningsEmp?.id;
     const earnMap = empIdKey ? dailyEarnings[empIdKey] || {} : {};
@@ -244,42 +355,73 @@ export const EmployeePortalView: React.FC<EmployeePortalViewProps> = ({
     }
     activeIncentiveRows.sort((a, b) => b.date.localeCompare(a.date));
 
-    const myPayouts = empIdKey ? salaryPayouts.filter((p) => p.employeeId === empIdKey) : [];
-    const monthPayouts = myPayouts.filter(
+    const myPayoutsAll = empIdKey
+      ? salaryPayouts
+          .filter((p) => p.employeeId === empIdKey)
+          .sort((a, b) => b.date.localeCompare(a.date) || b.timestamp.localeCompare(a.timestamp))
+      : [];
+    const monthPayouts = myPayoutsAll.filter(
       (p) => (p.salaryForMonth || p.date.slice(0, 7)) === selectedMonthKey
     );
 
     const monthSalaryPaid = monthPayouts.reduce((s, p) => s + (Number(p.amount) || 0), 0);
-    const yearSalaryPaid = myPayouts.reduce((s, p) => s + (Number(p.amount) || 0), 0);
+    const yearSalaryPaid = myPayoutsAll.reduce((s, p) => s + (Number(p.amount) || 0), 0);
+    const remainingBalance = Math.max(0, yearEarnings + yearIncentives - yearSalaryPaid);
 
-    const monthExpenses = expenses
-      .filter(
-        (ex) =>
-          ex.date.startsWith(selectedMonthKey) &&
-          (ex.staffId === empId || (empIdKey && ex.employeeId === empIdKey))
-      )
-      .reduce((s, ex) => s + (Number(ex.amount) || 0), 0);
+    // Salary-to-Salary Cycle calculation (last payout date -> next cycle date / today)
+    const lastPayout = myPayoutsAll[0] || null;
+    const cycleStart = lastPayout
+      ? lastPayout.date
+      : staff?.joiningDate && staff.joiningDate >= '2026-01-01'
+        ? staff.joiningDate
+        : `${currentMonthMeta.key}-01`;
+    const nextCycleDate = lastPayout ? addOneMonthIso2026(lastPayout.date) : todayIst;
+    const cycleEnd = nextCycleDate > todayIst ? nextCycleDate : todayIst;
 
-    const monthBalance = Math.max(
-      0,
-      monthEarnings + monthIncentives - monthSalaryPaid - monthExpenses
-    );
+    let cycleEarnings = 0;
+    let cycleIncentives = 0;
+    for (const [dt, val] of Object.entries(earnMap)) {
+      const inCycle = lastPayout ? dt > cycleStart && dt <= cycleEnd : dt >= cycleStart && dt <= cycleEnd;
+      if (inCycle) cycleEarnings += Number(val) || 0;
+    }
+    for (const [dt, val] of Object.entries(incMap)) {
+      const inCycle = lastPayout ? dt > cycleStart && dt <= cycleEnd : dt >= cycleStart && dt <= cycleEnd;
+      if (inCycle) cycleIncentives += Number(val) || 0;
+    }
+
+    const cycleLabel = `${formatReadableDate(cycleStart).replace(' 2026', '')} to ${formatReadableDate(
+      cycleEnd
+    ).replace(' 2026', '')}`;
 
     return {
       todayEarning: Number(earnMap[todayIst]) || 0,
       todayIncentive: Number(incMap[todayIst]) || 0,
       monthEarnings,
-      yearEarnings,
       monthIncentives,
+      monthCombined: monthEarnings + monthIncentives,
+      yearEarnings,
       yearIncentives,
       activeIncentiveRows,
       monthPayouts,
       monthSalaryPaid,
       yearSalaryPaid,
-      monthExpenses,
-      monthBalance,
+      remainingBalance,
+      hasPreviousPayout: Boolean(lastPayout),
+      cycleLabel,
+      cycleEarnings,
+      cycleIncentives,
+      cycleCombined: cycleEarnings + cycleIncentives,
     };
-  }, [linkedEarningsEmp, dailyEarnings, dailyIncentives, salaryPayouts, expenses, selectedMonthKey, todayIst, empId]);
+  }, [
+    linkedEarningsEmp,
+    dailyEarnings,
+    dailyIncentives,
+    salaryPayouts,
+    selectedMonthKey,
+    todayIst,
+    staff?.joiningDate,
+    currentMonthMeta.key,
+  ]);
 
   const monthAttendanceStats = useMemo(() => {
     if (!staff) return { presentDays: 0, workingHoursSummary: '0h 0m' };
@@ -322,10 +464,9 @@ export const EmployeePortalView: React.FC<EmployeePortalViewProps> = ({
       payoutNote: payout?.note,
       baseEarnings: financialStats.monthEarnings,
       incentives: financialStats.monthIncentives,
-      deductionsOrExpenses: financialStats.monthExpenses,
       thisPayoutAmount: payout?.amount,
-      totalSalaryPaid: financialStats.monthSalaryPaid,
-      remainingBalance: financialStats.monthBalance,
+      totalSalaryPaid: financialStats.yearSalaryPaid,
+      remainingBalance: financialStats.remainingBalance,
       presentDays: monthAttendanceStats.presentDays,
       workingHoursSummary: monthAttendanceStats.workingHoursSummary,
     });
@@ -352,7 +493,7 @@ export const EmployeePortalView: React.FC<EmployeePortalViewProps> = ({
                 Employee ID #{empId} Not Found
               </h1>
               <p className="text-xs text-slate-600">
-                Please verify your personal portal link with WORLDBUILDING Admin or tap Sync Now.
+                Please verify your personal portal link with WORLDBUILDING Admin or tap Sync Cloud Data.
               </p>
               <button
                 type="button"
@@ -411,21 +552,54 @@ export const EmployeePortalView: React.FC<EmployeePortalViewProps> = ({
       </header>
 
       <main className="max-w-4xl mx-auto px-4 pt-5 space-y-5">
-        {/* 1. Today's Top Performer Spotlight */}
-        {topPerformerToday && topPerformerToday.amount > 0 && (
-          <div className="rounded-2xl p-3.5 sm:p-4 bg-gradient-to-r from-amber-50 via-yellow-50 to-orange-50 border border-amber-300 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="h-9 w-9 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0 shadow-xs">
-                <Award className="h-5 w-5" />
+        {/* 1. Spotlight Banners (Visible to all employees — zero private salaries leaked) */}
+        <div className="space-y-2.5">
+          {yesterdayTopPerformer && yesterdayTopPerformer.amount > 0 && (
+            <div className="rounded-2xl p-3.5 sm:p-4 bg-gradient-to-r from-amber-50 via-yellow-50 to-orange-50 border border-amber-300 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="h-9 w-9 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0 shadow-xs">
+                  <Award className="h-5 w-5" />
+                </div>
+                <div className="text-xs sm:text-sm font-extrabold text-amber-950 truncate">
+                  Yesterday&rsquo;s Top Performer: {yesterdayTopPerformer.name} &mdash;{' '}
+                  {formatINR(yesterdayTopPerformer.amount)}
+                </div>
               </div>
-              <div className="text-xs sm:text-sm font-extrabold text-amber-950 truncate">
-                Today&rsquo;s Top Performer: {topPerformerToday.name} &mdash;{' '}
-                {formatINR(topPerformerToday.amount)}
-              </div>
+              <Sparkles className="h-4 w-4 text-amber-600 shrink-0" />
             </div>
-            <Sparkles className="h-4 w-4 text-amber-600 shrink-0" />
-          </div>
-        )}
+          )}
+
+          {todayTopIncentiveEarner && todayTopIncentiveEarner.amount > 0 && (
+            <div className="rounded-2xl p-3.5 sm:p-4 bg-gradient-to-r from-cyan-50 via-sky-50 to-indigo-50 border border-cyan-300 space-y-2">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="h-9 w-9 rounded-xl bg-cyan-600 text-white flex items-center justify-center shrink-0 shadow-xs">
+                    <Gift className="h-5 w-5" />
+                  </div>
+                  <div className="text-xs sm:text-sm font-extrabold text-cyan-950 truncate">
+                    Top Incentive Earner Today: {todayTopIncentiveEarner.name} &mdash;{' '}
+                    {formatINR(todayTopIncentiveEarner.amount)}
+                  </div>
+                </div>
+              </div>
+              {todayIncentiveEarners.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5 pl-12">
+                  <span className="text-[11px] font-bold text-cyan-800 mr-1">
+                    Active Incentives Today:
+                  </span>
+                  {todayIncentiveEarners.map((earner) => (
+                    <span
+                      key={earner.name}
+                      className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-white border border-cyan-200 text-cyan-900 tabular-nums"
+                    >
+                      {earner.name} ({formatINR(earner.amount)})
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
 
         {/* 2. Automated Birthday Wishes */}
         {isBirthdayToday && (
@@ -493,7 +667,7 @@ export const EmployeePortalView: React.FC<EmployeePortalViewProps> = ({
           </div>
         </div>
 
-        {/* 4. Live Front-Camera Face-Match & GPS Attendance Card */}
+        {/* 4. Live Front-Camera Face-Match & Exact GPS Distance Card */}
         <div className="glass-card rounded-3xl p-4 sm:p-5 space-y-4 border border-indigo-200">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
@@ -502,7 +676,7 @@ export const EmployeePortalView: React.FC<EmployeePortalViewProps> = ({
                 Live Front-Camera Attendance ({todayInfo.readableDate})
               </h2>
               <p className="text-xs text-slate-600">
-                Uses Front Selfie Camera + HR Face Matching + Office GPS Radius verification.
+                Front Selfie Camera + HR Face Matching + Live GPS Geofence ({settings.officeRadiusMeters || 100}m radius).
               </p>
             </div>
 
@@ -537,14 +711,33 @@ export const EmployeePortalView: React.FC<EmployeePortalViewProps> = ({
             </div>
           )}
 
-          {settings.officeLat != null && settings.officeLng != null && (
-            <div className="text-[11px] text-slate-600 flex items-center gap-1.5 bg-slate-50 px-3 py-2 rounded-xl border border-slate-200">
-              <MapPin className="h-3.5 w-3.5 text-indigo-600 shrink-0" />
-              <span>
-                GPS Geofence Enabled: Must be within{' '}
-                <strong>{settings.officeRadiusMeters || 100}m</strong> of{' '}
-                {settings.officeLocationName || 'WORLDBUILDING Office'} to drop attendance.
-              </span>
+          {/* Live Haversine Distance Status Bar */}
+          {isOfficeGeofenceConfigured(settings) && (
+            <div
+              className={`p-3 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs font-bold ${
+                liveGpsStatus.checking
+                  ? 'bg-slate-50 border-slate-200 text-slate-700'
+                  : liveGpsStatus.allowed
+                    ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                    : 'bg-rose-50 border-rose-300 text-rose-900'
+              }`}
+            >
+              <div className="flex items-center gap-2">
+                <MapPin className="h-4 w-4 shrink-0" />
+                <span>
+                  {liveGpsStatus.checking
+                    ? 'Checking live GPS distance from office...'
+                    : liveGpsStatus.message ||
+                      `Office GPS Geofence Active (${settings.officeRadiusMeters || 100}m allowed)`}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => void refreshLiveGpsDistance()}
+                className="px-2.5 py-1 rounded-lg bg-white border border-slate-300 text-[#0F172A] text-[11px] font-bold hover:bg-slate-50 cursor-pointer self-start sm:self-center shrink-0"
+              >
+                Refresh GPS ↻
+              </button>
             </div>
           )}
 
@@ -555,7 +748,9 @@ export const EmployeePortalView: React.FC<EmployeePortalViewProps> = ({
               className="flex items-center justify-center gap-2 py-3 px-4 rounded-2xl bg-emerald-600 text-white font-bold text-sm hover:bg-emerald-700 shadow-xs cursor-pointer"
             >
               <Camera className="h-4 w-4" />
-              {todayRecord?.checkInPhoto ? 'Update Check-In (Front Camera)' : 'Check-In Front Camera'}
+              {todayRecord?.checkInPhoto
+                ? 'Update Check-In (Front Camera)'
+                : 'Check-In Front Camera'}
             </button>
             <button
               type="button"
@@ -563,7 +758,9 @@ export const EmployeePortalView: React.FC<EmployeePortalViewProps> = ({
               className="flex items-center justify-center gap-2 py-3 px-4 rounded-2xl bg-indigo-600 text-white font-bold text-sm hover:bg-indigo-700 shadow-xs cursor-pointer"
             >
               <Clock className="h-4 w-4" />
-              {todayRecord?.checkOutPhoto ? 'Update Check-Out (Front Camera)' : 'Check-Out Front Camera'}
+              {todayRecord?.checkOutPhoto
+                ? 'Update Check-Out (Front Camera)'
+                : 'Check-Out Front Camera'}
             </button>
           </div>
 
@@ -633,9 +830,9 @@ export const EmployeePortalView: React.FC<EmployeePortalViewProps> = ({
           )}
         </div>
 
-        {/* 5. Role-Specific Portal Content */}
+        {/* 5. Role-Specific Content */}
         {isEditorRole ? (
-          /* EDITORS-ONLY VIEW (Daily Videos Done, Monthly Total, 2026 Total — zero payment clutter) */
+          /* EDITORS-ONLY VIEW */
           <div className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
               <div className="glass-card rounded-2xl p-4 bg-violet-50/80 border border-violet-200">
@@ -681,7 +878,10 @@ export const EmployeePortalView: React.FC<EmployeePortalViewProps> = ({
               ) : (
                 <div className="divide-y divide-slate-200">
                   {videoStats.recentLogs.map((row) => (
-                    <div key={row.date} className="px-4 py-2.5 flex items-center justify-between text-xs">
+                    <div
+                      key={row.date}
+                      className="px-4 py-2.5 flex items-center justify-between text-xs"
+                    >
                       <span className="font-semibold text-slate-700 tabular-nums">{row.date}</span>
                       <span className="font-extrabold text-violet-700 tabular-nums">
                         {row.count} {row.count === 1 ? 'Video' : 'Videos'}
@@ -693,65 +893,82 @@ export const EmployeePortalView: React.FC<EmployeePortalViewProps> = ({
             </div>
           </div>
         ) : (
-          /* STANDARD EMPLOYEE EARNINGS, INCENTIVES, BALANCE & PAY SLIPS */
+          /* STANDARD DAILY STAFF: TWO-PAYMENT BREAKDOWN + BALANCES + PAY SLIPS */
           <div className="space-y-4">
-            <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
-              <div className="glass-card rounded-2xl p-4 bg-emerald-50/70 border border-emerald-200">
-                <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-700">
-                  Today&rsquo;s Earning
+            {/* Dual Earnings Cards (Side-by-Side Calendar Month vs Salary-to-Salary Cycle) */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+              <div className="glass-card rounded-2xl p-5 bg-emerald-50/80 border border-emerald-200 space-y-1">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-800 flex items-center gap-1.5">
+                  <CalendarDays className="h-4 w-4" />
+                  1. {selectedMonthMeta.fullName} 2026 Total (Calendar Month)
                 </div>
-                <div className="text-xl sm:text-2xl font-extrabold text-[#0F172A] tabular-nums mt-1">
-                  {formatINR(financialStats.todayEarning)}
+                <div className="text-2xl sm:text-3xl font-extrabold text-[#0F172A] tabular-nums">
+                  {formatINR(financialStats.monthCombined)}
+                </div>
+                <div className="text-xs font-semibold text-emerald-800 tabular-nums">
+                  Earnings {formatINR(financialStats.monthEarnings)} + Incentives{' '}
+                  {formatINR(financialStats.monthIncentives)}
                 </div>
               </div>
 
-              <div className="glass-card rounded-2xl p-4 bg-sky-50/70 border border-sky-200">
-                <div className="text-[11px] font-bold uppercase tracking-wider text-sky-700">
-                  {selectedMonthMeta.shortName} Earnings
+              <div className="glass-card rounded-2xl p-5 bg-indigo-50/80 border border-indigo-200 space-y-1">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-indigo-800 flex items-center gap-1.5">
+                  <CalendarRange className="h-4 w-4" />
+                  2. Salary-to-Salary Cycle ({financialStats.cycleLabel})
                 </div>
-                <div className="text-xl sm:text-2xl font-extrabold text-[#0F172A] tabular-nums mt-1">
-                  {formatINR(financialStats.monthEarnings)}
+                <div className="text-2xl sm:text-3xl font-extrabold text-[#0F172A] tabular-nums">
+                  {formatINR(financialStats.cycleCombined)}
+                </div>
+                <div className="text-xs font-semibold text-indigo-800 tabular-nums">
+                  {financialStats.hasPreviousPayout
+                    ? `Mid-month cycle since last salary: Earnings ${formatINR(
+                        financialStats.cycleEarnings
+                      )} + Inc ${formatINR(financialStats.cycleIncentives)}`
+                    : `No previous payout recorded — running cycle earnings`}
+                </div>
+              </div>
+            </div>
+
+            {/* Additional Quick Metrics */}
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+              <div className="glass-card rounded-2xl p-4 bg-white border border-slate-200">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                  Today&rsquo;s Earning
+                </div>
+                <div className="text-lg sm:text-xl font-extrabold text-[#0F172A] tabular-nums mt-1">
+                  {formatINR(financialStats.todayEarning)}
                 </div>
               </div>
 
               <div className="glass-card rounded-2xl p-4 bg-cyan-50/70 border border-cyan-200">
                 <div className="text-[11px] font-bold uppercase tracking-wider text-cyan-800">
-                  {selectedMonthMeta.shortName} Incentives Earned
+                  {selectedMonthMeta.shortName} Incentives
                 </div>
-                <div className="text-xl sm:text-2xl font-extrabold text-[#0F172A] tabular-nums mt-1">
+                <div className="text-lg sm:text-xl font-extrabold text-[#0F172A] tabular-nums mt-1">
                   {formatINR(financialStats.monthIncentives)}
                 </div>
               </div>
 
               <div className="glass-card rounded-2xl p-4 bg-rose-50/70 border border-rose-200">
                 <div className="text-[11px] font-bold uppercase tracking-wider text-rose-700">
-                  {selectedMonthMeta.shortName} Salary Taken
+                  2026 Salary Taken
                 </div>
-                <div className="text-xl sm:text-2xl font-extrabold text-[#0F172A] tabular-nums mt-1">
-                  {formatINR(financialStats.monthSalaryPaid)}
+                <div className="text-lg sm:text-xl font-extrabold text-[#0F172A] tabular-nums mt-1">
+                  {formatINR(financialStats.yearSalaryPaid)}
                 </div>
               </div>
 
               <div className="glass-card rounded-2xl p-4 bg-amber-50/70 border border-amber-200">
                 <div className="text-[11px] font-bold uppercase tracking-wider text-amber-800">
-                  {selectedMonthMeta.shortName} Remaining Balance
+                  Remaining Balance Due
                 </div>
-                <div className="text-xl sm:text-2xl font-extrabold text-[#0F172A] tabular-nums mt-1">
-                  {formatINR(financialStats.monthBalance)}
-                </div>
-              </div>
-
-              <div className="glass-card rounded-2xl p-4 bg-indigo-50/70 border border-indigo-200">
-                <div className="text-[11px] font-bold uppercase tracking-wider text-indigo-700">
-                  2026 Total Earned
-                </div>
-                <div className="text-xl sm:text-2xl font-extrabold text-[#0F172A] tabular-nums mt-1">
-                  {formatINR(financialStats.yearEarnings + financialStats.yearIncentives)}
+                <div className="text-lg sm:text-xl font-extrabold text-[#0F172A] tabular-nums mt-1">
+                  {formatINR(financialStats.remainingBalance)}
                 </div>
               </div>
             </div>
 
-            {/* Active Incentives Earned / Taken Section (explicitly names employee) */}
+            {/* Active Incentives Earned / Taken */}
             <div className="glass-card rounded-2xl overflow-hidden">
               <div className="px-4 py-3 bg-cyan-50/80 border-b border-cyan-200 flex items-center justify-between">
                 <h3 className="text-xs sm:text-sm font-extrabold text-cyan-950">
@@ -768,7 +985,10 @@ export const EmployeePortalView: React.FC<EmployeePortalViewProps> = ({
               ) : (
                 <div className="divide-y divide-slate-200">
                   {financialStats.activeIncentiveRows.map((row) => (
-                    <div key={row.date} className="px-4 py-2.5 flex items-center justify-between text-xs">
+                    <div
+                      key={row.date}
+                      className="px-4 py-2.5 flex items-center justify-between text-xs"
+                    >
                       <div>
                         <span className="font-bold text-[#0F172A]">{staff.fullName}</span>
                         <span className="text-slate-500 ml-2 tabular-nums">{row.date}</span>
@@ -804,7 +1024,10 @@ export const EmployeePortalView: React.FC<EmployeePortalViewProps> = ({
               ) : (
                 <div className="divide-y divide-slate-200">
                   {financialStats.monthPayouts.map((p) => (
-                    <div key={p.id} className="px-4 py-3 flex items-center justify-between gap-3 text-xs">
+                    <div
+                      key={p.id}
+                      className="px-4 py-3 flex items-center justify-between gap-3 text-xs"
+                    >
                       <div>
                         <div className="font-bold text-[#0F172A] tabular-nums">
                           Paid on {p.date} &bull; {formatINR(p.amount)}
@@ -847,7 +1070,9 @@ export const EmployeePortalView: React.FC<EmployeePortalViewProps> = ({
           } else {
             onCheckOutCapture(staff.id, todayIst, photoDataUrl, capturedAt, 'Manual Snap', gps);
           }
-          setDropMessage(`Congratulations! Your attendance is dropped. Thanks, ${staff.fullName}!`);
+          setDropMessage(
+            `Congratulations! Your attendance is dropped. Thanks, ${staff.fullName}!`
+          );
         }}
       />
 
