@@ -1,15 +1,31 @@
 import React, { useMemo, useState } from 'react';
-import { Plus, Search, Trash2, Wallet } from 'lucide-react';
+import { Plus, Receipt, Search, Trash2, Wallet } from 'lucide-react';
 import { EmployeeBadge } from '../components/EmployeeBadge';
-import { EarningsEmployee, SalaryPayout, StaffProfile } from '../types';
-import { MONTHS_2026, formatDateTimeIST, formatReadableDate } from '../utils/calendar2026';
-import { formatINR } from '../utils/format';
+import { PaySlipModal } from '../components/PaySlipModal';
+import {
+  AttendanceRecord,
+  EarningsEmployee,
+  ExpenseRecord,
+  SalaryPayout,
+  StaffProfile,
+} from '../types';
+import {
+  MONTHS_2026,
+  computeWorkingDuration,
+  formatDateTimeIST,
+  formatReadableDate,
+  getTodayIST2026,
+} from '../utils/calendar2026';
+import { formatEmployeeDisplayName, formatINR } from '../utils/format';
+import { PaySlipData } from '../utils/payslip';
 
 interface SalaryPayoutsViewProps {
   earningsRoster: EarningsEmployee[];
   staffById: Map<number, StaffProfile>;
   dailyEarnings: Record<string, Record<string, number>>;
   dailyIncentives: Record<string, Record<string, number>>;
+  dailyAttendance: Record<string, Record<string, AttendanceRecord>>;
+  expenses: ExpenseRecord[];
   salaryPayouts: SalaryPayout[];
   onOpenTakeSalary: (emp?: EarningsEmployee) => void;
   onDeletePayout: (payout: SalaryPayout) => void;
@@ -21,12 +37,79 @@ export const SalaryPayoutsView: React.FC<SalaryPayoutsViewProps> = ({
   staffById,
   dailyEarnings,
   dailyIncentives,
+  dailyAttendance,
+  expenses,
   salaryPayouts,
   onOpenTakeSalary,
   onDeletePayout,
   onOpenStaffProfile,
 }) => {
   const [search, setSearch] = useState('');
+  const [activePaySlip, setActivePaySlip] = useState<PaySlipData | null>(null);
+
+  const buildPaySlipForEmployee = (
+    emp: EarningsEmployee,
+    monthKey: string,
+    payout?: SalaryPayout
+  ): PaySlipData => {
+    const linked = emp.staffId !== null ? staffById.get(emp.staffId) : undefined;
+    const baseEarnings = Object.entries(dailyEarnings[emp.id] || {})
+      .filter(([dt]) => dt.startsWith(monthKey))
+      .reduce((a, [, b]) => a + b, 0);
+    const incentives = Object.entries(dailyIncentives[emp.id] || {})
+      .filter(([dt]) => dt.startsWith(monthKey))
+      .reduce((a, [, b]) => a + b, 0);
+
+    const deductionsOrExpenses = expenses
+      .filter(
+        (x) =>
+          x.date.startsWith(monthKey) &&
+          (x.employeeId === emp.id || (emp.staffId !== null && x.staffId === emp.staffId))
+      )
+      .reduce((a, b) => a + b.amount, 0);
+
+    const allEarn2026 = Object.values(dailyEarnings[emp.id] || {}).reduce((a, b) => a + b, 0);
+    const allInc2026 = Object.values(dailyIncentives[emp.id] || {}).reduce((a, b) => a + b, 0);
+    const totalSalaryPaid = salaryPayouts
+      .filter((p) => p.employeeId === emp.id)
+      .reduce((a, p) => a + p.amount, 0);
+
+    let presentDays = 0;
+    let totalMinutes = 0;
+    if (emp.staffId !== null) {
+      const attMap = dailyAttendance[String(emp.staffId)] || {};
+      for (const [dt, rec] of Object.entries(attMap)) {
+        if (!dt.startsWith(monthKey)) continue;
+        if (rec.status === 'Present' && (rec.checkInPhoto || rec.checkOutPhoto)) {
+          presentDays += 1;
+        }
+        if (rec.checkInTimestamp && rec.checkOutTimestamp) {
+          totalMinutes += computeWorkingDuration(rec.checkInTimestamp, rec.checkOutTimestamp).totalMinutes;
+        }
+      }
+    }
+    const hrs = Math.floor(totalMinutes / 60);
+    const mins = totalMinutes % 60;
+    const workingHoursSummary =
+      totalMinutes > 0 ? `${hrs}h ${String(mins).padStart(2, '0')}m` : `${presentDays} Days`;
+
+    return {
+      employeeName: formatEmployeeDisplayName(emp.fullName, emp.nickname),
+      staffId: emp.staffId,
+      phone: emp.phone || linked?.phone,
+      monthKey,
+      payoutDate: payout?.date,
+      payoutNote: payout?.note,
+      baseEarnings,
+      incentives,
+      deductionsOrExpenses,
+      thisPayoutAmount: payout?.amount,
+      totalSalaryPaid,
+      remainingBalance: allEarn2026 + allInc2026 - totalSalaryPaid,
+      presentDays,
+      workingHoursSummary,
+    };
+  };
 
   const empMap = useMemo(
     () => new Map(earningsRoster.map((e) => [e.id, e])),
@@ -182,13 +265,26 @@ export const SalaryPayoutsView: React.FC<SalaryPayoutsViewProps> = ({
                         {formatINR(row.remaining)}
                       </td>
                       <td className="py-3 px-4 text-right">
-                        <button
-                          type="button"
-                          onClick={() => onOpenTakeSalary(row.emp)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-rose-50 text-rose-800 border border-rose-200 hover:bg-rose-100 cursor-pointer"
-                        >
-                          <Wallet className="h-3 w-3" />+ Pay
-                        </button>
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setActivePaySlip(
+                                buildPaySlipForEmployee(row.emp, getTodayIST2026().slice(0, 7))
+                              )
+                            }
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-sky-50 text-sky-800 border border-sky-200 hover:bg-sky-100 cursor-pointer"
+                          >
+                            <Receipt className="h-3 w-3" /> Pay Slip
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onOpenTakeSalary(row.emp)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-rose-50 text-rose-800 border border-rose-200 hover:bg-rose-100 cursor-pointer"
+                          >
+                            <Wallet className="h-3 w-3" />+ Pay
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -265,10 +361,28 @@ export const SalaryPayoutsView: React.FC<SalaryPayoutsViewProps> = ({
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-3 shrink-0">
+                    <div className="flex items-center gap-2 shrink-0 flex-wrap">
                       <span className="font-display text-base font-extrabold text-rose-700 tabular-nums">
                         {formatINR(p.amount)}
                       </span>
+                      {emp && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setActivePaySlip(
+                              buildPaySlipForEmployee(
+                                emp,
+                                p.salaryForMonth || p.date.slice(0, 7),
+                                p
+                              )
+                            )
+                          }
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold text-sky-800 bg-sky-50 border border-sky-200 hover:bg-sky-100 cursor-pointer"
+                        >
+                          <Receipt className="h-3.5 w-3.5" />
+                          Generate Pay Slip
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() => onDeletePayout(p)}
@@ -285,6 +399,8 @@ export const SalaryPayoutsView: React.FC<SalaryPayoutsViewProps> = ({
           )}
         </div>
       </div>
+
+      <PaySlipModal paySlip={activePaySlip} onClose={() => setActivePaySlip(null)} />
     </div>
   );
 };

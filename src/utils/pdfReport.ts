@@ -77,7 +77,7 @@ export function downloadDailyPdfReport(store: AppDataStore, isoDate: string): st
   doc.setFontSize(8.5);
   doc.setTextColor(203, 213, 225);
   doc.text(
-    'EMPLOYEE DAILY EARNINGS, INCENTIVES, EDITORS VIDEO LOG, LIVE CAMERA ATTENDANCE & HR RECORDS',
+    'EMPLOYEE DAILY EARNINGS, INCENTIVES, EDITORS VIDEO LOG, FACE-MATCH GPS ATTENDANCE & HR RECORDS',
     14,
     18.5
   );

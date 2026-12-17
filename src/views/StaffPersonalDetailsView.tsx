@@ -2,13 +2,19 @@ import React, { useMemo, useState } from 'react';
 import {
   Briefcase,
   CalendarDays,
+  Check,
+  Copy,
   CreditCard,
   GraduationCap,
+  Mail,
   MapPin,
+  MessageCircle,
+  MessageSquare,
   Pencil,
   Phone,
   Plus,
   Search,
+  Share2,
   Shield,
   ShieldCheck,
   Smartphone,
@@ -44,6 +50,43 @@ export const StaffPersonalDetailsView: React.FC<StaffPersonalDetailsViewProps> =
   const [search, setSearch] = useState('');
   const [filterStatus, setFilterStatus] = useState<'all' | 'active' | 'resigned'>('active');
   const [zoomDoc, setZoomDoc] = useState<{ src: string; title: string } | null>(null);
+  const [copiedId, setCopiedId] = useState<number | null>(null);
+
+  const getPersonalLink = (staffId: number) =>
+    typeof window !== 'undefined'
+      ? `${window.location.origin}/?empId=${staffId}`
+      : `/?empId=${staffId}`;
+
+  const handleCopyPersonalLink = async (staffId: number) => {
+    const url = getPersonalLink(staffId);
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopiedId(staffId);
+      setTimeout(() => setCopiedId((prev) => (prev === staffId ? null : prev)), 2000);
+    } catch {
+      window.prompt('Copy Personal Employee Link:', url);
+    }
+  };
+
+  const handleSharePersonalLink = async (staff: StaffProfile) => {
+    const url = getPersonalLink(staff.id);
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: `WORLDBUILDING PAYMENTS — ${formatEmployeeDisplayName(
+            staff.fullName,
+            staff.nickname
+          )}`,
+          text: `Your personal attendance & earnings link (ID #${staff.id}):`,
+          url,
+        });
+        return;
+      } catch {
+        // fallback to copy
+      }
+    }
+    await handleCopyPersonalLink(staff.id);
+  };
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -196,6 +239,30 @@ export const StaffPersonalDetailsView: React.FC<StaffPersonalDetailsViewProps> =
                         <span className="px-2.5 py-0.5 rounded-full bg-slate-100 border border-slate-300 text-[#0F172A] text-xs font-bold font-display">
                           ID #{staff.id}
                         </span>
+                        <button
+                          type="button"
+                          onClick={() => void handleCopyPersonalLink(staff.id)}
+                          title={`Copy personal link /?empId=${staff.id}`}
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-sky-50 text-sky-800 border border-sky-200 hover:bg-sky-100 text-[11px] font-bold cursor-pointer"
+                        >
+                          {copiedId === staff.id ? (
+                            <>
+                              <Check className="h-3 w-3 text-emerald-700" /> Copied
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="h-3 w-3" /> Copy Personal Link
+                            </>
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleSharePersonalLink(staff)}
+                          title="Share personal link"
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white text-slate-700 border border-slate-300 hover:bg-slate-100 text-[11px] font-bold cursor-pointer"
+                        >
+                          <Share2 className="h-3 w-3" /> Share
+                        </button>
                         {staff.status === 'resigned' && (
                           <span className="px-2 py-0.5 rounded-full bg-teal-50 text-teal-800 border border-teal-200 text-[11px] font-semibold">
                             Resigned {formatReadableDate(staff.resignedDate || '')}
@@ -227,6 +294,42 @@ export const StaffPersonalDetailsView: React.FC<StaffPersonalDetailsViewProps> =
                       </div>
                     </div>
                   </div>
+                </div>
+
+                {/* One-Tap Quick Action Bar (Call, Message, Email, WhatsApp) */}
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {staff.phone && (
+                    <>
+                      <a
+                        href={`tel:+91${staff.phone.replace(/\D/g, '').slice(-10)}`}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100"
+                      >
+                        <Phone className="h-3 w-3" /> Call
+                      </a>
+                      <a
+                        href={`sms:+91${staff.phone.replace(/\D/g, '').slice(-10)}`}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-sky-50 text-sky-800 border border-sky-200 hover:bg-sky-100"
+                      >
+                        <MessageSquare className="h-3 w-3" /> Message
+                      </a>
+                      <a
+                        href={`https://wa.me/91${staff.phone.replace(/\D/g, '').slice(-10)}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-emerald-600 text-white hover:bg-emerald-700"
+                      >
+                        <MessageCircle className="h-3 w-3" /> WhatsApp
+                      </a>
+                    </>
+                  )}
+                  {staff.email && (
+                    <a
+                      href={`mailto:${staff.email}`}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-violet-50 text-violet-800 border border-violet-200 hover:bg-violet-100"
+                    >
+                      <Mail className="h-3 w-3" /> Email
+                    </a>
+                  )}
                 </div>
 
                 {/* Details Grid */}
@@ -273,8 +376,12 @@ export const StaffPersonalDetailsView: React.FC<StaffPersonalDetailsViewProps> =
 
                   <div className="p-2.5 rounded-xl glass-subcard">
                     <div className="text-slate-500 font-semibold uppercase text-[10px] flex items-center gap-1">
-                      <Phone className="h-3 w-3 text-amber-700" /> Father&apos;s / Parent&apos;s Phone
+                      <Phone className="h-3 w-3 text-amber-700" />{' '}
+                      {staff.guardianRelation || 'Father'} / Guardian
                     </div>
+                    {staff.guardianName && (
+                      <div className="text-[#0F172A] font-bold truncate">{staff.guardianName}</div>
+                    )}
                     {staff.fatherPhone ? (
                       <a
                         href={`tel:${staff.fatherPhone}`}

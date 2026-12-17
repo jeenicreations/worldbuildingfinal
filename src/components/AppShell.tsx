@@ -11,6 +11,8 @@ import {
   IdCard,
   IndianRupee,
   Loader2,
+  Radio,
+  Receipt,
   RefreshCw,
   Trash2,
   Video,
@@ -72,15 +74,29 @@ const NAV_ITEMS: NavItemConfig[] = [
   },
   {
     id: 'staff-attendance',
-    label: 'Staff Attendance (Dual Camera)',
+    label: 'Staff Attendance (Live Camera)',
     subtitle: 'Manual Snap + Auto Face Kiosk',
     glassClass: 'glass-amber',
     icon: CalendarCheck,
   },
   {
+    id: 'office-radar',
+    label: 'Office Radar (Live GPS)',
+    subtitle: 'Inside office, break & departure status',
+    glassClass: 'glass-teal',
+    icon: Radio,
+  },
+  {
+    id: 'expenses-tracker',
+    label: 'Expenses Tracker',
+    subtitle: 'Office costs & staff advances',
+    glassClass: 'glass-coral',
+    icon: Receipt,
+  },
+  {
     id: 'staff-details',
     label: 'Staff Personal Details (HR & ID)',
-    subtitle: 'Sequential IDs, Caste, Aadhaar, Device',
+    subtitle: 'Sequential IDs, Caste, Aadhaar, Copy Link',
     glassClass: 'glass-violet',
     icon: IdCard,
   },
@@ -167,7 +183,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                 WORLDBUILDING PAYMENTS
               </h1>
               <p className="text-[10px] sm:text-xs font-semibold tracking-wider text-slate-600 uppercase truncate">
-                EMPLOYEE DAILY EARNINGS, INCENTIVES, EDITORS VIDEO LOG, DUAL-MODE CAMERA ATTENDANCE &amp; HR RECORDS
+                EMPLOYEE DAILY EARNINGS, INCENTIVES, EDITORS VIDEO LOG, FACE-MATCH GPS ATTENDANCE &amp; HR RECORDS
               </p>
             </div>
           </div>

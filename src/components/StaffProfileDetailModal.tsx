@@ -1,13 +1,19 @@
 import React, { useState } from 'react';
 import {
   Briefcase,
+  Check,
+  Copy,
   CreditCard,
   Droplets,
   GraduationCap,
   Heart,
+  Mail,
   MapPin,
+  MessageCircle,
+  MessageSquare,
   Pencil,
   Phone,
+  Share2,
   Shield,
   ShieldCheck,
   Smartphone,
@@ -32,9 +38,44 @@ export const StaffProfileDetailModal: React.FC<StaffProfileDetailModalProps> = (
   onEdit,
 }) => {
   const [zoomDoc, setZoomDoc] = useState<{ src: string; title: string } | null>(null);
+  const [linkCopied, setLinkCopied] = useState(false);
   if (!staff) return null;
   const age = calculateAgeFromDOB(staff.dob);
   const badgeHex = staff.colorHex || '#0284C7';
+  const cleanPhone = (staff.phone || '').replace(/\D/g, '').slice(-10);
+  const personalPortalUrl =
+    typeof window !== 'undefined'
+      ? `${window.location.origin}/?empId=${staff.id}`
+      : `/?empId=${staff.id}`;
+
+  const handleCopyPersonalLink = async () => {
+    try {
+      await navigator.clipboard.writeText(personalPortalUrl);
+      setLinkCopied(true);
+      setTimeout(() => setLinkCopied(false), 2000);
+    } catch {
+      window.prompt('Copy Personal Employee Link:', personalPortalUrl);
+    }
+  };
+
+  const handleSharePersonalLink = async () => {
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: `WORLDBUILDING PAYMENTS — ${formatEmployeeDisplayName(
+            staff.fullName,
+            staff.nickname
+          )}`,
+          text: `Open your personal attendance & earnings portal (ID #${staff.id}):`,
+          url: personalPortalUrl,
+        });
+        return;
+      } catch {
+        // Fallback to copy
+      }
+    }
+    await handleCopyPersonalLink();
+  };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4">
@@ -110,6 +151,67 @@ export const StaffProfileDetailModal: React.FC<StaffProfileDetailModalProps> = (
             </div>
           </div>
 
+          {/* Profile Click Quick Action Bar (Call, Message, Email, WhatsApp + Personal Link) */}
+          <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
+            <div className="flex flex-wrap items-center gap-2">
+              {cleanPhone && (
+                <>
+                  <a
+                    href={`tel:+91${cleanPhone}`}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700"
+                  >
+                    <Phone className="h-3.5 w-3.5" /> Call
+                  </a>
+                  <a
+                    href={`sms:+91${cleanPhone}`}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-sky-600 text-white hover:bg-sky-700"
+                  >
+                    <MessageSquare className="h-3.5 w-3.5" /> Message
+                  </a>
+                  <a
+                    href={`https://wa.me/91${cleanPhone}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100"
+                  >
+                    <MessageCircle className="h-3.5 w-3.5" /> WhatsApp
+                  </a>
+                </>
+              )}
+              {staff.email && (
+                <a
+                  href={`mailto:${staff.email}`}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-violet-50 text-violet-800 border border-violet-200 hover:bg-violet-100"
+                >
+                  <Mail className="h-3.5 w-3.5" /> Email
+                </a>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200">
+              <div className="text-[11px] font-mono text-slate-600 truncate">
+                Personal Portal: {personalPortalUrl}
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => void handleCopyPersonalLink()}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-900 text-white hover:bg-slate-800 cursor-pointer"
+                >
+                  {linkCopied ? <Check className="h-3 w-3 text-emerald-300" /> : <Copy className="h-3 w-3" />}
+                  {linkCopied ? 'Copied!' : 'Copy Personal Link'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleSharePersonalLink()}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-white text-slate-800 border border-slate-300 hover:bg-slate-100 cursor-pointer"
+                >
+                  <Share2 className="h-3 w-3" /> Share
+                </button>
+              </div>
+            </div>
+          </div>
+
           {/* Info Grid */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
             <div className="p-3 rounded-xl glass-subcard">
@@ -154,8 +256,12 @@ export const StaffProfileDetailModal: React.FC<StaffProfileDetailModalProps> = (
 
             <div className="p-3 rounded-xl glass-subcard">
               <div className="text-[11px] font-semibold text-slate-500 uppercase flex items-center gap-1">
-                <Phone className="h-3 w-3 text-amber-700" /> Father&apos;s / Parent&apos;s Phone
+                <Phone className="h-3 w-3 text-amber-700" />{' '}
+                {staff.guardianRelation || 'Father'} / Guardian Contact
               </div>
+              {staff.guardianName && (
+                <div className="text-xs font-bold text-[#0F172A] mt-0.5">{staff.guardianName}</div>
+              )}
               {staff.fatherPhone ? (
                 <a
                   href={`tel:${staff.fatherPhone}`}

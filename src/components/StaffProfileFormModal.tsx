@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Camera, CreditCard, Shield, Smartphone, Upload, X, ZoomIn } from 'lucide-react';
-import { DegreeStatus, MaritalStatus, StaffProfile } from '../types';
+import { DegreeStatus, GuardianRelation, MaritalStatus, StaffProfile } from '../types';
 import { calculateAgeFromDOB, formatReadableDate, getTodayIST2026 } from '../utils/calendar2026';
 import { cleanDigits, formatAadhaar } from '../utils/format';
 import { compressDocumentPhoto, compressFacePhoto } from '../utils/image';
@@ -21,6 +21,8 @@ const MOBILE_BRAND_PRESETS = [
 ];
 
 const CASTE_PRESETS = ['OC', 'BC-A', 'BC-B', 'BC-C', 'BC-D', 'BC-E', 'SC', 'ST'];
+const GUARDIAN_RELATIONS: GuardianRelation[] = ['Father', 'Mother', 'Brother', 'Husband', 'Others'];
+const ROLE_PRESETS = ['Telecaller', 'Editor', 'Staff', 'Supervisor'];
 
 const DEGREE_OPTIONS: DegreeStatus[] = [
   'Degree Completed',
@@ -54,6 +56,7 @@ export const StaffProfileFormModal: React.FC<StaffProfileFormModalProps> = ({
   const [nickname, setNickname] = useState('');
   const [facePhoto, setFacePhoto] = useState('');
   const [phone, setPhone] = useState('');
+  const [email, setEmail] = useState('');
   const [mobileDeviceBrand, setMobileDeviceBrand] = useState('Samsung');
   const [mobileDeviceModel, setMobileDeviceModel] = useState('');
   const [caste, setCaste] = useState('');
@@ -62,6 +65,8 @@ export const StaffProfileFormModal: React.FC<StaffProfileFormModalProps> = ({
   const [aadhaarFrontPhoto, setAadhaarFrontPhoto] = useState('');
   const [aadhaarBackPhoto, setAadhaarBackPhoto] = useState('');
   const [zoomDocPhoto, setZoomDocPhoto] = useState<{ src: string; title: string } | null>(null);
+  const [guardianRelation, setGuardianRelation] = useState<GuardianRelation>('Father');
+  const [guardianName, setGuardianName] = useState('');
   const [fatherPhone, setFatherPhone] = useState('');
   const [villageCity, setVillageCity] = useState('');
   const [address, setAddress] = useState('');
@@ -83,6 +88,7 @@ export const StaffProfileFormModal: React.FC<StaffProfileFormModalProps> = ({
       setNickname(editingStaff.nickname);
       setFacePhoto(editingStaff.facePhoto);
       setPhone(editingStaff.phone);
+      setEmail(editingStaff.email || '');
       setMobileDeviceBrand(editingStaff.mobileDeviceBrand || 'Samsung');
       setMobileDeviceModel(editingStaff.mobileDeviceModel || '');
       setCaste(editingStaff.caste || '');
@@ -90,6 +96,8 @@ export const StaffProfileFormModal: React.FC<StaffProfileFormModalProps> = ({
       setAadhaar(editingStaff.aadhaar);
       setAadhaarFrontPhoto(editingStaff.aadhaarFrontPhoto || '');
       setAadhaarBackPhoto(editingStaff.aadhaarBackPhoto || '');
+      setGuardianRelation(editingStaff.guardianRelation || 'Father');
+      setGuardianName(editingStaff.guardianName || '');
       setFatherPhone(editingStaff.fatherPhone);
       setVillageCity(editingStaff.villageCity);
       setAddress(editingStaff.address);
@@ -106,6 +114,7 @@ export const StaffProfileFormModal: React.FC<StaffProfileFormModalProps> = ({
       setNickname('');
       setFacePhoto('');
       setPhone('');
+      setEmail('');
       setMobileDeviceBrand('Samsung');
       setMobileDeviceModel('');
       setCaste('');
@@ -113,6 +122,8 @@ export const StaffProfileFormModal: React.FC<StaffProfileFormModalProps> = ({
       setAadhaar('');
       setAadhaarFrontPhoto('');
       setAadhaarBackPhoto('');
+      setGuardianRelation('Father');
+      setGuardianName('');
       setFatherPhone('');
       setVillageCity('');
       setAddress('');
@@ -196,7 +207,7 @@ export const StaffProfileFormModal: React.FC<StaffProfileFormModalProps> = ({
       return;
     }
     if (fatherPhone && fatherPhone.length !== 10) {
-      setError("Father's / Parent's Phone Number must be 10 digits.");
+      setError('Guardian Phone Number must be 10 digits.');
       return;
     }
 
@@ -206,6 +217,7 @@ export const StaffProfileFormModal: React.FC<StaffProfileFormModalProps> = ({
         nickname: nickname.trim(),
         facePhoto,
         phone,
+        email: email.trim(),
         mobileDeviceBrand: mobileDeviceBrand.trim(),
         mobileDeviceModel: mobileDeviceModel.trim(),
         caste: caste.trim(),
@@ -213,6 +225,8 @@ export const StaffProfileFormModal: React.FC<StaffProfileFormModalProps> = ({
         aadhaar,
         aadhaarFrontPhoto,
         aadhaarBackPhoto,
+        guardianRelation,
+        guardianName: guardianName.trim(),
         fatherPhone,
         villageCity: villageCity.trim(),
         address: address.trim(),
@@ -348,6 +362,19 @@ export const StaffProfileFormModal: React.FC<StaffProfileFormModalProps> = ({
             </div>
 
             <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Email Address (for Quick Email Action)
+              </label>
+              <input
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="e.g., staff@worldbuilding.in"
+                className="glass-input w-full px-3 py-2 rounded-xl text-sm"
+              />
+            </div>
+
+            <div className="sm:col-span-2">
               <label className="block text-xs font-semibold text-slate-700 mb-1">
                 Aadhaar Number (12 digits)
               </label>
@@ -566,17 +593,55 @@ export const StaffProfileFormModal: React.FC<StaffProfileFormModalProps> = ({
               </div>
             </div>
 
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Father&apos;s / Parent&apos;s Phone Number
-              </label>
-              <input
-                type="tel"
-                value={fatherPhone}
-                onChange={(e) => setFatherPhone(cleanDigits(e.target.value, 10))}
-                placeholder="10-digit emergency number"
-                className="glass-input w-full px-3 py-2 rounded-xl text-sm tabular-nums"
-              />
+            {/* Flexible Guardian / Family Contact Details */}
+            <div className="sm:col-span-2 p-3.5 rounded-2xl glass-subcard space-y-2.5">
+              <div className="text-xs font-bold text-[#0F172A]">
+                Family / Guardian Contact Details
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Relation Type
+                  </label>
+                  <select
+                    value={guardianRelation}
+                    onChange={(e) => setGuardianRelation(e.target.value as GuardianRelation)}
+                    className="glass-input w-full px-3 py-2 rounded-xl text-sm"
+                  >
+                    {GUARDIAN_RELATIONS.map((rel) => (
+                      <option key={rel} value={rel}>
+                        {rel}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    {guardianRelation} / Guardian Name
+                  </label>
+                  <input
+                    type="text"
+                    value={guardianName}
+                    onChange={(e) => setGuardianName(e.target.value)}
+                    placeholder={`Enter ${guardianRelation}'s name`}
+                    className="glass-input w-full px-3 py-2 rounded-xl text-sm"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Guardian 10-Digit Phone Number
+                  </label>
+                  <input
+                    type="tel"
+                    value={fatherPhone}
+                    onChange={(e) => setFatherPhone(cleanDigits(e.target.value, 10))}
+                    placeholder="10-digit emergency number"
+                    className="glass-input w-full px-3 py-2 rounded-xl text-sm tabular-nums"
+                  />
+                </div>
+              </div>
             </div>
 
             <div>
@@ -588,6 +653,35 @@ export const StaffProfileFormModal: React.FC<StaffProfileFormModalProps> = ({
                 value={villageCity}
                 onChange={(e) => setVillageCity(e.target.value)}
                 placeholder="e.g., Vijayawada"
+                className="glass-input w-full px-3 py-2 rounded-xl text-sm"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Job Role / Designation
+              </label>
+              <div className="flex flex-wrap gap-1 mb-1.5">
+                {ROLE_PRESETS.map((r) => (
+                  <button
+                    key={r}
+                    type="button"
+                    onClick={() => setJobRole(r)}
+                    className={`px-2 py-0.5 rounded-md text-[11px] font-bold border cursor-pointer ${
+                      jobRole.toLowerCase() === r.toLowerCase()
+                        ? 'bg-slate-900 text-white border-slate-900'
+                        : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'
+                    }`}
+                  >
+                    {r}
+                  </button>
+                ))}
+              </div>
+              <input
+                type="text"
+                value={jobRole}
+                onChange={(e) => setJobRole(e.target.value)}
+                placeholder="e.g., Telecaller, Editor, Staff"
                 className="glass-input w-full px-3 py-2 rounded-xl text-sm"
               />
             </div>
@@ -665,7 +759,7 @@ export const StaffProfileFormModal: React.FC<StaffProfileFormModalProps> = ({
               </select>
             </div>
 
-            <div>
+            <div className="sm:col-span-2">
               <label className="block text-xs font-semibold text-slate-700 mb-1">
                 Course / Specialization
               </label>
@@ -674,19 +768,6 @@ export const StaffProfileFormModal: React.FC<StaffProfileFormModalProps> = ({
                 value={courseSpecialization}
                 onChange={(e) => setCourseSpecialization(e.target.value)}
                 placeholder="e.g., B.Com, B.Tech, MPC"
-                className="glass-input w-full px-3 py-2 rounded-xl text-sm"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Job Role / Designation
-              </label>
-              <input
-                type="text"
-                value={jobRole}
-                onChange={(e) => setJobRole(e.target.value)}
-                placeholder="e.g., Site Supervisor, Editor, Helper"
                 className="glass-input w-full px-3 py-2 rounded-xl text-sm"
               />
             </div>

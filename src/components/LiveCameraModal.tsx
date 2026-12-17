@@ -3,13 +3,20 @@ import {
   AlertTriangle,
   Camera,
   Check,
+  Loader2,
+  MapPin,
   RefreshCw,
   RotateCcw,
+  ShieldAlert,
+  ShieldCheck,
   SwitchCamera,
   X,
 } from 'lucide-react';
+import { AppSettings, AttendanceGpsPing } from '../types';
 import { formatISTTimeOnly } from '../utils/calendar2026';
-import { playShutterSound, playSuccessChime } from '../utils/sound';
+import { ensureFaceModelsLoaded, verifyLiveFaceAgainstReference } from '../utils/faceMatch';
+import { getCurrentPositionPromise, verifyInsideOfficeRadius } from '../utils/gps';
+import { playAlertTone, playShutterSound, playSuccessChime } from '../utils/sound';
 
 export type CameraCaptureMode = 'check-in' | 'check-out';
 
@@ -17,16 +24,28 @@ interface LiveCameraModalProps {
   isOpen: boolean;
   mode: CameraCaptureMode;
   staffLabel: string;
+  employeeName: string;
   isoDate: string;
+  referenceFacePhoto?: string;
+  defaultFacingMode?: 'user' | 'environment';
+  lockFacingMode?: boolean;
+  requireGps?: boolean;
+  settings?: AppSettings;
   onClose: () => void;
-  onConfirmCapture: (photoDataUrl: string, capturedAt: Date) => void;
+  onConfirmCapture: (photoDataUrl: string, capturedAt: Date, gps?: AttendanceGpsPing) => void;
 }
 
 export const LiveCameraModal: React.FC<LiveCameraModalProps> = ({
   isOpen,
   mode,
   staffLabel,
+  employeeName,
   isoDate,
+  referenceFacePhoto = '',
+  defaultFacingMode = 'environment',
+  lockFacingMode = false,
+  requireGps = false,
+  settings,
   onClose,
   onConfirmCapture,
 }) => {
@@ -34,13 +53,31 @@ export const LiveCameraModal: React.FC<LiveCameraModalProps> = ({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
 
-  // Rear / Back camera ('environment') opens first by default
-  const [activeFacingMode, setActiveFacingMode] = useState<'user' | 'environment'>('environment');
+  const [activeFacingMode, setActiveFacingMode] = useState<'user' | 'environment'>(
+    defaultFacingMode
+  );
   const [capturedPhoto, setCapturedPhoto] = useState<string>('');
   const [capturedAt, setCapturedAt] = useState<Date | null>(null);
   const [cameraError, setCameraError] = useState<string>('');
   const [isStarting, setIsStarting] = useState<boolean>(false);
   const [streamReady, setStreamReady] = useState<boolean>(false);
+
+  // Face verification state
+  const [faceVerifying, setFaceVerifying] = useState<boolean>(false);
+  const [faceVerifiedOk, setFaceVerifiedOk] = useState<boolean>(false);
+  const [faceVerifyMessage, setFaceVerifyMessage] = useState<string>('');
+
+  // GPS geofencing state
+  const [gpsChecking, setGpsChecking] = useState<boolean>(false);
+  const [gpsError, setGpsError] = useState<string>('');
+  const [gpsPing, setGpsPing] = useState<AttendanceGpsPing | null>(null);
+  const [gpsAllowed, setGpsAllowed] = useState<boolean>(!requireGps);
+
+  useEffect(() => {
+    if (isOpen) {
+      setActiveFacingMode(defaultFacingMode);
+    }
+  }, [isOpen, defaultFacingMode]);
 
   const stopStream = useCallback(() => {
     if (streamRef.current) {
@@ -52,6 +89,46 @@ export const LiveCameraModal: React.FC<LiveCameraModalProps> = ({
     }
     setStreamReady(false);
   }, []);
+
+  const checkGpsLocation = useCallback(async () => {
+    if (!requireGps || !settings) {
+      setGpsAllowed(true);
+      setGpsError('');
+      return;
+    }
+    setGpsChecking(true);
+    setGpsError('');
+    try {
+      const coords = await getCurrentPositionPromise();
+      const check = verifyInsideOfficeRadius(coords.lat, coords.lng, settings);
+      const ping: AttendanceGpsPing = {
+        lat: coords.lat,
+        lng: coords.lng,
+        accuracy: coords.accuracy,
+        distanceMeters: check.distanceMeters,
+        insideOffice: check.allowed,
+        recordedAt: new Date().toISOString(),
+      };
+      setGpsPing(ping);
+      if (check.allowed) {
+        setGpsAllowed(true);
+        setGpsError('');
+      } else {
+        setGpsAllowed(false);
+        setGpsError(check.message);
+      }
+    } catch (err) {
+      setGpsAllowed(false);
+      setGpsPing(null);
+      setGpsError(
+        err instanceof Error
+          ? err.message
+          : 'GPS check failed. Enable Location Services to mark attendance.'
+      );
+    } finally {
+      setGpsChecking(false);
+    }
+  }, [requireGps, settings]);
 
   const startCamera = useCallback(
     async (facingMode: 'user' | 'environment') => {
@@ -76,7 +153,7 @@ export const LiveCameraModal: React.FC<LiveCameraModalProps> = ({
         let stream: MediaStream;
         try {
           stream = await navigator.mediaDevices.getUserMedia({
-            video: { facingMode: { ideal: facingMode } },
+            video: { facingMode: { ideal: facingMode }, width: { ideal: 1280 }, height: { ideal: 720 } },
             audio: false,
           });
         } catch (constraintErr) {
@@ -117,19 +194,32 @@ export const LiveCameraModal: React.FC<LiveCameraModalProps> = ({
       setCapturedPhoto('');
       setCapturedAt(null);
       setCameraError('');
+      setFaceVerifying(false);
+      setFaceVerifiedOk(false);
+      setFaceVerifyMessage('');
+      setGpsError('');
+      setGpsPing(null);
+      setGpsAllowed(!requireGps);
       return;
     }
 
+    void ensureFaceModelsLoaded().catch(() => undefined);
+    if (requireGps) {
+      void checkGpsLocation();
+    }
+
     if (!capturedPhoto) {
-      startCamera(activeFacingMode);
+      void startCamera(activeFacingMode);
     }
 
     return () => {
       stopStream();
     };
-  }, [isOpen, activeFacingMode, capturedPhoto, startCamera, stopStream]);
+  }, [isOpen, activeFacingMode, capturedPhoto, requireGps, startCamera, stopStream, checkGpsLocation]);
 
   if (!isOpen) return null;
+
+  const missingHrReference = !referenceFacePhoto || !referenceFacePhoto.trim();
 
   const handleVideoLoadedMetadata = () => {
     const video = videoRef.current;
@@ -140,7 +230,18 @@ export const LiveCameraModal: React.FC<LiveCameraModalProps> = ({
       .catch(() => setStreamReady(true));
   };
 
-  const handleCapturePhoto = () => {
+  const handleCapturePhoto = async () => {
+    if (missingHrReference) {
+      playAlertTone();
+      setFaceVerifiedOk(false);
+      setFaceVerifyMessage('Please upload reference face photo in HR first');
+      return;
+    }
+    if (requireGps && !gpsAllowed) {
+      playAlertTone();
+      return;
+    }
+
     const video = videoRef.current;
     const canvas = canvasRef.current;
     if (!video || !canvas) return;
@@ -163,6 +264,20 @@ export const LiveCameraModal: React.FC<LiveCameraModalProps> = ({
     setCapturedPhoto(jpegDataUrl);
     setCapturedAt(new Date());
     stopStream();
+
+    // Strict Face-Matching Verification against HR reference photo
+    setFaceVerifying(true);
+    setFaceVerifiedOk(false);
+    setFaceVerifyMessage('Verifying live face against HR reference photo...');
+    const res = await verifyLiveFaceAgainstReference(jpegDataUrl, referenceFacePhoto, employeeName);
+    setFaceVerifying(false);
+    setFaceVerifiedOk(res.ok);
+    setFaceVerifyMessage(res.message);
+    if (res.ok) {
+      playSuccessChime();
+    } else {
+      playAlertTone();
+    }
   };
 
   const handleFlipCamera = () => {
@@ -173,14 +288,17 @@ export const LiveCameraModal: React.FC<LiveCameraModalProps> = ({
     setCapturedPhoto('');
     setCapturedAt(null);
     setCameraError('');
+    setFaceVerifiedOk(false);
+    setFaceVerifyMessage('');
   };
 
   const handleConfirmTick = () => {
-    if (!capturedPhoto) return;
+    if (!capturedPhoto || !faceVerifiedOk) return;
+    if (requireGps && !gpsAllowed) return;
     const confirmTime = capturedAt || new Date();
     playSuccessChime();
     stopStream();
-    onConfirmCapture(capturedPhoto, confirmTime);
+    onConfirmCapture(capturedPhoto, confirmTime, gpsPing || undefined);
     onClose();
   };
 
@@ -192,103 +310,178 @@ export const LiveCameraModal: React.FC<LiveCameraModalProps> = ({
   const isCheckIn = mode === 'check-in';
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 backdrop-blur-xs p-3 sm:p-4">
-      <div className="glass-panel-dark rounded-3xl w-full max-w-lg overflow-hidden flex flex-col border border-slate-300">
-        {/* Header */}
-        <div
-          className={`px-5 py-3.5 border-b border-slate-200 flex items-center justify-between gap-2 ${
-            isCheckIn ? 'bg-emerald-50' : 'bg-amber-50'
-          }`}
-        >
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <Camera
-                className={`h-4 w-4 shrink-0 ${
-                  isCheckIn ? 'text-emerald-700' : 'text-amber-700'
-                }`}
-              />
-              <h3
-                className={`font-display font-bold text-sm sm:text-base truncate ${
-                  isCheckIn ? 'text-emerald-900' : 'text-amber-900'
-                }`}
-              >
-                {isCheckIn ? 'Arrival Check-In Camera' : 'Departure Check-Out Camera'}
-              </h3>
-            </div>
-            <p className="text-xs text-slate-600 truncate mt-0.5">
-              {staffLabel} • {isoDate} (Live Camera Only)
-            </p>
+    <div className="fixed inset-0 z-50 bg-white flex flex-col w-screen h-[100dvh] overflow-hidden text-[#0F172A]">
+      {/* Full-Screen Top Control Bar */}
+      <div
+        className={`px-4 sm:px-6 py-3 border-b border-slate-200 flex items-center justify-between gap-2 shrink-0 ${
+          isCheckIn ? 'bg-emerald-50' : 'bg-sky-50'
+        }`}
+      >
+        <div className="min-w-0">
+          <div className="flex items-center gap-2">
+            <Camera
+              className={`h-4 w-4 shrink-0 ${isCheckIn ? 'text-emerald-700' : 'text-sky-700'}`}
+            />
+            <h3 className="font-display font-bold text-sm sm:text-base text-[#0F172A] truncate">
+              {isCheckIn ? 'Full-Screen Check-In Camera' : 'Full-Screen Check-Out Camera'}
+            </h3>
           </div>
+          <p className="text-xs text-slate-600 truncate mt-0.5">
+            {staffLabel} • {isoDate} • {activeFacingMode === 'user' ? 'Front Selfie Cam' : 'Rear Camera'}
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0">
+          {requireGps && (
+            <button
+              type="button"
+              onClick={() => void checkGpsLocation()}
+              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-xs font-bold border cursor-pointer ${
+                gpsChecking
+                  ? 'bg-amber-50 text-amber-800 border-amber-200'
+                  : gpsAllowed
+                  ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                  : 'bg-rose-50 text-rose-800 border-rose-200'
+              }`}
+            >
+              <MapPin className="h-3.5 w-3.5" />
+              {gpsChecking
+                ? 'GPS...'
+                : gpsAllowed
+                ? gpsPing
+                  ? `${gpsPing.distanceMeters}m ✓`
+                  : 'GPS OK'
+                : 'Outside Office'}
+            </button>
+          )}
           <button
             type="button"
             onClick={handleClose}
             aria-label="Close Camera"
-            className="p-1.5 rounded-lg text-slate-500 hover:text-[#0F172A] hover:bg-black/5 cursor-pointer shrink-0"
+            className="p-2 rounded-xl bg-white border border-slate-200 text-slate-600 hover:text-[#0F172A] hover:bg-slate-100 cursor-pointer"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
+      </div>
 
-        {/* Camera Viewport / Preview */}
-        <div className="p-4 space-y-4">
-          <div className="relative w-full aspect-video rounded-2xl overflow-hidden bg-slate-900 border border-slate-300 flex items-center justify-center shadow-sm">
-            {capturedPhoto ? (
-              <img
-                src={capturedPhoto}
-                alt="Captured Attendance Preview"
-                className="h-full w-full object-cover"
-              />
-            ) : cameraError ? (
-              <div className="p-5 text-center text-white space-y-3 max-w-sm">
-                <AlertTriangle className="h-8 w-8 text-amber-300 mx-auto" />
-                <p className="text-xs sm:text-sm text-slate-200 leading-relaxed">
-                  {cameraError}
-                </p>
-                <button
-                  type="button"
-                  onClick={() => startCamera(activeFacingMode)}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-sky-600 text-white hover:bg-sky-700 cursor-pointer"
-                >
-                  <RefreshCw className="h-3.5 w-3.5" />
-                  Retry Camera
-                </button>
-              </div>
-            ) : (
-              <>
-                <video
-                  ref={videoRef}
-                  playsInline
-                  muted
-                  autoPlay
-                  onLoadedMetadata={handleVideoLoadedMetadata}
-                  className={`h-full w-full object-cover ${
-                    activeFacingMode === 'user' ? '-scale-x-100' : ''
-                  }`}
-                />
-                {(isStarting || !streamReady) && (
-                  <div className="absolute inset-0 flex items-center justify-center bg-slate-900/75 text-white text-xs font-semibold">
-                    Starting live camera ({activeFacingMode === 'user' ? 'Front' : 'Rear'})...
-                  </div>
-                )}
-              </>
-            )}
-
-            {capturedPhoto && capturedAt && (
-              <div className="absolute bottom-3 left-3 px-2.5 py-1 rounded-lg bg-white/95 border border-slate-300 text-[#0F172A] text-xs font-bold tabular-nums shadow-xs">
-                IST: {formatISTTimeOnly(capturedAt)}
-              </div>
-            )}
+      {/* Warning Banners (Missing Reference Photo or Outside GPS Office) */}
+      {(missingHrReference || (requireGps && gpsError)) && (
+        <div className="px-4 sm:px-6 py-2.5 bg-rose-50 border-b border-rose-200 flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-rose-900 shrink-0">
+          <div className="flex items-center gap-2">
+            <ShieldAlert className="h-4 w-4 text-rose-700 shrink-0" />
+            <span>
+              {missingHrReference
+                ? 'Please upload reference face photo in HR first'
+                : gpsError}
+            </span>
           </div>
+          {requireGps && gpsError && !missingHrReference && (
+            <button
+              type="button"
+              onClick={() => void checkGpsLocation()}
+              className="px-3 py-1 rounded-lg bg-rose-600 text-white hover:bg-rose-700 cursor-pointer"
+            >
+              Retry GPS
+            </button>
+          )}
+        </div>
+      )}
 
-          <canvas ref={canvasRef} className="hidden" />
+      {/* Full-Height Unobstructed Live Camera Viewport (Zero Half-Cut Framing) */}
+      <div className="relative flex-1 bg-slate-950 overflow-hidden flex items-center justify-center">
+        {capturedPhoto ? (
+          <img
+            src={capturedPhoto}
+            alt="Captured Attendance Preview"
+            className="h-full w-full object-cover"
+          />
+        ) : cameraError ? (
+          <div className="p-6 text-center text-white space-y-3 max-w-md bg-slate-900/90 rounded-2xl border border-slate-700 m-4">
+            <AlertTriangle className="h-10 w-10 text-amber-300 mx-auto" />
+            <p className="text-sm text-slate-200 leading-relaxed">{cameraError}</p>
+            <button
+              type="button"
+              onClick={() => void startCamera(activeFacingMode)}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-sky-600 text-white hover:bg-sky-700 cursor-pointer"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              Retry Camera
+            </button>
+          </div>
+        ) : (
+          <>
+            <video
+              ref={videoRef}
+              playsInline
+              muted
+              autoPlay
+              onLoadedMetadata={handleVideoLoadedMetadata}
+              className={`h-full w-full object-cover ${
+                activeFacingMode === 'user' ? '-scale-x-100' : ''
+              }`}
+            />
+            {(isStarting || !streamReady) && (
+              <div className="absolute inset-0 flex items-center justify-center bg-slate-950/80 text-white text-sm font-semibold">
+                Starting full-screen live camera ({activeFacingMode === 'user' ? 'Front' : 'Rear'})...
+              </div>
+            )}
 
-          {/* Action Controls */}
+            {/* Helpful Face Framing Guide Overlay (Unobstructed) */}
+            {streamReady && !isStarting && (
+              <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-6">
+                <div className="w-64 h-80 sm:w-80 sm:h-96 rounded-[44%] border-2 border-dashed border-white/65 shadow-[0_0_0_9999px_rgba(0,0,0,0.22)] flex items-end justify-center pb-4">
+                  <span className="px-3 py-1 rounded-full bg-white/90 text-[#0F172A] text-xs font-bold shadow-xs">
+                    Center Full Face Inside Frame
+                  </span>
+                </div>
+              </div>
+            )}
+          </>
+        )}
+
+        {/* Captured Verification Status Overlay */}
+        {capturedPhoto && (
+          <div className="absolute bottom-4 left-4 right-4 max-w-xl mx-auto space-y-2">
+            {capturedAt && (
+              <div className="w-fit px-3 py-1 rounded-lg bg-white/95 border border-slate-200 text-[#0F172A] text-xs font-bold tabular-nums shadow-sm">
+                IST Time: {formatISTTimeOnly(capturedAt)}
+              </div>
+            )}
+
+            <div
+              className={`p-3.5 rounded-2xl border shadow-lg flex items-center gap-2.5 text-xs sm:text-sm font-bold ${
+                faceVerifying
+                  ? 'bg-white text-[#0F172A] border-slate-200'
+                  : faceVerifiedOk
+                  ? 'bg-emerald-50 text-emerald-900 border-emerald-300'
+                  : 'bg-rose-50 text-rose-900 border-rose-300'
+              }`}
+            >
+              {faceVerifying ? (
+                <Loader2 className="h-4 w-4 animate-spin text-sky-700 shrink-0" />
+              ) : faceVerifiedOk ? (
+                <ShieldCheck className="h-5 w-5 text-emerald-700 shrink-0" />
+              ) : (
+                <ShieldAlert className="h-5 w-5 text-rose-700 shrink-0" />
+              )}
+              <span>{faceVerifyMessage}</span>
+            </div>
+          </div>
+        )}
+
+        <canvas ref={canvasRef} className="hidden" />
+      </div>
+
+      {/* Bottom Sticky Action Controls */}
+      <div className="px-4 sm:px-6 py-4 bg-white border-t border-slate-200 shrink-0">
+        <div className="max-w-2xl mx-auto">
           {capturedPhoto ? (
             <div className="flex items-center justify-between gap-3">
               <button
                 type="button"
                 onClick={handleRetake}
-                className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl text-sm font-semibold bg-slate-100 text-slate-800 border border-slate-300 hover:bg-slate-200 cursor-pointer"
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-3 rounded-xl text-sm font-semibold bg-slate-100 text-slate-800 border border-slate-300 hover:bg-slate-200 cursor-pointer"
               >
                 <RotateCcw className="h-4 w-4" />
                 Retake
@@ -298,8 +491,9 @@ export const LiveCameraModal: React.FC<LiveCameraModalProps> = ({
                 type="button"
                 data-sound="custom"
                 onClick={handleConfirmTick}
+                disabled={faceVerifying || !faceVerifiedOk || (requireGps && !gpsAllowed)}
                 aria-label="Confirm and Auto-Save Attendance"
-                className="flex-1 inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold bg-emerald-600 text-white hover:bg-emerald-700 shadow-sm cursor-pointer"
+                className="flex-1 inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl text-sm font-bold bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-45 disabled:cursor-not-allowed shadow-sm cursor-pointer"
               >
                 <Check className="h-5 w-5 stroke-[2.5]" />
                 ✓ Confirm {isCheckIn ? 'Check-In' : 'Check-Out'}
@@ -307,34 +501,44 @@ export const LiveCameraModal: React.FC<LiveCameraModalProps> = ({
             </div>
           ) : (
             <div className="flex items-center justify-between gap-2 sm:gap-3">
-              <button
-                type="button"
-                onClick={handleFlipCamera}
-                className="inline-flex items-center justify-center gap-1.5 px-3 sm:px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 text-slate-800 border border-slate-300 hover:bg-slate-200 cursor-pointer"
-              >
-                <SwitchCamera className="h-4 w-4 text-sky-700" />
-                {activeFacingMode === 'environment' ? 'Flip to Front Camera' : 'Flip to Back Camera'}
-              </button>
+              {!lockFacingMode && (
+                <button
+                  type="button"
+                  onClick={handleFlipCamera}
+                  className="inline-flex items-center justify-center gap-1.5 px-3 sm:px-4 py-3 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 text-slate-800 border border-slate-300 hover:bg-slate-200 cursor-pointer"
+                >
+                  <SwitchCamera className="h-4 w-4 text-sky-700" />
+                  <span className="hidden sm:inline">
+                    {activeFacingMode === 'environment' ? 'Flip to Front Camera' : 'Flip to Back Camera'}
+                  </span>
+                  <span className="sm:hidden">Flip</span>
+                </button>
+              )}
 
               <button
                 type="button"
-                onClick={() => startCamera(activeFacingMode)}
+                onClick={() => void startCamera(activeFacingMode)}
                 title="Retry Camera"
-                className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-semibold border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 cursor-pointer"
+                className="inline-flex items-center justify-center gap-1.5 px-3 py-3 rounded-xl text-xs sm:text-sm font-semibold border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 cursor-pointer"
               >
-                <RefreshCw className="h-3.5 w-3.5" />
+                <RefreshCw className="h-4 w-4" />
                 Retry
               </button>
 
               <button
                 type="button"
                 data-sound="custom"
-                onClick={handleCapturePhoto}
-                disabled={Boolean(cameraError) || isStarting}
-                className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold bg-slate-900 text-white hover:bg-slate-800 disabled:opacity-40 cursor-pointer"
+                onClick={() => void handleCapturePhoto()}
+                disabled={
+                  Boolean(cameraError) ||
+                  isStarting ||
+                  missingHrReference ||
+                  (requireGps && (!gpsAllowed || gpsChecking))
+                }
+                className="flex-1 inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl text-sm font-bold bg-slate-900 text-white hover:bg-slate-800 disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
               >
                 <Camera className="h-4 w-4" />
-                Capture Photo
+                Capture &amp; Verify Face
               </button>
             </div>
           )}

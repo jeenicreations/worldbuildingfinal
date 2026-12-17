@@ -6,6 +6,8 @@ import {
   Database,
   Download,
   FileSpreadsheet,
+  MapPin,
+  Navigation,
   RefreshCw,
   Upload,
 } from 'lucide-react';
@@ -14,6 +16,7 @@ import { fetchBackendHealth } from '../utils/backendApi';
 import { formatDateTimeIST } from '../utils/calendar2026';
 import { firebaseConfig } from '../utils/firebaseDb';
 import { CLOUD_SYNC_URL, isValidCloudSyncUrl } from '../utils/googleSheets';
+import { getCurrentPositionPromise } from '../utils/gps';
 import APPS_SCRIPT_SNIPPET from '../../google-apps-script/Code.gs?raw';
 
 interface GoogleSheetsSettingsViewProps {
@@ -57,6 +60,19 @@ export const GoogleSheetsSettingsView: React.FC<GoogleSheetsSettingsViewProps> =
     isValidCloudSyncUrl(settings.googleSheetsUrl) ? settings.googleSheetsUrl : ''
   );
   const [sheetTitleInput, setSheetTitleInput] = useState(settings.sheetTitle);
+  const [gpsLocationName, setGpsLocationName] = useState(
+    settings.officeLocationName || 'WORLDBUILDING Office'
+  );
+  const [gpsLat, setGpsLat] = useState(
+    settings.officeLat != null ? String(settings.officeLat) : ''
+  );
+  const [gpsLng, setGpsLng] = useState(
+    settings.officeLng != null ? String(settings.officeLng) : ''
+  );
+  const [gpsRadius, setGpsRadius] = useState(
+    String(settings.officeRadiusMeters || 100)
+  );
+  const [gpsDetecting, setGpsDetecting] = useState(false);
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
   const [copied, setCopied] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -217,6 +233,176 @@ export const GoogleSheetsSettingsView: React.FC<GoogleSheetsSettingsViewProps> =
             <Download className="h-3.5 w-3.5" />
             Pull Latest from Firebase
           </button>
+        </div>
+      </div>
+
+      {/* Office GPS Geofencing Settings */}
+      <div className="glass-card rounded-2xl p-6 space-y-4 border border-sky-200">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5">
+            <div className="h-9 w-9 rounded-xl bg-sky-100 border border-sky-200 text-sky-800 flex items-center justify-center">
+              <MapPin className="h-4 w-4" />
+            </div>
+            <div>
+              <h3 className="font-display font-bold text-[#0F172A] text-sm sm:text-base">
+                Office GPS Geofencing &amp; Live Radar Coordinates
+              </h3>
+              <p className="text-xs text-slate-600">
+                Restrict employee portal Check-In / Check-Out to within your allowed office radius.
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            disabled={gpsDetecting}
+            onClick={async () => {
+              setGpsDetecting(true);
+              try {
+                const pos = await getCurrentPositionPromise();
+                const latStr = pos.lat.toFixed(6);
+                const lngStr = pos.lng.toFixed(6);
+                setGpsLat(latStr);
+                setGpsLng(lngStr);
+                onUpdateSettings({
+                  officeLocationName: gpsLocationName.trim() || 'WORLDBUILDING Office',
+                  officeLat: Number(latStr),
+                  officeLng: Number(lngStr),
+                  officeRadiusMeters: Math.max(20, parseInt(gpsRadius, 10) || 100),
+                  settingsUpdatedAt: Date.now(),
+                });
+                setFeedback({
+                  ok: true,
+                  text: `Office GPS locked to current coordinates (${latStr}, ${lngStr}) within ${
+                    Math.max(20, parseInt(gpsRadius, 10) || 100)
+                  }m.`,
+                });
+              } catch (err) {
+                setFeedback({
+                  ok: false,
+                  text: err instanceof Error ? err.message : 'Unable to detect GPS location.',
+                });
+              } finally {
+                setGpsDetecting(false);
+              }
+            }}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-sky-600 text-white hover:bg-sky-700 cursor-pointer disabled:opacity-60"
+          >
+            <Navigation className="h-3.5 w-3.5" />
+            {gpsDetecting ? 'Detecting GPS...' : 'Use My Current Location as Office'}
+          </button>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div>
+            <label className="block text-[11px] font-bold uppercase text-slate-600 mb-1">
+              Office Location Name
+            </label>
+            <input
+              type="text"
+              value={gpsLocationName}
+              onChange={(e) => setGpsLocationName(e.target.value)}
+              placeholder="WORLDBUILDING Office"
+              className="glass-input w-full px-3 py-2 rounded-xl text-xs font-semibold"
+            />
+          </div>
+          <div>
+            <label className="block text-[11px] font-bold uppercase text-slate-600 mb-1">
+              Office Latitude
+            </label>
+            <input
+              type="text"
+              inputMode="decimal"
+              value={gpsLat}
+              onChange={(e) => setGpsLat(e.target.value)}
+              placeholder="e.g. 17.385044"
+              className="glass-input w-full px-3 py-2 rounded-xl text-xs font-mono"
+            />
+          </div>
+          <div>
+            <label className="block text-[11px] font-bold uppercase text-slate-600 mb-1">
+              Office Longitude
+            </label>
+            <input
+              type="text"
+              inputMode="decimal"
+              value={gpsLng}
+              onChange={(e) => setGpsLng(e.target.value)}
+              placeholder="e.g. 78.486671"
+              className="glass-input w-full px-3 py-2 rounded-xl text-xs font-mono"
+            />
+          </div>
+          <div>
+            <label className="block text-[11px] font-bold uppercase text-slate-600 mb-1">
+              Allowed Radius (Meters)
+            </label>
+            <input
+              type="number"
+              min={20}
+              max={5000}
+              value={gpsRadius}
+              onChange={(e) => setGpsRadius(e.target.value)}
+              className="glass-input w-full px-3 py-2 rounded-xl text-xs font-bold tabular-nums"
+            />
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-[11px] text-slate-500">
+            Leave Latitude/Longitude empty if you want to allow check-ins without GPS distance restriction.
+          </span>
+          <div className="flex items-center gap-2">
+            {(gpsLat || gpsLng) && (
+              <button
+                type="button"
+                onClick={() => {
+                  setGpsLat('');
+                  setGpsLng('');
+                  onUpdateSettings({
+                    officeLat: null,
+                    officeLng: null,
+                    settingsUpdatedAt: Date.now(),
+                  });
+                  setFeedback({ ok: true, text: 'Office GPS geofence cleared.' });
+                }}
+                className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 border border-slate-300 hover:bg-slate-200 cursor-pointer"
+              >
+                Clear GPS
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                const parsedLat = gpsLat.trim() ? Number(gpsLat) : null;
+                const parsedLng = gpsLng.trim() ? Number(gpsLng) : null;
+                if (
+                  (parsedLat !== null && !Number.isFinite(parsedLat)) ||
+                  (parsedLng !== null && !Number.isFinite(parsedLng))
+                ) {
+                  setFeedback({ ok: false, text: 'Enter valid numeric Latitude and Longitude.' });
+                  return;
+                }
+                const rad = Math.max(20, parseInt(gpsRadius, 10) || 100);
+                onUpdateSettings({
+                  officeLocationName: gpsLocationName.trim() || 'WORLDBUILDING Office',
+                  officeLat: parsedLat,
+                  officeLng: parsedLng,
+                  officeRadiusMeters: rad,
+                  settingsUpdatedAt: Date.now(),
+                });
+                setFeedback({
+                  ok: true,
+                  text:
+                    parsedLat !== null && parsedLng !== null
+                      ? `Office GPS Geofence saved (${rad}m radius) and synced.`
+                      : 'Office location settings saved.',
+                });
+              }}
+              className="px-4 py-1.5 rounded-xl text-xs font-bold bg-[#0F172A] text-white hover:bg-slate-800 cursor-pointer"
+            >
+              Save GPS Settings
+            </button>
+          </div>
         </div>
       </div>
 

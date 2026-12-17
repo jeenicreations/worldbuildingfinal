@@ -140,6 +140,8 @@ async function readFullStoreFromMongo() {
       ...(doc.checkOutPhoto ? { checkOutPhoto: doc.checkOutPhoto } : {}),
       ...(doc.checkOutTimestamp ? { checkOutTimestamp: doc.checkOutTimestamp } : {}),
       ...(doc.checkOutMethod ? { checkOutMethod: doc.checkOutMethod } : {}),
+      ...(doc.checkOutGps ? { checkOutGps: doc.checkOutGps } : {}),
+      ...(doc.checkInGps ? { checkInGps: doc.checkInGps } : {}),
       ...(doc.totalDuration ? { totalDuration: doc.totalDuration } : {}),
     };
   }
@@ -156,6 +158,8 @@ async function readFullStoreFromMongo() {
     dailyVideos,
     attendanceRoster,
     dailyAttendance,
+    staffLiveRadar: meta?.staffLiveRadar || {},
+    expenses: [],
     salaryPayouts,
     oldEmployees,
     recentlyDeleted,
@@ -165,6 +169,11 @@ async function readFullStoreFromMongo() {
       sheetTitle: meta?.settings?.sheetTitle || 'WORLDBUILDING PAYMENTS - 2026 Earnings',
       lastSyncedAt: meta?.settings?.lastSyncedAt || null,
       autoSyncEnabled: meta?.settings?.autoSyncEnabled ?? true,
+      officeLat: meta?.settings?.officeLat ?? null,
+      officeLng: meta?.settings?.officeLng ?? null,
+      officeRadiusMeters: meta?.settings?.officeRadiusMeters ?? 100,
+      officeLocationName: meta?.settings?.officeLocationName || '',
+      settingsUpdatedAt: meta?.settings?.settingsUpdatedAt || 0,
     },
   };
 }
@@ -255,10 +264,12 @@ async function writeFullStoreToMongo(body) {
           ...(rec.checkInPhoto ? { checkInPhoto: rec.checkInPhoto } : {}),
           ...(rec.checkInTimestamp ? { checkInTimestamp: rec.checkInTimestamp } : {}),
           ...(rec.checkInMethod ? { checkInMethod: rec.checkInMethod } : {}),
+          ...(rec.checkInGps ? { checkInGps: rec.checkInGps } : {}),
           ...(rec.checkOutTime ? { checkOutTime: rec.checkOutTime } : {}),
           ...(rec.checkOutPhoto ? { checkOutPhoto: rec.checkOutPhoto } : {}),
           ...(rec.checkOutTimestamp ? { checkOutTimestamp: rec.checkOutTimestamp } : {}),
           ...(rec.checkOutMethod ? { checkOutMethod: rec.checkOutMethod } : {}),
+          ...(rec.checkOutGps ? { checkOutGps: rec.checkOutGps } : {}),
           ...(rec.totalDuration ? { totalDuration: rec.totalDuration } : {}),
         });
       }
@@ -284,6 +295,7 @@ async function writeFullStoreToMongo(body) {
         version: 1,
         idSequenceCounter: Number(body.idSequenceCounter || 0),
         settings: body.settings || {},
+        staffLiveRadar: body.staffLiveRadar || {},
         updatedAt: new Date().toISOString(),
       },
       { upsert: true, new: true }

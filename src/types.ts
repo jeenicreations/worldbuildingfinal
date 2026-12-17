@@ -1,16 +1,40 @@
 export type AttendanceStatus = 'Present' | 'Absent';
 export type AttendanceCaptureMethod = 'Manual Snap' | 'Auto Face Kiosk';
 
+export type GuardianRelation = 'Father' | 'Mother' | 'Brother' | 'Husband' | 'Others';
+
+export interface AttendanceGpsPing {
+  lat: number;
+  lng: number;
+  accuracy?: number;
+  distanceMeters: number;
+  insideOffice: boolean;
+  recordedAt: string;
+}
+
+export interface StaffLiveRadarStatus {
+  staffId: number;
+  lat: number | null;
+  lng: number | null;
+  distanceMeters: number | null;
+  insideOffice: boolean;
+  onBreak: boolean;
+  updatedAt: number;
+  updatedAtIso: string;
+}
+
 export interface AttendanceRecord {
   status: AttendanceStatus;
   checkInTime?: string; // e.g., '09:32 AM'
-  checkInPhoto?: string; // Base64 JPEG (0.65 quality, max 320px)
+  checkInPhoto?: string; // Base64 JPEG (0.45 quality, max 200px)
   checkInTimestamp?: string; // ISO timestamp for accurate duration math
   checkInMethod?: AttendanceCaptureMethod;
+  checkInGps?: AttendanceGpsPing;
   checkOutTime?: string; // e.g., '06:15 PM'
-  checkOutPhoto?: string; // Base64 JPEG (0.65 quality, max 320px)
+  checkOutPhoto?: string; // Base64 JPEG (0.45 quality, max 200px)
   checkOutTimestamp?: string; // ISO timestamp
   checkOutMethod?: AttendanceCaptureMethod;
+  checkOutGps?: AttendanceGpsPing;
   totalDuration?: string; // e.g., '8h 43m'
   updatedAt?: number; // Epoch ms for record-level cloud merge
 }
@@ -28,7 +52,9 @@ export type NavSection =
   | 'daily-earnings'
   | 'daily-incentives'
   | 'editors-videos'
+  | 'expenses-tracker'
   | 'staff-attendance'
+  | 'office-radar'
   | 'staff-details'
   | 'salary-payouts'
   | 'old-employees'
@@ -41,6 +67,7 @@ export interface StaffProfile {
   nickname: string;
   facePhoto: string; // Base64 data URL (compressed) or ''
   phone: string;
+  email?: string;
   mobileDeviceBrand: string;
   mobileDeviceModel: string;
   caste: string;
@@ -48,7 +75,9 @@ export interface StaffProfile {
   aadhaar: string; // 12 digits
   aadhaarFrontPhoto: string; // Compressed JPEG Base64
   aadhaarBackPhoto: string; // Compressed JPEG Base64
-  fatherPhone: string;
+  guardianRelation?: GuardianRelation;
+  guardianName?: string;
+  fatherPhone: string; // Guardian 10-digit Phone Number
   villageCity: string;
   address: string;
   dob: string; // YYYY-MM-DD
@@ -140,10 +169,32 @@ export interface OldEmployeeRecord {
   };
 }
 
+export type ExpenseCategory =
+  | 'Office'
+  | 'Staff Advance'
+  | 'Travel'
+  | 'Equipment'
+  | 'Food & Welfare'
+  | 'Other';
+
+export interface ExpenseRecord {
+  id: string;
+  date: string; // YYYY-MM-DD
+  category: ExpenseCategory;
+  staffId: number | null; // Optional link to staff for deductions/reporting
+  employeeId?: string; // Optional link to EarningsEmployee
+  description: string;
+  amount: number;
+  paidBy: string;
+  timestamp: string;
+  updatedAt?: number;
+}
+
 export type RecentlyDeletedCategory =
   | 'Daily Earning'
   | 'Daily Incentive'
   | 'Daily Video Count'
+  | 'Expense Record'
   | 'Editor'
   | 'Attendance Mark'
   | 'Salary Payout'
@@ -168,6 +219,11 @@ export interface AppSettings {
   sheetTitle: string;
   lastSyncedAt: string | null;
   autoSyncEnabled: boolean;
+  officeLat?: number | null;
+  officeLng?: number | null;
+  officeRadiusMeters?: number;
+  officeLocationName?: string;
+  settingsUpdatedAt?: number;
 }
 
 export interface AppDataStore {
@@ -183,6 +239,8 @@ export interface AppDataStore {
   dailyVideosUpdatedAt?: Record<string, Record<string, number>>;
   attendanceRoster: AttendanceRosterEntry[];
   dailyAttendance: Record<string, Record<string, AttendanceRecord>>;
+  staffLiveRadar?: Record<string, StaffLiveRadarStatus>;
+  expenses: ExpenseRecord[];
   salaryPayouts: SalaryPayout[];
   oldEmployees: OldEmployeeRecord[];
   recentlyDeleted: RecentlyDeletedItem[];

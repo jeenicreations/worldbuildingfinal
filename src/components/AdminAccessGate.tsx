@@ -58,7 +58,7 @@ export const AdminAccessGate: React.FC<AdminAccessGateProps> = ({ onUnlock }) =>
               WORLDBUILDING PAYMENTS — ADMIN ACCESS
             </h1>
             <p className="text-[11px] font-semibold tracking-wider text-slate-600 uppercase mt-1">
-              EMPLOYEE DAILY EARNINGS, INCENTIVES, EDITORS VIDEO LOG, DUAL-MODE CAMERA ATTENDANCE &amp; HR RECORDS
+              EMPLOYEE DAILY EARNINGS, INCENTIVES, EDITORS VIDEO LOG, FACE-MATCH GPS ATTENDANCE &amp; HR RECORDS
             </p>
           </div>
         </div>

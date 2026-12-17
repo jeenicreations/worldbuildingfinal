@@ -30,6 +30,7 @@ export const COLLECTIONS = {
   dailyVideos: 'wb_daily_videos',
   attendanceRoster: 'wb_attendance_roster',
   dailyAttendance: 'wb_daily_attendance',
+  expenses: 'wb_expenses',
   salaryPayouts: 'wb_salary_payouts',
   oldEmployees: 'wb_old_employees',
   recentlyDeleted: 'wb_recently_deleted',
@@ -147,6 +148,7 @@ export async function readFullStoreFromFirebaseBackend() {
   const metaMap = raw.get(COLLECTIONS.meta);
   const mainMeta = metaMap?.get('main') || {};
   const tombDoc = metaMap?.get('tombstones') || {};
+  const radarDoc = metaMap?.get('radar') || {};
 
   const staffProfiles = Array.from(raw.get(COLLECTIONS.staffProfiles)?.values() || []).sort(
     (a, b) => (a.id || 0) - (b.id || 0)
@@ -155,6 +157,9 @@ export async function readFullStoreFromFirebaseBackend() {
   const editorsRoster = Array.from(raw.get(COLLECTIONS.editorsRoster)?.values() || []);
   const attendanceRoster = Array.from(raw.get(COLLECTIONS.attendanceRoster)?.values() || []).sort(
     (a, b) => (a.staffId || 0) - (b.staffId || 0)
+  );
+  const expenses = Array.from(raw.get(COLLECTIONS.expenses)?.values() || []).sort((a, b) =>
+    String(b.date || '').localeCompare(String(a.date || ''))
   );
   const salaryPayouts = Array.from(raw.get(COLLECTIONS.salaryPayouts)?.values() || []).sort((a, b) =>
     String(b.date || '').localeCompare(String(a.date || ''))
@@ -210,6 +215,8 @@ export async function readFullStoreFromFirebaseBackend() {
       dailyVideosUpdatedAt: videos.timestamps,
       attendanceRoster,
       dailyAttendance,
+      staffLiveRadar: radarDoc.map && typeof radarDoc.map === 'object' ? radarDoc.map : {},
+      expenses,
       salaryPayouts,
       oldEmployees,
       recentlyDeleted,
@@ -220,6 +227,12 @@ export async function readFullStoreFromFirebaseBackend() {
         sheetTitle: mainMeta.sheetTitle || 'WORLDBUILDING PAYMENTS - 2026 Earnings',
         lastSyncedAt: mainMeta.lastSyncedAt || null,
         autoSyncEnabled: mainMeta.autoSyncEnabled ?? true,
+        officeLat: typeof mainMeta.officeLat === 'number' ? mainMeta.officeLat : null,
+        officeLng: typeof mainMeta.officeLng === 'number' ? mainMeta.officeLng : null,
+        officeRadiusMeters:
+          typeof mainMeta.officeRadiusMeters === 'number' ? mainMeta.officeRadiusMeters : 100,
+        officeLocationName: mainMeta.officeLocationName || '',
+        settingsUpdatedAt: Number(mainMeta.settingsUpdatedAt || 0),
       },
     },
   };
@@ -241,11 +254,21 @@ function buildTargetCollectionMap(body) {
     googleSheetsUrl: body.settings?.googleSheetsUrl || '',
     lastSyncedAt: body.settings?.lastSyncedAt || null,
     autoSyncEnabled: body.settings?.autoSyncEnabled ?? true,
+    officeLat: body.settings?.officeLat ?? null,
+    officeLng: body.settings?.officeLng ?? null,
+    officeRadiusMeters: body.settings?.officeRadiusMeters ?? 100,
+    officeLocationName: body.settings?.officeLocationName || '',
+    settingsUpdatedAt: Number(body.settings?.settingsUpdatedAt || 0),
     updatedAt: Date.now(),
   });
 
   put(COLLECTIONS.meta, 'tombstones', {
     map: body.tombstones || {},
+    updatedAt: Date.now(),
+  });
+
+  put(COLLECTIONS.meta, 'radar', {
+    map: body.staffLiveRadar || {},
     updatedAt: Date.now(),
   });
 
@@ -285,6 +308,9 @@ function buildTargetCollectionMap(body) {
         ...rec,
       });
     }
+  }
+  for (const x of body.expenses || []) {
+    put(COLLECTIONS.expenses, x.id, x);
   }
   for (const p of body.salaryPayouts || []) {
     put(COLLECTIONS.salaryPayouts, p.id, p);

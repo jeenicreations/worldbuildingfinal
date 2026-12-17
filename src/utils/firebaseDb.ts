@@ -15,9 +15,11 @@ import {
   AttendanceRosterEntry,
   EarningsEmployee,
   EditorProfile,
+  ExpenseRecord,
   OldEmployeeRecord,
   RecentlyDeletedItem,
   SalaryPayout,
+  StaffLiveRadarStatus,
   StaffProfile,
 } from '../types';
 
@@ -55,6 +57,7 @@ const COLLECTIONS = {
   dailyVideos: 'wb_daily_videos',
   attendanceRoster: 'wb_attendance_roster',
   dailyAttendance: 'wb_daily_attendance',
+  expenses: 'wb_expenses',
   salaryPayouts: 'wb_salary_payouts',
   oldEmployees: 'wb_old_employees',
   recentlyDeleted: 'wb_recently_deleted',
@@ -148,11 +151,21 @@ export function buildFirestoreCollectionDocs(
     sheetTitle: store.settings.sheetTitle,
     googleSheetsUrl: store.settings.googleSheetsUrl,
     autoSyncEnabled: store.settings.autoSyncEnabled,
+    officeLat: store.settings.officeLat ?? null,
+    officeLng: store.settings.officeLng ?? null,
+    officeRadiusMeters: store.settings.officeRadiusMeters ?? 100,
+    officeLocationName: store.settings.officeLocationName || '',
+    settingsUpdatedAt: store.settings.settingsUpdatedAt || 0,
     updatedAt: Date.now(),
   });
 
   put(COLLECTIONS.meta, 'tombstones', {
     map: store.tombstones || {},
+    updatedAt: Date.now(),
+  });
+
+  put(COLLECTIONS.meta, 'radar', {
+    map: store.staffLiveRadar || {},
     updatedAt: Date.now(),
   });
 
@@ -210,6 +223,10 @@ export function buildFirestoreCollectionDocs(
     }
   }
 
+  for (const x of store.expenses || []) {
+    put(COLLECTIONS.expenses, x.id, x as unknown as Record<string, unknown>);
+  }
+
   for (const p of store.salaryPayouts) {
     put(COLLECTIONS.salaryPayouts, p.id, p as unknown as Record<string, unknown>);
   }
@@ -234,6 +251,7 @@ function reconstructStoreFromRawMaps(
   const metaMap = rawCollections.get(COLLECTIONS.meta);
   const mainMeta = metaMap?.get('main');
   const tombDoc = metaMap?.get('tombstones');
+  const radarDoc = metaMap?.get('radar');
 
   const staffProfiles = Array.from(rawCollections.get(COLLECTIONS.staffProfiles)?.values() || []).map(
     (d) => d as unknown as StaffProfile
@@ -247,6 +265,9 @@ function reconstructStoreFromRawMaps(
   const attendanceRoster = Array.from(
     rawCollections.get(COLLECTIONS.attendanceRoster)?.values() || []
   ).map((d) => d as unknown as AttendanceRosterEntry);
+  const expenses = Array.from(rawCollections.get(COLLECTIONS.expenses)?.values() || []).map(
+    (d) => d as unknown as ExpenseRecord
+  );
   const salaryPayouts = Array.from(rawCollections.get(COLLECTIONS.salaryPayouts)?.values() || []).map(
     (d) => d as unknown as SalaryPayout
   );
@@ -302,6 +323,7 @@ function reconstructStoreFromRawMaps(
     earningsRoster.length > 0 ||
     editorsRoster.length > 0 ||
     attendanceRoster.length > 0 ||
+    expenses.length > 0 ||
     salaryPayouts.length > 0 ||
     oldEmployees.length > 0 ||
     recentlyDeleted.length > 0;
@@ -320,6 +342,11 @@ function reconstructStoreFromRawMaps(
       dailyVideosUpdatedAt: videos.timestamps,
       attendanceRoster,
       dailyAttendance,
+      staffLiveRadar:
+        radarDoc?.map && typeof radarDoc.map === 'object'
+          ? (radarDoc.map as Record<string, StaffLiveRadarStatus>)
+          : {},
+      expenses,
       salaryPayouts,
       oldEmployees,
       recentlyDeleted,
@@ -328,6 +355,23 @@ function reconstructStoreFromRawMaps(
           ? (tombDoc.map as Record<string, number>)
           : {},
       idSequenceCounter,
+      ...(mainMeta
+        ? {
+            settings: {
+              googleSheetsUrl: String(mainMeta.googleSheetsUrl || ''),
+              sheetTitle: String(mainMeta.sheetTitle || 'WORLDBUILDING PAYMENTS - 2026 Earnings'),
+              lastSyncedAt: null,
+              autoSyncEnabled: mainMeta.autoSyncEnabled !== false,
+              officeLat: typeof mainMeta.officeLat === 'number' ? mainMeta.officeLat : null,
+              officeLng: typeof mainMeta.officeLng === 'number' ? mainMeta.officeLng : null,
+              officeRadiusMeters:
+                typeof mainMeta.officeRadiusMeters === 'number' ? mainMeta.officeRadiusMeters : 100,
+              officeLocationName: String(mainMeta.officeLocationName || ''),
+              settingsUpdatedAt:
+                typeof mainMeta.settingsUpdatedAt === 'number' ? mainMeta.settingsUpdatedAt : 0,
+            },
+          }
+        : {}),
     },
   };
 }
@@ -342,7 +386,7 @@ function populateCacheFromRawMaps(
     if (rawMap) {
       for (const [docId, docData] of rawMap.entries()) {
         // Ignore updatedAt inside meta docs so pure heartbeat reads don't cause loops
-        if (colName === COLLECTIONS.meta && docId === 'main') {
+        if (colName === COLLECTIONS.meta && (docId === 'main' || docId === 'radar' || docId === 'tombstones')) {
           const { updatedAt: _u, ...rest } = docData;
           void _u;
           targetMap.set(docId, JSON.stringify(rest));
@@ -423,7 +467,7 @@ export async function pushStoreDiffToFirebase(
 
       for (const [docId, docData] of nextMap.entries()) {
         let sigObj = docData;
-        if (colName === COLLECTIONS.meta && docId === 'main') {
+        if (colName === COLLECTIONS.meta && (docId === 'main' || docId === 'radar' || docId === 'tombstones')) {
           const { updatedAt: _u, ...rest } = docData;
           void _u;
           sigObj = rest;

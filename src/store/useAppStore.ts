@@ -3,15 +3,19 @@ import {
   AppDataStore,
   AppSettings,
   AttendanceCaptureMethod,
+  AttendanceGpsPing,
   AttendanceRecord,
   AttendanceRosterEntry,
   AttendanceStatus,
   DbSyncStatus,
   EarningsEmployee,
   EditorProfile,
+  ExpenseCategory,
+  ExpenseRecord,
   OldEmployeeRecord,
   RecentlyDeletedItem,
   SalaryPayout,
+  StaffLiveRadarStatus,
   StaffProfile,
   SyncStatus,
 } from '../types';
@@ -63,6 +67,8 @@ const DEFAULT_STORE: AppDataStore = {
   dailyVideosUpdatedAt: {},
   attendanceRoster: [],
   dailyAttendance: {},
+  staffLiveRadar: {},
+  expenses: [],
   salaryPayouts: [],
   oldEmployees: [],
   recentlyDeleted: [],
@@ -73,6 +79,11 @@ const DEFAULT_STORE: AppDataStore = {
     sheetTitle: 'WORLDBUILDING PAYMENTS - 2026 Earnings',
     lastSyncedAt: null,
     autoSyncEnabled: true,
+    officeLat: null,
+    officeLng: null,
+    officeRadiusMeters: 100,
+    officeLocationName: '',
+    settingsUpdatedAt: 0,
   },
 };
 
@@ -108,6 +119,11 @@ function loadInitialStore(): AppDataStore {
           : {},
       attendanceRoster: Array.isArray(parsed.attendanceRoster) ? parsed.attendanceRoster : [],
       dailyAttendance: normalizeDailyAttendanceMap(parsed.dailyAttendance),
+      staffLiveRadar:
+        parsed.staffLiveRadar && typeof parsed.staffLiveRadar === 'object'
+          ? parsed.staffLiveRadar
+          : {},
+      expenses: Array.isArray(parsed.expenses) ? parsed.expenses : [],
       salaryPayouts: Array.isArray(parsed.salaryPayouts) ? parsed.salaryPayouts : [],
       oldEmployees: Array.isArray(parsed.oldEmployees) ? parsed.oldEmployees : [],
       recentlyDeleted: Array.isArray(parsed.recentlyDeleted) ? parsed.recentlyDeleted : [],
@@ -123,6 +139,19 @@ function loadInitialStore(): AppDataStore {
         sheetTitle: parsed.settings?.sheetTitle || 'WORLDBUILDING PAYMENTS - 2026 Earnings',
         lastSyncedAt: parsed.settings?.lastSyncedAt || null,
         autoSyncEnabled: parsed.settings?.autoSyncEnabled ?? true,
+        officeLat:
+          typeof parsed.settings?.officeLat === 'number' ? parsed.settings.officeLat : null,
+        officeLng:
+          typeof parsed.settings?.officeLng === 'number' ? parsed.settings.officeLng : null,
+        officeRadiusMeters:
+          typeof parsed.settings?.officeRadiusMeters === 'number'
+            ? parsed.settings.officeRadiusMeters
+            : 100,
+        officeLocationName: parsed.settings?.officeLocationName || '',
+        settingsUpdatedAt:
+          typeof parsed.settings?.settingsUpdatedAt === 'number'
+            ? parsed.settings.settingsUpdatedAt
+            : 0,
       },
     };
   } catch {
@@ -159,6 +188,7 @@ function storeHasDomainData(s: AppDataStore): boolean {
     s.earningsRoster.length > 0 ||
     (s.editorsRoster || []).length > 0 ||
     s.attendanceRoster.length > 0 ||
+    (s.expenses || []).length > 0 ||
     s.salaryPayouts.length > 0 ||
     s.oldEmployees.length > 0 ||
     s.recentlyDeleted.length > 0 ||
@@ -176,11 +206,17 @@ function getDomainFingerprint(s: AppDataStore): string {
     dailyVideos: s.dailyVideos || {},
     attendanceRoster: s.attendanceRoster,
     dailyAttendance: s.dailyAttendance,
+    staffLiveRadar: s.staffLiveRadar || {},
+    expenses: s.expenses || [],
     salaryPayouts: s.salaryPayouts,
     oldEmployees: s.oldEmployees,
     recentlyDeleted: s.recentlyDeleted,
     tombstones: s.tombstones || {},
     idSequenceCounter: s.idSequenceCounter,
+    officeLat: s.settings.officeLat ?? null,
+    officeLng: s.settings.officeLng ?? null,
+    officeRadiusMeters: s.settings.officeRadiusMeters ?? 100,
+    officeLocationName: s.settings.officeLocationName || '',
   });
 }
 
@@ -544,6 +580,8 @@ export function useAppStore(isUnlocked = true) {
     store.dailyVideos,
     store.attendanceRoster,
     store.dailyAttendance,
+    store.staffLiveRadar,
+    store.expenses,
     store.salaryPayouts,
     store.oldEmployees,
     store.recentlyDeleted,
@@ -552,6 +590,7 @@ export function useAppStore(isUnlocked = true) {
     store.settings.googleSheetsUrl,
     store.settings.sheetTitle,
     store.settings.autoSyncEnabled,
+    store.settings.settingsUpdatedAt,
   ]);
 
   const syncFirebaseNow = useCallback(async (): Promise<{ ok: boolean; message: string }> => {
@@ -711,6 +750,8 @@ export function useAppStore(isUnlocked = true) {
     store.dailyVideos,
     store.attendanceRoster,
     store.dailyAttendance,
+    store.staffLiveRadar,
+    store.expenses,
     store.salaryPayouts,
     store.oldEmployees,
     store.recentlyDeleted,
@@ -718,6 +759,7 @@ export function useAppStore(isUnlocked = true) {
     store.idSequenceCounter,
     store.settings.googleSheetsUrl,
     store.settings.autoSyncEnabled,
+    store.settings.settingsUpdatedAt,
   ]);
 
   const syncNow = useCallback(
@@ -1664,13 +1706,15 @@ export function useAppStore(isUnlocked = true) {
       isoDate: string,
       photoDataUrl: string,
       capturedAt: Date = new Date(),
-      method: AttendanceCaptureMethod = 'Manual Snap'
+      method: AttendanceCaptureMethod = 'Manual Snap',
+      gps?: AttendanceGpsPing
     ) => {
       const key = String(staffId);
       const checkInTime = formatISTTimeOnly(capturedAt);
       const checkInTimestamp = capturedAt.toISOString();
 
       setStore((prev) => {
+        const now = Date.now();
         const existing = prev.dailyAttendance[key]?.[isoDate];
         const dur = existing?.checkOutTimestamp
           ? computeWorkingDuration(checkInTimestamp, existing.checkOutTimestamp)
@@ -1683,12 +1727,42 @@ export function useAppStore(isUnlocked = true) {
           checkInPhoto: photoDataUrl,
           checkInTimestamp,
           checkInMethod: method,
+          ...(gps ? { checkInGps: gps } : {}),
           totalDuration: dur ? dur.label : existing?.totalDuration,
-          updatedAt: Date.now(),
+          updatedAt: now,
+        };
+
+        // Ensure staff appears in attendanceRoster if marked via Personal Link directly
+        const inRoster = prev.attendanceRoster.some((a) => a.staffId === staffId);
+        const nextRoster = inRoster
+          ? prev.attendanceRoster
+          : [
+              ...prev.attendanceRoster,
+              { staffId, addedAt: checkInTimestamp, status: 'active' as const, updatedAt: now },
+            ];
+
+        const nextRadar: Record<string, StaffLiveRadarStatus> = {
+          ...(prev.staffLiveRadar || {}),
+          ...(gps
+            ? {
+                [key]: {
+                  staffId,
+                  lat: gps.lat,
+                  lng: gps.lng,
+                  distanceMeters: gps.distanceMeters,
+                  insideOffice: gps.insideOffice,
+                  onBreak: prev.staffLiveRadar?.[key]?.onBreak ?? false,
+                  updatedAt: now,
+                  updatedAtIso: checkInTimestamp,
+                },
+              }
+            : {}),
         };
 
         return {
           ...prev,
+          attendanceRoster: nextRoster,
+          staffLiveRadar: nextRadar,
           dailyAttendance: {
             ...prev.dailyAttendance,
             [key]: {
@@ -1708,13 +1782,15 @@ export function useAppStore(isUnlocked = true) {
       isoDate: string,
       photoDataUrl: string,
       capturedAt: Date = new Date(),
-      method: AttendanceCaptureMethod = 'Manual Snap'
+      method: AttendanceCaptureMethod = 'Manual Snap',
+      gps?: AttendanceGpsPing
     ) => {
       const key = String(staffId);
       const checkOutTime = formatISTTimeOnly(capturedAt);
       const checkOutTimestamp = capturedAt.toISOString();
 
       setStore((prev) => {
+        const now = Date.now();
         const existing = prev.dailyAttendance[key]?.[isoDate];
         const dur = computeWorkingDuration(existing?.checkInTimestamp, checkOutTimestamp);
 
@@ -1725,12 +1801,42 @@ export function useAppStore(isUnlocked = true) {
           checkOutPhoto: photoDataUrl,
           checkOutTimestamp,
           checkOutMethod: method,
+          ...(gps ? { checkOutGps: gps } : {}),
           totalDuration: existing?.checkInTimestamp ? dur.label : '—',
-          updatedAt: Date.now(),
+          updatedAt: now,
+        };
+
+        const nextRadar: Record<string, StaffLiveRadarStatus> = {
+          ...(prev.staffLiveRadar || {}),
+          ...(gps
+            ? {
+                [key]: {
+                  staffId,
+                  lat: gps.lat,
+                  lng: gps.lng,
+                  distanceMeters: gps.distanceMeters,
+                  insideOffice: false, // Left / Checked Out
+                  onBreak: false,
+                  updatedAt: now,
+                  updatedAtIso: checkOutTimestamp,
+                },
+              }
+            : prev.staffLiveRadar?.[key]
+            ? {
+                [key]: {
+                  ...prev.staffLiveRadar[key],
+                  insideOffice: false,
+                  onBreak: false,
+                  updatedAt: now,
+                  updatedAtIso: checkOutTimestamp,
+                },
+              }
+            : {}),
         };
 
         return {
           ...prev,
+          staffLiveRadar: nextRadar,
           dailyAttendance: {
             ...prev.dailyAttendance,
             [key]: {
@@ -1743,6 +1849,54 @@ export function useAppStore(isUnlocked = true) {
     },
     []
   );
+
+  const recordStaffGpsPing = useCallback(
+    (staffId: number, gps: AttendanceGpsPing, onBreak?: boolean) => {
+      const key = String(staffId);
+      const now = Date.now();
+      setStore((prev) => ({
+        ...prev,
+        staffLiveRadar: {
+          ...(prev.staffLiveRadar || {}),
+          [key]: {
+            staffId,
+            lat: gps.lat,
+            lng: gps.lng,
+            distanceMeters: gps.distanceMeters,
+            insideOffice: gps.insideOffice,
+            onBreak: onBreak ?? prev.staffLiveRadar?.[key]?.onBreak ?? false,
+            updatedAt: now,
+            updatedAtIso: gps.recordedAt,
+          },
+        },
+      }));
+    },
+    []
+  );
+
+  const toggleStaffBreakStatus = useCallback((staffId: number, onBreak: boolean) => {
+    const key = String(staffId);
+    const now = Date.now();
+    setStore((prev) => {
+      const current = prev.staffLiveRadar?.[key];
+      return {
+        ...prev,
+        staffLiveRadar: {
+          ...(prev.staffLiveRadar || {}),
+          [key]: {
+            staffId,
+            lat: current?.lat ?? null,
+            lng: current?.lng ?? null,
+            distanceMeters: current?.distanceMeters ?? null,
+            insideOffice: current?.insideOffice ?? true,
+            onBreak,
+            updatedAt: now,
+            updatedAtIso: new Date(now).toISOString(),
+          },
+        },
+      };
+    });
+  }, []);
 
   const deleteDailyAttendanceMark = useCallback((staffId: number, isoDate: string) => {
     const key = String(staffId);
@@ -1809,6 +1963,68 @@ export function useAppStore(isUnlocked = true) {
         dailyAttendance: nextDaily,
         recentlyDeleted: [item, ...prev.recentlyDeleted],
         tombstones: nextTombstones,
+      };
+    });
+  }, []);
+
+  // ---------------- EXPENSES TRACKER ----------------
+  const addExpenseRecord = useCallback(
+    (input: {
+      date: string;
+      category: ExpenseCategory;
+      staffId: number | null;
+      employeeId?: string;
+      description: string;
+      amount: number;
+      paidBy: string;
+    }) => {
+      const now = Date.now();
+      const record: ExpenseRecord = {
+        id: makeUid('exp'),
+        date: input.date,
+        category: input.category,
+        staffId: input.staffId,
+        employeeId: input.employeeId,
+        description: input.description.trim(),
+        amount: Math.round(input.amount),
+        paidBy: input.paidBy.trim() || 'Company Cash',
+        timestamp: new Date(now).toISOString(),
+        updatedAt: now,
+      };
+      setStore((prev) => ({
+        ...prev,
+        expenses: [record, ...(prev.expenses || [])].sort(
+          (a, b) => b.date.localeCompare(a.date) || b.timestamp.localeCompare(a.timestamp)
+        ),
+      }));
+    },
+    []
+  );
+
+  const deleteExpenseRecord = useCallback((expenseId: string) => {
+    const now = Date.now();
+    setStore((prev) => {
+      const target = (prev.expenses || []).find((x) => x.id === expenseId);
+      if (!target) return prev;
+      const staff = target.staffId !== null ? prev.staffProfiles.find((s) => s.id === target.staffId) : null;
+      const item: RecentlyDeletedItem = {
+        deleteId: makeUid('del'),
+        category: 'Expense Record',
+        deletedAt: new Date(now).toISOString(),
+        recordDate: target.date,
+        label: `${target.category}: ${target.description}${
+          staff ? ` (ID #${staff.id} ${staff.nickname || staff.fullName})` : ''
+        }`,
+        amount: target.amount,
+        originalData: { expense: target },
+        updatedAt: now,
+        targetKey: `expense:${expenseId}`,
+      };
+      return {
+        ...prev,
+        expenses: (prev.expenses || []).filter((x) => x.id !== expenseId),
+        recentlyDeleted: [item, ...prev.recentlyDeleted],
+        tombstones: { ...(prev.tombstones || {}), [`expense:${expenseId}`]: now },
       };
     });
   }, []);
@@ -2073,6 +2289,16 @@ export function useAppStore(isUnlocked = true) {
           dailyVideos: { ...(next.dailyVideos || {}), [ed.id]: videosMap || {} },
           dailyVideosUpdatedAt: { ...(next.dailyVideosUpdatedAt || {}), [ed.id]: restoredTs },
         };
+      } else if (item.category === 'Expense Record') {
+        const { expense } = data as { expense: ExpenseRecord };
+        const restoredExp: ExpenseRecord = { ...expense, updatedAt: now };
+        next = {
+          ...next,
+          expenses: [
+            restoredExp,
+            ...(next.expenses || []).filter((x) => x.id !== expense.id),
+          ].sort((a, b) => b.date.localeCompare(a.date) || b.timestamp.localeCompare(a.timestamp)),
+        };
       }
 
       return next;
@@ -2090,9 +2316,18 @@ export function useAppStore(isUnlocked = true) {
 
   // ---------------- SETTINGS & JSON BACKUP ----------------
   const updateSettings = useCallback((partial: Partial<AppSettings>) => {
+    const isGeofenceChange =
+      'officeLat' in partial ||
+      'officeLng' in partial ||
+      'officeRadiusMeters' in partial ||
+      'officeLocationName' in partial;
     setStore((prev) => ({
       ...prev,
-      settings: { ...prev.settings, ...partial },
+      settings: {
+        ...prev.settings,
+        ...partial,
+        ...(isGeofenceChange ? { settingsUpdatedAt: Date.now() } : {}),
+      },
     }));
   }, []);
 
@@ -2123,6 +2358,11 @@ export function useAppStore(isUnlocked = true) {
         dailyVideosUpdatedAt: parsed.dailyVideosUpdatedAt || {},
         attendanceRoster: Array.isArray(parsed.attendanceRoster) ? parsed.attendanceRoster : [],
         dailyAttendance: normalizeDailyAttendanceMap(parsed.dailyAttendance),
+        staffLiveRadar:
+          parsed.staffLiveRadar && typeof parsed.staffLiveRadar === 'object'
+            ? parsed.staffLiveRadar
+            : {},
+        expenses: Array.isArray(parsed.expenses) ? parsed.expenses : [],
         salaryPayouts: Array.isArray(parsed.salaryPayouts) ? parsed.salaryPayouts : [],
         oldEmployees: Array.isArray(parsed.oldEmployees) ? parsed.oldEmployees : [],
         recentlyDeleted: Array.isArray(parsed.recentlyDeleted) ? parsed.recentlyDeleted : [],
@@ -2133,6 +2373,16 @@ export function useAppStore(isUnlocked = true) {
           sheetTitle: parsed.settings?.sheetTitle || 'WORLDBUILDING PAYMENTS - 2026 Earnings',
           lastSyncedAt: parsed.settings?.lastSyncedAt || null,
           autoSyncEnabled: parsed.settings?.autoSyncEnabled ?? true,
+          officeLat:
+            typeof parsed.settings?.officeLat === 'number' ? parsed.settings.officeLat : null,
+          officeLng:
+            typeof parsed.settings?.officeLng === 'number' ? parsed.settings.officeLng : null,
+          officeRadiusMeters:
+            typeof parsed.settings?.officeRadiusMeters === 'number'
+              ? parsed.settings.officeRadiusMeters
+              : 100,
+          officeLocationName: parsed.settings?.officeLocationName || '',
+          settingsUpdatedAt: Date.now(),
         },
       });
       return { ok: true };
@@ -2186,6 +2436,8 @@ export function useAppStore(isUnlocked = true) {
     addStaffToAttendance,
     checkInStaffAttendance,
     checkOutStaffAttendance,
+    recordStaffGpsPing,
+    toggleStaffBreakStatus,
     deleteDailyAttendanceMark,
     deleteAttendanceRosterEntry,
     addEditorProfile,
@@ -2193,6 +2445,8 @@ export function useAppStore(isUnlocked = true) {
     setDailyVideoCount,
     deleteDailyVideoCount,
     deleteEditorProfile,
+    addExpenseRecord,
+    deleteExpenseRecord,
     addSalaryPayout,
     deleteSalaryPayout,
     restoreDeletedItem,

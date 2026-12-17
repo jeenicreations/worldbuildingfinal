@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
-import { FileCheck2, X } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Award, Cake, Coffee, FileCheck2, X } from 'lucide-react';
 import { ADMIN_SESSION_KEY, AdminAccessGate } from './components/AdminAccessGate';
 import { AppShell } from './components/AppShell';
 import { EmployeeStatementModal } from './components/EmployeeStatementModal';
@@ -29,7 +29,10 @@ import { installGlobalTapSoundListener } from './utils/sound';
 import { DailyEarningsView } from './views/DailyEarningsView';
 import { DailyIncentivesView } from './views/DailyIncentivesView';
 import { EditorsVideosView } from './views/EditorsVideosView';
+import { EmployeePortalView, TopPerformerSummary } from './views/EmployeePortalView';
+import { ExpensesView } from './views/ExpensesView';
 import { GoogleSheetsSettingsView } from './views/GoogleSheetsSettingsView';
+import { OfficeRadarView } from './views/OfficeRadarView';
 import { OldEmployeesView } from './views/OldEmployeesView';
 import { RecentlyDeletedView } from './views/RecentlyDeletedView';
 import { SalaryPayoutsView } from './views/SalaryPayoutsView';
@@ -78,6 +81,17 @@ function markPdfDateDownloaded(isoDate: string) {
 }
 
 export default function App() {
+  const [portalEmpId] = useState<number | null>(() => {
+    try {
+      const raw = new URLSearchParams(window.location.search).get('empId');
+      if (!raw) return null;
+      const parsed = parseInt(raw, 10);
+      return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+    } catch {
+      return null;
+    }
+  });
+
   const [isUnlocked, setIsUnlocked] = useState<boolean>(() => {
     try {
       return sessionStorage.getItem(ADMIN_SESSION_KEY) === '1';
@@ -118,6 +132,7 @@ export default function App() {
     addStaffToAttendance,
     checkInStaffAttendance,
     checkOutStaffAttendance,
+    toggleStaffBreakStatus,
     deleteDailyAttendanceMark,
     deleteAttendanceRosterEntry,
     addEditorProfile,
@@ -125,6 +140,8 @@ export default function App() {
     setDailyVideoCount,
     deleteDailyVideoCount,
     deleteEditorProfile,
+    addExpenseRecord,
+    deleteExpenseRecord,
     addSalaryPayout,
     deleteSalaryPayout,
     restoreDeletedItem,
@@ -132,11 +149,54 @@ export default function App() {
     updateSettings,
     exportJsonBackup,
     importJsonBackup,
-  } = useAppStore(isUnlocked);
+  } = useAppStore(isUnlocked || portalEmpId !== null);
 
   const [activeSection, setActiveSection] = useState<NavSection>('daily-earnings');
   const [selectedDate, setSelectedDate] = useState<string>(() => getTodayIST2026());
   const [pdfToast, setPdfToast] = useState<string | null>(null);
+  const [ownerLunchBanner, setOwnerLunchBanner] = useState(false);
+
+  const todayIst = getTodayIST2026();
+
+  const topPerformerToday = useMemo<TopPerformerSummary | null>(() => {
+    let bestName = '';
+    let bestAmt = 0;
+    for (const emp of store.earningsRoster) {
+      if (emp.status !== 'active') continue;
+      const amt = Number(store.dailyEarnings[emp.id]?.[todayIst]) || 0;
+      if (amt > bestAmt) {
+        bestAmt = amt;
+        bestName = formatEmployeeDisplayName(emp.fullName, emp.nickname);
+      }
+    }
+    return bestAmt > 0 ? { name: bestName, amount: bestAmt } : null;
+  }, [store.earningsRoster, store.dailyEarnings, todayIst]);
+
+  const todayBirthdays = useMemo(() => {
+    const mmdd = todayIst.slice(5, 10);
+    return store.staffProfiles.filter(
+      (s) => s.status === 'active' && s.dob && s.dob.length >= 10 && s.dob.slice(5, 10) === mmdd
+    );
+  }, [store.staffProfiles, todayIst]);
+
+  // One-time Lunch Break Reminder (12:30 PM - 1:00 PM IST) for Owner dashboard too
+  useEffect(() => {
+    const checkLunch = () => {
+      const { hour, minute } = getISTHourMinute();
+      const mins = hour * 60 + minute;
+      const inWindow = mins >= 12 * 60 + 30 && mins <= 13 * 60;
+      const key = `wb_lunch_notified_${todayIst}_owner`;
+      if (inWindow && localStorage.getItem(key) !== '1') {
+        localStorage.setItem(key, '1');
+        setOwnerLunchBanner(true);
+      } else if (!inWindow) {
+        setOwnerLunchBanner(false);
+      }
+    };
+    checkLunch();
+    const timer = window.setInterval(checkLunch, 30_000);
+    return () => window.clearInterval(timer);
+  }, [todayIst]);
 
   // Install global tactile UI tap sound listener once
   useEffect(() => {
@@ -316,6 +376,31 @@ export default function App() {
     statementTarget?.editor?.staffId ??
     null;
 
+  if (portalEmpId !== null) {
+    return (
+      <EmployeePortalView
+        empId={portalEmpId}
+        staff={staffById.get(portalEmpId)}
+        earningsEmployees={store.earningsRoster}
+        editors={store.editorsRoster || []}
+        dailyEarnings={store.dailyEarnings}
+        dailyIncentives={store.dailyIncentives}
+        dailyVideos={store.dailyVideos || {}}
+        dailyAttendance={store.dailyAttendance}
+        salaryPayouts={store.salaryPayouts}
+        expenses={store.expenses || []}
+        staffLiveRadar={store.staffLiveRadar || {}}
+        settings={store.settings}
+        topPerformerToday={topPerformerToday}
+        dbStatus={dbSyncStatus}
+        onSyncNow={() => syncNow(false)}
+        onCheckInCapture={checkInStaffAttendance}
+        onCheckOutCapture={checkOutStaffAttendance}
+        onToggleBreak={toggleStaffBreakStatus}
+      />
+    );
+  }
+
   if (!isUnlocked) {
     return <AdminAccessGate onUnlock={() => setIsUnlocked(true)} />;
   }
@@ -336,6 +421,49 @@ export default function App() {
       onSyncNow={() => syncNow(false)}
       onDownloadTodayPdf={() => handleDownloadPdf(selectedDate)}
     >
+      {/* Top Performer, Birthday Wishes & 12:30-1:00 PM Lunch Break Banners */}
+      {(topPerformerToday || todayBirthdays.length > 0 || ownerLunchBanner) && (
+        <div className="space-y-2 mb-5">
+          {topPerformerToday && (
+            <div className="rounded-2xl px-4 py-2.5 bg-gradient-to-r from-amber-50 via-yellow-50 to-orange-50 border border-amber-200 flex items-center gap-2.5 text-xs sm:text-sm font-bold text-amber-950">
+              <Award className="h-4 w-4 text-amber-600 shrink-0" />
+              <span>
+                Today&rsquo;s Top Performer: {topPerformerToday.name} &mdash;{' '}
+                {formatINR(topPerformerToday.amount)}
+              </span>
+            </div>
+          )}
+
+          {todayBirthdays.map((bdayStaff) => (
+            <div
+              key={bdayStaff.id}
+              className="rounded-2xl px-4 py-2.5 bg-gradient-to-r from-pink-50 via-rose-50 to-violet-50 border border-rose-200 flex items-center gap-2.5 text-xs sm:text-sm font-bold text-rose-900"
+            >
+              <Cake className="h-4 w-4 text-rose-600 shrink-0" />
+              <span>
+                Happy Birthday {bdayStaff.fullName}! Warm Wishes from WORLDBUILDING Company 🎂🎉
+              </span>
+            </div>
+          ))}
+
+          {ownerLunchBanner && (
+            <div className="rounded-2xl px-4 py-2.5 bg-emerald-50 border border-emerald-200 flex items-center justify-between gap-2 text-xs sm:text-sm font-bold text-emerald-950">
+              <div className="flex items-center gap-2">
+                <Coffee className="h-4 w-4 text-emerald-700 shrink-0" />
+                <span>Lunch Time Reminder! Please have your lunch 🍱</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setOwnerLunchBanner(false)}
+                className="p-1 rounded-lg hover:bg-emerald-100 cursor-pointer"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
       {activeSection === 'daily-earnings' && (
         <DailyEarningsView
           selectedDate={selectedDate}
@@ -466,6 +594,7 @@ export default function App() {
           staffProfiles={store.staffProfiles}
           staffById={staffById}
           dailyAttendance={store.dailyAttendance}
+          settings={store.settings}
           onAddStaffToAttendance={addStaffToAttendance}
           onCheckInCapture={checkInStaffAttendance}
           onCheckOutCapture={checkOutStaffAttendance}
@@ -503,6 +632,41 @@ export default function App() {
           onOpenStatement={openStatementForStaff}
           onOpenStaffProfile={openStaffProfileById}
           onDownloadPdf={handleDownloadPdf}
+        />
+      )}
+
+      {activeSection === 'office-radar' && (
+        <OfficeRadarView
+          staffProfiles={store.staffProfiles}
+          attendanceRoster={store.attendanceRoster}
+          dailyAttendance={store.dailyAttendance}
+          staffLiveRadar={store.staffLiveRadar || {}}
+          settings={store.settings}
+          onToggleBreak={toggleStaffBreakStatus}
+          onOpenStaffProfile={openStaffProfileById}
+          onNavigateToSettings={() => setActiveSection('sheets-settings')}
+        />
+      )}
+
+      {activeSection === 'expenses-tracker' && (
+        <ExpensesView
+          selectedDate={selectedDate}
+          onSelectDate={setSelectedDate}
+          expenses={store.expenses || []}
+          staffProfiles={store.staffProfiles}
+          staffById={staffById}
+          earningsRoster={store.earningsRoster}
+          onAddExpense={addExpenseRecord}
+          onDeleteExpense={(expenseId) => {
+            const ex = (store.expenses || []).find((x) => x.id === expenseId);
+            askPasswordToMoveToTrash(
+              'Delete Expense Record?',
+              `Enter Admin Password to move expense "${ex?.description || 'Expense'}" (${formatINR(
+                ex?.amount || 0
+              )}) to Recently Deleted.`,
+              () => deleteExpenseRecord(expenseId)
+            );
+          }}
         />
       )}
 
@@ -547,6 +711,8 @@ export default function App() {
           staffById={staffById}
           dailyEarnings={store.dailyEarnings}
           dailyIncentives={store.dailyIncentives}
+          dailyAttendance={store.dailyAttendance}
+          expenses={store.expenses || []}
           salaryPayouts={store.salaryPayouts}
           onOpenTakeSalary={(emp) => {
             setTakeSalaryEmp(emp || null);

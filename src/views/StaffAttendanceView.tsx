@@ -17,7 +17,9 @@ import { EmployeeBadge } from '../components/EmployeeBadge';
 import { CameraCaptureMode, LiveCameraModal } from '../components/LiveCameraModal';
 import { isVisibleInMonth } from '../store/useAppStore';
 import {
+  AppSettings,
   AttendanceCaptureMethod,
+  AttendanceGpsPing,
   AttendanceRecord,
   AttendanceRosterEntry,
   StaffProfile,
@@ -37,20 +39,23 @@ interface StaffAttendanceViewProps {
   staffProfiles: StaffProfile[];
   staffById: Map<number, StaffProfile>;
   dailyAttendance: Record<string, Record<string, AttendanceRecord>>;
+  settings: AppSettings;
   onAddStaffToAttendance: (staffId: number) => { ok: boolean; error?: string };
   onCheckInCapture: (
     staffId: number,
     isoDate: string,
     photoDataUrl: string,
     capturedAt: Date,
-    method?: AttendanceCaptureMethod
+    method?: AttendanceCaptureMethod,
+    gps?: AttendanceGpsPing
   ) => void;
   onCheckOutCapture: (
     staffId: number,
     isoDate: string,
     photoDataUrl: string,
     capturedAt: Date,
-    method?: AttendanceCaptureMethod
+    method?: AttendanceCaptureMethod,
+    gps?: AttendanceGpsPing
   ) => void;
   onDeleteAttendanceMark: (staffId: number, isoDate: string) => void;
   onDeleteRosterEntry: (staffId: number) => void;
@@ -77,6 +82,7 @@ export const StaffAttendanceView: React.FC<StaffAttendanceViewProps> = ({
   staffProfiles,
   staffById,
   dailyAttendance,
+  settings,
   onAddStaffToAttendance,
   onCheckInCapture,
   onCheckOutCapture,
@@ -99,6 +105,7 @@ export const StaffAttendanceView: React.FC<StaffAttendanceViewProps> = ({
   } | null>(null);
 
   const [zoomPhoto, setZoomPhoto] = useState<ZoomPhotoState | null>(null);
+  const [dropMessage, setDropMessage] = useState('');
 
   const monthMeta = getMonthMetaFromIso(selectedDate);
   const dayInfo = getDayInfo2026(selectedDate);
@@ -261,6 +268,19 @@ export const StaffAttendanceView: React.FC<StaffAttendanceViewProps> = ({
         accentLabel="Present (Camera)"
         onDownloadPdf={onDownloadPdf}
       />
+
+      {dropMessage && (
+        <div className="px-4 py-3 rounded-2xl bg-emerald-50 border border-emerald-300 text-emerald-900 text-xs sm:text-sm font-bold flex items-center justify-between gap-2">
+          <span>{dropMessage}</span>
+          <button
+            type="button"
+            onClick={() => setDropMessage('')}
+            className="p-1 rounded-lg hover:bg-emerald-100 cursor-pointer"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      )}
 
       {cameraModeTab === 'kiosk' ? (
         <AutoFaceKioskScanner
@@ -558,17 +578,25 @@ export const StaffAttendanceView: React.FC<StaffAttendanceViewProps> = ({
               )}`
             : ''
         }
+        employeeName={cameraTarget?.staff.fullName || ''}
         isoDate={selectedDate}
+        referenceFacePhoto={cameraTarget?.staff.facePhoto}
+        defaultFacingMode="environment"
+        lockFacingMode={false}
+        requireGps={false}
+        settings={settings}
         onClose={() => setCameraTarget(null)}
-        onConfirmCapture={(photoDataUrl, capturedAt) => {
+        onConfirmCapture={(photoDataUrl, capturedAt, gps) => {
           if (!cameraTarget) return;
+          const empName = cameraTarget.staff.fullName;
           if (cameraTarget.mode === 'check-in') {
             onCheckInCapture(
               cameraTarget.staff.id,
               selectedDate,
               photoDataUrl,
               capturedAt,
-              'Manual Snap'
+              'Manual Snap',
+              gps
             );
           } else {
             onCheckOutCapture(
@@ -576,9 +604,11 @@ export const StaffAttendanceView: React.FC<StaffAttendanceViewProps> = ({
               selectedDate,
               photoDataUrl,
               capturedAt,
-              'Manual Snap'
+              'Manual Snap',
+              gps
             );
           }
+          setDropMessage(`Congratulations! Your attendance is dropped. Thanks, ${empName}!`);
         }}
       />
 

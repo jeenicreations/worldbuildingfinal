@@ -3,6 +3,7 @@ import type {
   AttendanceRecord,
   AttendanceStatus,
   RecentlyDeletedItem,
+  StaffLiveRadarStatus,
 } from '../types';
 
 export function normalizeDailyAttendanceMap(
@@ -275,6 +276,32 @@ export function mergeStoresByUpdatedAt(
     tombstones
   );
 
+  const expenses = mergeKeyedEntities(
+    local.expenses || [],
+    Array.isArray(remote.expenses) ? remote.expenses : [],
+    (x) => x.id,
+    'expense',
+    tombstones
+  ).sort((a, b) => b.date.localeCompare(a.date) || b.timestamp.localeCompare(a.timestamp));
+
+  const staffLiveRadar: Record<string, StaffLiveRadarStatus> = {
+    ...(local.staffLiveRadar || {}),
+  };
+  for (const [k, rStatus] of Object.entries(remote.staffLiveRadar || {})) {
+    if (!rStatus || typeof rStatus !== 'object') continue;
+    const prev = staffLiveRadar[k];
+    if (!prev || (rStatus.updatedAt || 0) > (prev.updatedAt || 0)) {
+      staffLiveRadar[k] = rStatus;
+    }
+  }
+
+  const localSettingsTs = local.settings.settingsUpdatedAt || 0;
+  const remoteSettingsTs = remote.settings?.settingsUpdatedAt || 0;
+  const useRemoteGeofence =
+    remote.settings &&
+    (remoteSettingsTs > localSettingsTs ||
+      (local.settings.officeLat == null && remote.settings.officeLat != null));
+
   const videosMerged = mergeNumericDateGrid(
     local.dailyVideos || {},
     local.dailyVideosUpdatedAt || {},
@@ -311,6 +338,8 @@ export function mergeStoresByUpdatedAt(
     dailyVideosUpdatedAt: videosMerged.timestamps,
     attendanceRoster,
     dailyAttendance,
+    staffLiveRadar,
+    expenses,
     salaryPayouts,
     oldEmployees,
     recentlyDeleted,
@@ -322,6 +351,17 @@ export function mergeStoresByUpdatedAt(
     ),
     settings: {
       ...local.settings,
+      ...(useRemoteGeofence
+        ? {
+            officeLat: remote.settings!.officeLat ?? local.settings.officeLat,
+            officeLng: remote.settings!.officeLng ?? local.settings.officeLng,
+            officeRadiusMeters:
+              remote.settings!.officeRadiusMeters ?? local.settings.officeRadiusMeters,
+            officeLocationName:
+              remote.settings!.officeLocationName ?? local.settings.officeLocationName,
+            settingsUpdatedAt: remoteSettingsTs,
+          }
+        : {}),
       lastSyncedAt: new Date().toISOString(),
     },
   };
