@@ -15,7 +15,7 @@ export async function compressFacePhoto(file: File): Promise<string> {
       const img = new Image();
       img.onerror = () => reject(new Error('Invalid image file.'));
       img.onload = () => {
-        const size = 240;
+        const size = 200;
         const canvas = document.createElement('canvas');
         canvas.width = size;
         canvas.height = size;
@@ -34,7 +34,7 @@ export async function compressFacePhoto(file: File): Promise<string> {
         ctx.fillRect(0, 0, size, size);
         ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
 
-        const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.45);
         resolve(dataUrl);
       };
       img.src = String(reader.result);
@@ -61,7 +61,7 @@ export async function compressDocumentPhoto(file: File): Promise<string> {
       const img = new Image();
       img.onerror = () => reject(new Error('Invalid image file.'));
       img.onload = () => {
-        const maxWidth = 540;
+        const maxWidth = 200;
         const scale = img.width > maxWidth ? maxWidth / img.width : 1;
         const width = Math.max(1, Math.round(img.width * scale));
         const height = Math.max(1, Math.round(img.height * scale));
@@ -79,7 +79,7 @@ export async function compressDocumentPhoto(file: File): Promise<string> {
         ctx.fillRect(0, 0, width, height);
         ctx.drawImage(img, 0, 0, width, height);
 
-        resolve(canvas.toDataURL('image/jpeg', 0.68));
+        resolve(canvas.toDataURL('image/jpeg', 0.45));
       };
       img.src = String(reader.result);
     };

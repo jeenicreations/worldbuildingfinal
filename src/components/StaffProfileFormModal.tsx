@@ -237,30 +237,30 @@ export const StaffProfileFormModal: React.FC<StaffProfileFormModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#03050c]/75 backdrop-blur-md p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4">
       <div className="glass-panel-dark rounded-3xl w-full max-w-3xl max-h-[92vh] flex flex-col overflow-hidden">
         {/* Header with Auto-Assigned Unique Sequential ID */}
-        <div className="px-6 py-4 bg-violet-500/12 border-b border-white/15 flex items-center justify-between">
+        <div className="px-6 py-4 bg-violet-50 border-b border-slate-200 flex items-center justify-between">
           <div className="flex items-center gap-3 min-w-0">
-            <span className="px-3 py-1 rounded-full bg-violet-500/25 border border-violet-400/50 neon-violet text-xs font-bold tracking-wider shrink-0 font-display">
+            <span className="px-3 py-1 rounded-full bg-violet-100 border border-violet-200 text-violet-800 text-xs font-bold tracking-wider shrink-0 font-display">
               ID #{displayId} {editingStaff ? '(LOCKED)' : '(AUTO)'}
             </span>
-            <h3 className="font-display font-bold neon-title text-sm sm:text-base truncate">
+            <h3 className="font-display font-bold text-[#0F172A] text-sm sm:text-base truncate">
               {editingStaff ? 'EDIT STAFF PERSONAL DETAILS' : 'ADD NEW STAFF MEMBER (HR & ID)'}
             </h3>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-xl text-slate-300 hover:text-white hover:bg-white/10 cursor-pointer shrink-0"
+            className="p-1.5 rounded-xl text-slate-500 hover:text-[#0F172A] hover:bg-black/5 cursor-pointer shrink-0"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6 space-y-5">
+        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6 space-y-5 bg-white">
           {error && (
-            <div className="p-3 rounded-xl bg-rose-500/18 border border-rose-400/45 text-rose-200 text-xs font-semibold">
+            <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold">
               {error}
             </div>
           )}
@@ -268,15 +268,15 @@ export const StaffProfileFormModal: React.FC<StaffProfileFormModalProps> = ({
           {/* Photo + Basic Identity */}
           <div className="flex flex-col sm:flex-row gap-5 items-start sm:items-center p-4 rounded-2xl glass-subcard">
             <div className="flex items-center gap-4">
-              <div className="h-20 w-20 rounded-full border-2 border-cyan-400/55 bg-slate-900/70 overflow-hidden flex items-center justify-center shrink-0 shadow-[0_0_18px_-4px_rgba(0,245,255,0.45)]">
+              <div className="h-20 w-20 rounded-full border-2 border-sky-300 bg-slate-100 overflow-hidden flex items-center justify-center shrink-0">
                 {facePhoto ? (
                   <img src={facePhoto} alt="Staff Face" className="h-full w-full object-cover" />
                 ) : (
-                  <Camera className="h-7 w-7 text-cyan-300/70" />
+                  <Camera className="h-7 w-7 text-sky-700" />
                 )}
               </div>
               <div className="space-y-1.5">
-                <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-cyan-500/25 text-cyan-200 border border-cyan-400/45 hover:bg-cyan-500/35 cursor-pointer">
+                <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-sky-50 text-sky-800 border border-sky-200 hover:bg-sky-100 cursor-pointer">
                   <Upload className="h-3.5 w-3.5" />
                   {photoBusy ? 'Processing...' : facePhoto ? 'Change Face Photo' : 'Upload Face Photo'}
                   <input
@@ -290,12 +290,12 @@ export const StaffProfileFormModal: React.FC<StaffProfileFormModalProps> = ({
                   <button
                     type="button"
                     onClick={() => setFacePhoto('')}
-                    className="block text-[11px] font-semibold text-rose-300 hover:underline cursor-pointer"
+                    className="block text-[11px] font-semibold text-rose-700 hover:underline cursor-pointer"
                   >
                     Remove photo
                   </button>
                 )}
-                <p className="text-[11px] text-slate-400">
+                <p className="text-[11px] text-slate-600">
                   Photo only (JPEG, PNG, WebP). Auto-used for Auto Face-Scan Kiosk recognition.
                 </p>
               </div>
@@ -303,7 +303,7 @@ export const StaffProfileFormModal: React.FC<StaffProfileFormModalProps> = ({
 
             <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-3 w-full">
               <div>
-                <label className="block text-xs font-semibold text-cyan-200/90 mb-1">
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Full Name *
                 </label>
                 <input
@@ -316,7 +316,7 @@ export const StaffProfileFormModal: React.FC<StaffProfileFormModalProps> = ({
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-cyan-200/90 mb-1">
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Nickname *
                 </label>
                 <input
@@ -334,7 +334,7 @@ export const StaffProfileFormModal: React.FC<StaffProfileFormModalProps> = ({
           {/* Contact, Mobile Device, Caste & Sub-Caste & Aadhaar */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1">
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
                 Employee Phone Number (10 digits) *
               </label>
               <input
@@ -348,7 +348,7 @@ export const StaffProfileFormModal: React.FC<StaffProfileFormModalProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1">
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
                 Aadhaar Number (12 digits)
               </label>
               <input
@@ -363,11 +363,11 @@ export const StaffProfileFormModal: React.FC<StaffProfileFormModalProps> = ({
             {/* Mandatory Caste & Sub-Caste Fields */}
             <div className="sm:col-span-2 p-3.5 rounded-2xl glass-accent-cyan space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5 text-xs font-bold neon-cyan">
+                <div className="flex items-center gap-1.5 text-xs font-bold text-sky-900">
                   <Shield className="h-3.5 w-3.5" />
                   Caste &amp; Sub-Caste Details (Mandatory) *
                 </div>
-                <span className="text-[11px] text-cyan-200/75">
+                <span className="text-[11px] text-slate-600">
                   Select quick preset or type custom caste
                 </span>
               </div>
@@ -380,8 +380,8 @@ export const StaffProfileFormModal: React.FC<StaffProfileFormModalProps> = ({
                     onClick={() => setCaste(preset)}
                     className={`px-2.5 py-1 rounded-lg text-xs font-bold border transition-all cursor-pointer ${
                       caste.trim().toUpperCase() === preset
-                        ? 'bg-cyan-500/35 text-cyan-100 border-cyan-300 shadow-[0_0_12px_-3px_rgba(0,245,255,0.7)]'
-                        : 'bg-white/5 text-slate-300 border-white/15 hover:bg-white/12'
+                        ? 'bg-sky-700 text-white border-sky-700 shadow-xs'
+                        : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
                     }`}
                   >
                     {preset}
@@ -391,7 +391,7 @@ export const StaffProfileFormModal: React.FC<StaffProfileFormModalProps> = ({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-cyan-100/90 mb-1">
+                  <label className="block text-xs font-semibold text-slate-800 mb-1">
                     Caste Category / Name *
                   </label>
                   <input
@@ -404,7 +404,7 @@ export const StaffProfileFormModal: React.FC<StaffProfileFormModalProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-cyan-100/90 mb-1">
+                  <label className="block text-xs font-semibold text-slate-800 mb-1">
                     Sub-Caste *
                   </label>
                   <input
@@ -422,18 +422,18 @@ export const StaffProfileFormModal: React.FC<StaffProfileFormModalProps> = ({
             {/* Mandatory Aadhaar Card Front & Back Side Photo Uploads */}
             <div className="sm:col-span-2 p-3.5 rounded-2xl glass-accent-violet space-y-3">
               <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5 text-xs font-bold neon-violet">
+                <div className="flex items-center gap-1.5 text-xs font-bold text-violet-900">
                   <CreditCard className="h-3.5 w-3.5" />
                   Aadhaar Card Photos (Front &amp; Back Mandatory) *
                 </div>
-                <span className="text-[11px] font-medium text-violet-200/80">
+                <span className="text-[11px] font-medium text-slate-600">
                   Auto-compressed for cloud sync
                 </span>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {/* Front Side */}
-                <div className="p-3 rounded-xl glass-subcard flex items-center gap-3">
+                <div className="p-3 rounded-xl bg-white border border-slate-200 flex items-center gap-3">
                   {aadhaarFrontPhoto ? (
                     <button
                       type="button"
@@ -443,28 +443,28 @@ export const StaffProfileFormModal: React.FC<StaffProfileFormModalProps> = ({
                           title: 'Aadhaar Card — Front Side',
                         })
                       }
-                      className="relative h-16 w-24 rounded-lg overflow-hidden border border-violet-300/45 shrink-0 group cursor-pointer"
+                      className="relative h-16 w-24 rounded-lg overflow-hidden border border-violet-300 shrink-0 group cursor-pointer"
                     >
                       <img
                         src={aadhaarFrontPhoto}
                         alt="Aadhaar Front"
                         className="h-full w-full object-cover"
                       />
-                      <span className="absolute inset-0 bg-slate-950/0 group-hover:bg-slate-950/40 flex items-center justify-center">
+                      <span className="absolute inset-0 bg-slate-950/0 group-hover:bg-slate-950/35 flex items-center justify-center">
                         <ZoomIn className="h-4 w-4 text-white opacity-0 group-hover:opacity-100" />
                       </span>
                     </button>
                   ) : (
-                    <div className="h-16 w-24 rounded-lg border border-dashed border-white/25 bg-white/5 flex items-center justify-center text-[10px] font-semibold text-slate-400 shrink-0 text-center px-1">
+                    <div className="h-16 w-24 rounded-lg border border-dashed border-slate-300 bg-slate-50 flex items-center justify-center text-[10px] font-semibold text-slate-500 shrink-0 text-center px-1">
                       Front Side
                     </div>
                   )}
 
                   <div className="min-w-0 flex-1 space-y-1">
-                    <div className="text-xs font-bold text-slate-100">
+                    <div className="text-xs font-bold text-[#0F172A]">
                       1. Aadhaar Front Side *
                     </div>
-                    <label className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-violet-500/30 text-violet-100 border border-violet-400/45 hover:bg-violet-500/45 cursor-pointer">
+                    <label className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-violet-50 text-violet-800 border border-violet-200 hover:bg-violet-100 cursor-pointer">
                       <Upload className="h-3 w-3" />
                       {aadhaarFrontPhoto ? 'Replace Front' : 'Upload Front'}
                       <input
@@ -478,7 +478,7 @@ export const StaffProfileFormModal: React.FC<StaffProfileFormModalProps> = ({
                 </div>
 
                 {/* Back Side */}
-                <div className="p-3 rounded-xl glass-subcard flex items-center gap-3">
+                <div className="p-3 rounded-xl bg-white border border-slate-200 flex items-center gap-3">
                   {aadhaarBackPhoto ? (
                     <button
                       type="button"
@@ -488,28 +488,28 @@ export const StaffProfileFormModal: React.FC<StaffProfileFormModalProps> = ({
                           title: 'Aadhaar Card — Back Side',
                         })
                       }
-                      className="relative h-16 w-24 rounded-lg overflow-hidden border border-violet-300/45 shrink-0 group cursor-pointer"
+                      className="relative h-16 w-24 rounded-lg overflow-hidden border border-violet-300 shrink-0 group cursor-pointer"
                     >
                       <img
                         src={aadhaarBackPhoto}
                         alt="Aadhaar Back"
                         className="h-full w-full object-cover"
                       />
-                      <span className="absolute inset-0 bg-slate-950/0 group-hover:bg-slate-950/40 flex items-center justify-center">
+                      <span className="absolute inset-0 bg-slate-950/0 group-hover:bg-slate-950/35 flex items-center justify-center">
                         <ZoomIn className="h-4 w-4 text-white opacity-0 group-hover:opacity-100" />
                       </span>
                     </button>
                   ) : (
-                    <div className="h-16 w-24 rounded-lg border border-dashed border-white/25 bg-white/5 flex items-center justify-center text-[10px] font-semibold text-slate-400 shrink-0 text-center px-1">
+                    <div className="h-16 w-24 rounded-lg border border-dashed border-slate-300 bg-slate-50 flex items-center justify-center text-[10px] font-semibold text-slate-500 shrink-0 text-center px-1">
                       Back Side
                     </div>
                   )}
 
                   <div className="min-w-0 flex-1 space-y-1">
-                    <div className="text-xs font-bold text-slate-100">
+                    <div className="text-xs font-bold text-[#0F172A]">
                       2. Aadhaar Back Side *
                     </div>
-                    <label className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-violet-500/30 text-violet-100 border border-violet-400/45 hover:bg-violet-500/45 cursor-pointer">
+                    <label className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-violet-50 text-violet-800 border border-violet-200 hover:bg-violet-100 cursor-pointer">
                       <Upload className="h-3 w-3" />
                       {aadhaarBackPhoto ? 'Replace Back' : 'Upload Back'}
                       <input
@@ -526,8 +526,8 @@ export const StaffProfileFormModal: React.FC<StaffProfileFormModalProps> = ({
 
             {/* Required Mobile Device Brand & Model */}
             <div className="sm:col-span-2 p-3.5 rounded-2xl glass-subcard space-y-2.5">
-              <div className="flex items-center gap-1.5 text-xs font-bold text-slate-100">
-                <Smartphone className="h-3.5 w-3.5 text-cyan-300" />
+              <div className="flex items-center gap-1.5 text-xs font-bold text-[#0F172A]">
+                <Smartphone className="h-3.5 w-3.5 text-sky-700" />
                 Mobile Device (Brand &amp; Model) *
               </div>
               <div className="flex flex-wrap gap-1.5">
@@ -538,8 +538,8 @@ export const StaffProfileFormModal: React.FC<StaffProfileFormModalProps> = ({
                     onClick={() => setMobileDeviceBrand(brand)}
                     className={`px-2.5 py-1 rounded-lg text-xs font-semibold border cursor-pointer transition-all ${
                       mobileDeviceBrand === brand
-                        ? 'bg-emerald-500/30 text-emerald-100 border-emerald-400/60 shadow-[0_0_12px_-3px_rgba(0,255,157,0.5)]'
-                        : 'bg-white/5 text-slate-300 border-white/15 hover:bg-white/12'
+                        ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
+                        : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'
                     }`}
                   >
                     {brand}
@@ -567,7 +567,7 @@ export const StaffProfileFormModal: React.FC<StaffProfileFormModalProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1">
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
                 Father&apos;s / Parent&apos;s Phone Number
               </label>
               <input
@@ -580,7 +580,7 @@ export const StaffProfileFormModal: React.FC<StaffProfileFormModalProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1">
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
                 Village / Town / City Name
               </label>
               <input
@@ -593,7 +593,7 @@ export const StaffProfileFormModal: React.FC<StaffProfileFormModalProps> = ({
             </div>
 
             <div className="sm:col-span-2">
-              <label className="block text-xs font-semibold text-slate-300 mb-1">
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
                 Full Residential Address (Optional)
               </label>
               <input
@@ -606,7 +606,7 @@ export const StaffProfileFormModal: React.FC<StaffProfileFormModalProps> = ({
             </div>
           </div>
 
-          {/* Upgraded Modern Neon-Glass Card Date Pickers + Marital & Education */}
+          {/* Upgraded Modern White Card Date Pickers + Marital & Education */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <ModernDatePicker
               label="Date of Birth (DOB)"
@@ -635,7 +635,7 @@ export const StaffProfileFormModal: React.FC<StaffProfileFormModalProps> = ({
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1">
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
                 Marital Status
               </label>
               <select
@@ -649,7 +649,7 @@ export const StaffProfileFormModal: React.FC<StaffProfileFormModalProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1">
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
                 Education / Degree Status
               </label>
               <select
@@ -666,7 +666,7 @@ export const StaffProfileFormModal: React.FC<StaffProfileFormModalProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1">
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
                 Course / Specialization
               </label>
               <input
@@ -679,7 +679,7 @@ export const StaffProfileFormModal: React.FC<StaffProfileFormModalProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1">
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
                 Job Role / Designation
               </label>
               <input
@@ -692,7 +692,7 @@ export const StaffProfileFormModal: React.FC<StaffProfileFormModalProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1">
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
                 Blood Group
               </label>
               <select
@@ -710,7 +710,7 @@ export const StaffProfileFormModal: React.FC<StaffProfileFormModalProps> = ({
             </div>
 
             <div className="sm:col-span-2">
-              <label className="block text-xs font-semibold text-slate-300 mb-1">
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
                 UPI ID / Payment Details
               </label>
               <input
@@ -723,18 +723,18 @@ export const StaffProfileFormModal: React.FC<StaffProfileFormModalProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center justify-end gap-2 pt-3 border-t border-white/15">
+          <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-200">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-xl text-sm font-semibold text-slate-300 bg-white/8 border border-white/15 hover:bg-white/15 cursor-pointer"
+              className="px-4 py-2 rounded-xl text-sm font-semibold text-slate-700 bg-slate-100 border border-slate-300 hover:bg-slate-200 cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
               data-sound="custom"
-              className="px-5 py-2 rounded-xl text-sm font-bold text-white bg-gradient-to-r from-violet-600 to-cyan-500 border border-cyan-300/50 shadow-[0_0_20px_-4px_rgba(0,245,255,0.65)] hover:brightness-110 cursor-pointer"
+              className="px-5 py-2 rounded-xl text-sm font-bold text-white bg-slate-900 hover:bg-slate-800 cursor-pointer"
             >
               {editingStaff ? `Save Changes (ID #${displayId})` : `Create Staff (ID #${displayId})`}
             </button>
@@ -745,24 +745,24 @@ export const StaffProfileFormModal: React.FC<StaffProfileFormModalProps> = ({
       {/* Aadhaar Document Photo Zoom Modal */}
       {zoomDocPhoto && (
         <div
-          className="fixed inset-0 z-60 flex items-center justify-center bg-[#02040a]/85 backdrop-blur-md p-4"
+          className="fixed inset-0 z-60 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4"
           onClick={() => setZoomDocPhoto(null)}
         >
           <div
             className="glass-panel-dark rounded-2xl max-w-lg w-full overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-4 py-3 bg-white/5 border-b border-white/15 flex items-center justify-between">
-              <h4 className="font-bold neon-cyan text-sm">{zoomDocPhoto.title}</h4>
+            <div className="px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+              <h4 className="font-bold text-[#0F172A] text-sm">{zoomDocPhoto.title}</h4>
               <button
                 type="button"
                 onClick={() => setZoomDocPhoto(null)}
-                className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 cursor-pointer"
+                className="p-1.5 rounded-lg text-slate-500 hover:text-[#0F172A] hover:bg-black/5 cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="p-3 bg-black/50">
+            <div className="p-3 bg-slate-100">
               <img
                 src={zoomDocPhoto.src}
                 alt={zoomDocPhoto.title}

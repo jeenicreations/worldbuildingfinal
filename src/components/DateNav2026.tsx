@@ -56,26 +56,26 @@ export const DateNav2026: React.FC<DateNav2026Props> = ({
   return (
     <div className="glass-card rounded-2xl p-4 space-y-3.5">
       {/* Formatted Selected Date Header Banner + Quick Jumps */}
-      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 pb-3 border-b border-white/12">
+      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 pb-3 border-b border-slate-200">
         <div className="flex items-start sm:items-center gap-3">
-          <div className="h-11 w-11 rounded-xl bg-gradient-to-br from-cyan-500/35 to-violet-500/35 border border-cyan-300/45 text-cyan-100 flex items-center justify-center shrink-0 shadow-[0_0_18px_-4px_rgba(0,245,255,0.5)]">
+          <div className="h-11 w-11 rounded-xl bg-sky-50 border border-sky-200 text-sky-700 flex items-center justify-center shrink-0">
             <Calendar className="h-5 w-5" />
           </div>
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="font-display text-base sm:text-xl font-bold neon-title tracking-tight">
+              <h2 className="font-display text-base sm:text-xl font-bold text-[#0F172A] tracking-tight">
                 {dayInfo.longFormatted}
               </h2>
-              <span className="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-mono font-semibold bg-white/10 text-cyan-200 border border-white/20">
+              <span className="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-mono font-semibold bg-slate-100 text-slate-800 border border-slate-200">
                 {dayInfo.isoDate}
               </span>
               {selectedDate === todayIst && (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/20 text-emerald-200 border border-emerald-400/45">
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
                   <Clock className="h-3 w-3" /> Today (IST)
                 </span>
               )}
             </div>
-            <p className="text-xs text-slate-300 mt-0.5">
+            <p className="text-xs text-slate-600 mt-0.5">
               2026 Calendar Engine (365 Days) • {monthMeta.fullName} 2026 has {monthMeta.daysCount} Days
             </p>
           </div>
@@ -87,7 +87,7 @@ export const DateNav2026: React.FC<DateNav2026Props> = ({
             type="button"
             onClick={() => onSelectDate(getAdjacentDay2026(selectedDate, -1))}
             disabled={selectedDate === '2026-01-01'}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-white/18 bg-white/8 text-slate-200 hover:bg-white/15 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
           >
             <ChevronLeft className="h-3.5 w-3.5" />
             Prev Day
@@ -98,8 +98,8 @@ export const DateNav2026: React.FC<DateNav2026Props> = ({
             onClick={() => onSelectDate(yesterdayIst)}
             className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all cursor-pointer ${
               selectedDate === yesterdayIst
-                ? 'bg-violet-500/35 text-violet-100 border-violet-300/60 shadow-[0_0_14px_-3px_rgba(184,77,255,0.6)]'
-                : 'bg-white/8 text-slate-200 border-white/18 hover:bg-white/15'
+                ? 'bg-violet-600 text-white border-violet-600 shadow-xs'
+                : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
             }`}
           >
             Yesterday
@@ -110,8 +110,8 @@ export const DateNav2026: React.FC<DateNav2026Props> = ({
             onClick={() => onSelectDate(todayIst)}
             className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-all cursor-pointer ${
               selectedDate === todayIst
-                ? 'bg-emerald-500/35 text-emerald-100 border-emerald-300/60 shadow-[0_0_14px_-3px_rgba(0,255,157,0.6)]'
-                : 'bg-emerald-500/15 text-emerald-200 border-emerald-400/35 hover:bg-emerald-500/25'
+                ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
+                : 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100'
             }`}
           >
             Today
@@ -121,7 +121,7 @@ export const DateNav2026: React.FC<DateNav2026Props> = ({
             type="button"
             onClick={() => onSelectDate(getAdjacentDay2026(selectedDate, 1))}
             disabled={selectedDate === '2026-12-31'}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-white/18 bg-white/8 text-slate-200 hover:bg-white/15 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
           >
             Next Day
             <ChevronRight className="h-3.5 w-3.5" />
@@ -132,7 +132,7 @@ export const DateNav2026: React.FC<DateNav2026Props> = ({
               type="button"
               onClick={() => onDownloadPdf(selectedDate)}
               title={`Download Daily Report PDF for ${dayInfo.readableDate}`}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-gradient-to-r from-amber-500/80 to-rose-500/80 text-white border border-amber-300/50 hover:brightness-110 shadow-[0_0_14px_-4px_rgba(255,215,0,0.5)] cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-600 text-white border border-amber-600 hover:bg-amber-700 shadow-xs cursor-pointer"
             >
               <FileDown className="h-3.5 w-3.5" />
               Download PDF
@@ -153,14 +153,14 @@ export const DateNav2026: React.FC<DateNav2026Props> = ({
               onClick={() => handleSelectMonth(m.index)}
               className={`relative flex flex-col items-center justify-center py-1.5 px-1 rounded-xl border text-center transition-all cursor-pointer ${
                 isActive
-                  ? 'bg-gradient-to-br from-cyan-500/35 to-violet-500/35 text-white border-cyan-300/65 shadow-[0_0_16px_-4px_rgba(0,245,255,0.65)]'
-                  : 'bg-white/6 text-slate-200 border-white/14 hover:bg-white/12'
+                  ? 'bg-slate-900 text-white border-slate-900 shadow-xs'
+                  : 'bg-slate-50 text-slate-800 border-slate-200 hover:bg-slate-100'
               }`}
             >
               <span className="text-xs font-bold leading-tight">{m.shortName}</span>
               <span
                 className={`text-[10px] leading-tight tabular-nums ${
-                  isActive ? 'text-cyan-200' : 'text-slate-400'
+                  isActive ? 'text-slate-300' : 'text-slate-500'
                 }`}
               >
                 {m.daysCount}d
@@ -176,10 +176,10 @@ export const DateNav2026: React.FC<DateNav2026Props> = ({
       {/* Full Clickable Day Strip (1 to 28/30/31) */}
       <div>
         <div className="flex items-center justify-between mb-1.5">
-          <span className="text-xs font-semibold text-cyan-200/90">
+          <span className="text-xs font-bold text-[#0F172A]">
             {monthMeta.shortName} 2026 ({monthMeta.daysCount} Days)
           </span>
-          <span className="inline-flex items-center gap-1.5 text-[11px] text-slate-300">
+          <span className="inline-flex items-center gap-1.5 text-[11px] text-slate-600">
             <span className={`h-2 w-2 rounded-full ${dotColorClass}`} />
             {accentLabel} on date
           </span>
@@ -200,21 +200,21 @@ export const DateNav2026: React.FC<DateNav2026Props> = ({
                 onClick={() => onSelectDate(d.isoDate)}
                 className={`shrink-0 w-12 py-2 rounded-xl border flex flex-col items-center justify-center gap-0.5 transition-all cursor-pointer ${
                   isSelected
-                    ? 'bg-gradient-to-b from-cyan-500/45 to-violet-500/40 text-white border-cyan-300 shadow-[0_0_16px_-3px_rgba(0,245,255,0.75)] ring-1 ring-cyan-300/60'
+                    ? 'bg-slate-900 text-white border-slate-900 shadow-sm'
                     : isToday
-                    ? 'bg-emerald-500/20 text-emerald-100 border-emerald-400/55 hover:bg-emerald-500/30'
+                    ? 'bg-emerald-50 text-emerald-900 border-emerald-300 hover:bg-emerald-100'
                     : isSunday
-                    ? 'bg-rose-500/12 text-slate-200 border-rose-400/25 hover:bg-white/12'
-                    : 'bg-white/6 text-slate-200 border-white/14 hover:bg-white/14'
+                    ? 'bg-rose-50/70 text-[#0F172A] border-rose-200 hover:bg-rose-100/70'
+                    : 'bg-slate-50 text-[#0F172A] border-slate-200 hover:bg-slate-100'
                 }`}
               >
                 <span
                   className={`text-[10px] font-semibold uppercase ${
                     isSelected
-                      ? 'text-cyan-100'
+                      ? 'text-slate-300'
                       : isSunday
-                      ? 'text-rose-300'
-                      : 'text-slate-400'
+                      ? 'text-rose-700'
+                      : 'text-slate-500'
                   }`}
                 >
                   {d.shortWeekday}
@@ -224,7 +224,7 @@ export const DateNav2026: React.FC<DateNav2026Props> = ({
                   className={`h-1.5 w-1.5 rounded-full mt-0.5 ${
                     hasLogged
                       ? isSelected
-                        ? 'bg-emerald-300 shadow-[0_0_6px_#00ff9d]'
+                        ? 'bg-emerald-400'
                         : dotColorClass
                       : 'bg-transparent'
                   }`}

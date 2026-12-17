@@ -178,33 +178,33 @@ export const StaffAttendanceView: React.FC<StaffAttendanceViewProps> = ({
       {/* Top Attendance Summary Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
         <div className="glass-accent-emerald rounded-2xl p-4">
-          <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-200/90">
+          <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-800">
             Present Count (Camera Verified)
           </div>
-          <div className="font-display text-2xl font-extrabold neon-emerald tabular-nums mt-1">
+          <div className="font-display text-2xl font-extrabold text-emerald-950 tabular-nums mt-1">
             {counts.present}
           </div>
-          <div className="text-xs text-slate-300 mt-0.5">{dayInfo.readableDate}</div>
+          <div className="text-xs text-slate-600 mt-0.5">{dayInfo.readableDate}</div>
         </div>
 
         <div className="glass-accent-magenta rounded-2xl p-4">
-          <div className="text-[11px] font-bold uppercase tracking-wider text-rose-200/90">
+          <div className="text-[11px] font-bold uppercase tracking-wider text-rose-800">
             Absent Count (Default Until Photo)
           </div>
-          <div className="font-display text-2xl font-extrabold neon-magenta tabular-nums mt-1">
+          <div className="font-display text-2xl font-extrabold text-rose-950 tabular-nums mt-1">
             {counts.absent}
           </div>
-          <div className="text-xs text-slate-300 mt-0.5">No live camera capture logged</div>
+          <div className="text-xs text-slate-600 mt-0.5">No live camera capture logged</div>
         </div>
 
         <div className="glass-accent-gold rounded-2xl p-4">
-          <div className="text-[11px] font-bold uppercase tracking-wider text-amber-200/90">
+          <div className="text-[11px] font-bold uppercase tracking-wider text-amber-800">
             Attendance Roster
           </div>
-          <div className="font-display text-2xl font-extrabold neon-gold tabular-nums mt-1">
+          <div className="font-display text-2xl font-extrabold text-amber-950 tabular-nums mt-1">
             {counts.total}
           </div>
-          <div className="text-xs text-slate-300 mt-0.5">Rear Camera opens first by default</div>
+          <div className="text-xs text-slate-600 mt-0.5">Rear Camera opens first by default</div>
         </div>
       </div>
 
@@ -216,8 +216,8 @@ export const StaffAttendanceView: React.FC<StaffAttendanceViewProps> = ({
             onClick={() => setCameraModeTab('manual')}
             className={`flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all cursor-pointer ${
               cameraModeTab === 'manual'
-                ? 'bg-gradient-to-r from-amber-500/45 to-orange-500/45 text-white border border-amber-300/60 shadow-[0_0_16px_-4px_rgba(255,215,0,0.65)]'
-                : 'text-slate-300 hover:bg-white/10'
+                ? 'bg-amber-600 text-white shadow-xs'
+                : 'text-slate-700 hover:bg-slate-200/70'
             }`}
           >
             <Camera className="h-4 w-4" />
@@ -229,8 +229,8 @@ export const StaffAttendanceView: React.FC<StaffAttendanceViewProps> = ({
             onClick={() => setCameraModeTab('kiosk')}
             className={`flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all cursor-pointer ${
               cameraModeTab === 'kiosk'
-                ? 'bg-gradient-to-r from-cyan-500/45 to-emerald-500/45 text-white border border-cyan-300/65 shadow-[0_0_16px_-4px_rgba(0,245,255,0.65)]'
-                : 'text-slate-300 hover:bg-white/10'
+                ? 'bg-sky-700 text-white shadow-xs'
+                : 'text-slate-700 hover:bg-slate-200/70'
             }`}
           >
             <ScanFace className="h-4 w-4" />
@@ -245,7 +245,7 @@ export const StaffAttendanceView: React.FC<StaffAttendanceViewProps> = ({
             setStaffIdInput('');
             setAddModalOpen(true);
           }}
-          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-white text-xs sm:text-sm font-bold border border-amber-300/50 shadow-[0_0_20px_-4px_rgba(255,215,0,0.6)] hover:brightness-110 cursor-pointer shrink-0"
+          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-amber-600 text-white text-xs sm:text-sm font-bold hover:bg-amber-700 shadow-xs cursor-pointer shrink-0"
         >
           <Plus className="h-4 w-4" />
           Add Staff by ID to Attendance
@@ -257,7 +257,7 @@ export const StaffAttendanceView: React.FC<StaffAttendanceViewProps> = ({
         selectedDate={selectedDate}
         onSelectDate={onSelectDate}
         loggedDates={loggedDates}
-        dotColorClass="bg-emerald-400"
+        dotColorClass="bg-emerald-500"
         accentLabel="Present (Camera)"
         onDownloadPdf={onDownloadPdf}
       />
@@ -278,7 +278,7 @@ export const StaffAttendanceView: React.FC<StaffAttendanceViewProps> = ({
         <>
           {/* Filter Bar */}
           <div className="relative max-w-md">
-            <Search className="h-4 w-4 text-amber-300/75 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <Search className="h-4 w-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={search}
@@ -292,16 +292,16 @@ export const StaffAttendanceView: React.FC<StaffAttendanceViewProps> = ({
       <div className="glass-card rounded-2xl overflow-hidden">
         {visibleRoster.length === 0 ? (
           <div className="p-12 text-center">
-            <p className="text-slate-200 font-semibold">
+            <p className="text-[#0F172A] font-semibold">
               No staff assigned to Live Camera Attendance for {monthMeta.fullName} 2026.
             </p>
-            <p className="text-sm text-slate-400 mt-1">
+            <p className="text-sm text-slate-600 mt-1">
               Staff Attendance is independent of Daily Earnings. Click &ldquo;Add Staff by ID to Attendance&rdquo;
               to capture live Check-In &amp; Check-Out camera attendance.
             </p>
           </div>
         ) : (
-          <div className="divide-y divide-white/10">
+          <div className="divide-y divide-slate-200">
             {visibleRoster.map(({ entry, staff }) => {
               if (!staff) return null;
               const key = String(staff.id);
@@ -325,7 +325,7 @@ export const StaffAttendanceView: React.FC<StaffAttendanceViewProps> = ({
               }
 
               return (
-                <div key={staff.id} className="px-4 sm:px-5 py-4 hover:bg-white/5 space-y-3 transition-colors">
+                <div key={staff.id} className="px-4 sm:px-5 py-4 hover:bg-slate-50/80 space-y-3 transition-colors">
                   <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
                     {/* Left: Staff Identity + Default Absent / Camera Present Pill */}
                     <div className="min-w-0 space-y-2">
@@ -341,20 +341,20 @@ export const StaffAttendanceView: React.FC<StaffAttendanceViewProps> = ({
                             <span
                               className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
                                 displayStatus === 'Present'
-                                  ? 'bg-emerald-500/25 text-emerald-100 border-emerald-300/60 shadow-[0_0_12px_-2px_rgba(0,255,157,0.65)]'
-                                  : 'bg-rose-500/25 text-rose-100 border-rose-400/60 shadow-[0_0_12px_-2px_rgba(255,42,133,0.65)]'
+                                  ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                                  : 'bg-rose-50 text-rose-800 border-rose-200'
                               }`}
                             >
                               {displayStatus}
                             </span>
                             {record?.totalDuration && record.totalDuration !== '—' && (
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-white/10 text-cyan-200 border border-white/20 tabular-nums">
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-800 border border-slate-200 tabular-nums">
                                 <Clock className="h-3 w-3" />
                                 {record.totalDuration}
                               </span>
                             )}
                             {entry.status === 'resigned' && (
-                              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-teal-500/20 text-teal-200 border border-teal-400/40">
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-teal-50 text-teal-800 border border-teal-200">
                                 Resigned
                               </span>
                             )}
@@ -363,13 +363,13 @@ export const StaffAttendanceView: React.FC<StaffAttendanceViewProps> = ({
                       />
 
                       <div className="flex flex-wrap items-center gap-2 text-xs">
-                        <span className="text-slate-400 font-medium">
+                        <span className="text-slate-600 font-medium">
                           {monthMeta.shortName} 2026:
                         </span>
-                        <span className="px-2 py-0.5 rounded-md bg-emerald-500/18 text-emerald-200 border border-emerald-400/35 font-semibold tabular-nums">
+                        <span className="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200 font-semibold tabular-nums">
                           Present: {mPresent}
                         </span>
-                        <span className="px-2 py-0.5 rounded-md bg-rose-500/18 text-rose-200 border border-rose-400/35 font-semibold tabular-nums">
+                        <span className="px-2 py-0.5 rounded-md bg-rose-50 text-rose-800 border border-rose-200 font-semibold tabular-nums">
                           Absent: {mAbsent}
                         </span>
                       </div>
@@ -393,26 +393,26 @@ export const StaffAttendanceView: React.FC<StaffAttendanceViewProps> = ({
                                 } IST`,
                               })
                             }
-                            className="group relative flex items-center gap-2 p-1.5 pr-2.5 rounded-xl glass-accent-emerald hover:brightness-110 cursor-pointer text-left"
+                            className="group relative flex items-center gap-2 p-1.5 pr-2.5 rounded-xl glass-accent-emerald hover:brightness-98 cursor-pointer text-left"
                           >
-                            <div className="relative h-12 w-12 rounded-lg overflow-hidden border border-emerald-300/60 shrink-0">
+                            <div className="relative h-12 w-12 rounded-lg overflow-hidden border border-emerald-300 shrink-0">
                               <img
                                 src={record.checkInPhoto}
                                 alt="Check-In"
                                 className="h-full w-full object-cover"
                               />
-                              <span className="absolute inset-0 bg-black/0 group-hover:bg-black/35 flex items-center justify-center transition-colors">
+                              <span className="absolute inset-0 bg-black/0 group-hover:bg-black/25 flex items-center justify-center transition-colors">
                                 <ZoomIn className="h-4 w-4 text-white opacity-0 group-hover:opacity-100" />
                               </span>
                             </div>
                             <div>
-                              <div className="text-[10px] font-bold uppercase text-emerald-300">
+                              <div className="text-[10px] font-bold uppercase text-emerald-800">
                                 Check-In
                               </div>
-                              <div className="text-xs font-bold text-white tabular-nums">
+                              <div className="text-xs font-bold text-[#0F172A] tabular-nums">
                                 {record.checkInTime || '—'}
                               </div>
-                              <div className="text-[9px] text-emerald-200/80 font-semibold">
+                              <div className="text-[9px] text-emerald-700 font-semibold">
                                 {record.checkInMethod || 'Manual Snap'}
                               </div>
                             </div>
@@ -436,26 +436,26 @@ export const StaffAttendanceView: React.FC<StaffAttendanceViewProps> = ({
                                 }`,
                               })
                             }
-                            className="group relative flex items-center gap-2 p-1.5 pr-2.5 rounded-xl glass-accent-sky hover:brightness-110 cursor-pointer text-left"
+                            className="group relative flex items-center gap-2 p-1.5 pr-2.5 rounded-xl glass-accent-sky hover:brightness-98 cursor-pointer text-left"
                           >
-                            <div className="relative h-12 w-12 rounded-lg overflow-hidden border border-sky-300/60 shrink-0">
+                            <div className="relative h-12 w-12 rounded-lg overflow-hidden border border-sky-300 shrink-0">
                               <img
                                 src={record.checkOutPhoto}
                                 alt="Check-Out"
                                 className="h-full w-full object-cover"
                               />
-                              <span className="absolute inset-0 bg-black/0 group-hover:bg-black/35 flex items-center justify-center transition-colors">
+                              <span className="absolute inset-0 bg-black/0 group-hover:bg-black/25 flex items-center justify-center transition-colors">
                                 <ZoomIn className="h-4 w-4 text-white opacity-0 group-hover:opacity-100" />
                               </span>
                             </div>
                             <div>
-                              <div className="text-[10px] font-bold uppercase text-sky-300">
+                              <div className="text-[10px] font-bold uppercase text-sky-800">
                                 Check-Out
                               </div>
-                              <div className="text-xs font-bold text-white tabular-nums">
+                              <div className="text-xs font-bold text-[#0F172A] tabular-nums">
                                 {record.checkOutTime || '—'}
                               </div>
-                              <div className="text-[9px] text-sky-200/80 font-semibold">
+                              <div className="text-[9px] text-sky-700 font-semibold">
                                 {record.checkOutMethod || 'Manual Snap'}
                               </div>
                             </div>
@@ -471,8 +471,8 @@ export const StaffAttendanceView: React.FC<StaffAttendanceViewProps> = ({
                         onClick={() => setCameraTarget({ staff, mode: 'check-in' })}
                         className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
                           record?.checkInPhoto
-                            ? 'bg-emerald-500/35 text-white border-emerald-300/65 shadow-[0_0_16px_-4px_rgba(0,255,157,0.65)] hover:bg-emerald-500/45'
-                            : 'bg-emerald-500/18 text-emerald-100 border-emerald-400/40 hover:bg-emerald-500/30'
+                            ? 'bg-emerald-600 text-white border-emerald-600 hover:bg-emerald-700'
+                            : 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100'
                         }`}
                       >
                         <Camera className="h-3.5 w-3.5" />
@@ -484,8 +484,8 @@ export const StaffAttendanceView: React.FC<StaffAttendanceViewProps> = ({
                         onClick={() => setCameraTarget({ staff, mode: 'check-out' })}
                         className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
                           record?.checkOutPhoto
-                            ? 'bg-sky-500/35 text-white border-sky-300/65 shadow-[0_0_16px_-4px_rgba(56,189,248,0.65)] hover:bg-sky-500/45'
-                            : 'bg-sky-500/18 text-sky-100 border-sky-400/40 hover:bg-sky-500/30'
+                            ? 'bg-sky-600 text-white border-sky-600 hover:bg-sky-700'
+                            : 'bg-sky-50 text-sky-800 border-sky-200 hover:bg-sky-100'
                         }`}
                       >
                         <Camera className="h-3.5 w-3.5" />
@@ -497,7 +497,7 @@ export const StaffAttendanceView: React.FC<StaffAttendanceViewProps> = ({
                           type="button"
                           onClick={() => onDeleteAttendanceMark(staff.id, selectedDate)}
                           title="Delete this date's camera mark (Password Protected)"
-                          className="p-2 rounded-xl text-rose-300 bg-rose-500/15 border border-rose-400/35 hover:bg-rose-500/28 cursor-pointer"
+                          className="p-2 rounded-xl text-rose-700 bg-rose-50 border border-rose-200 hover:bg-rose-100 cursor-pointer"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
@@ -506,11 +506,11 @@ export const StaffAttendanceView: React.FC<StaffAttendanceViewProps> = ({
                   </div>
 
                   {/* Row footer actions */}
-                  <div className="pt-2.5 border-t border-white/10 flex flex-wrap items-center justify-between gap-2">
+                  <div className="pt-2.5 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
                     <button
                       type="button"
                       onClick={() => onOpenStatement(staff)}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold text-cyan-200 bg-cyan-500/15 border border-cyan-400/30 hover:bg-cyan-500/25 cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold text-sky-800 bg-sky-50 border border-sky-200 hover:bg-sky-100 cursor-pointer"
                     >
                       <CalendarDays className="h-3.5 w-3.5" />
                       2026 Statement
@@ -521,7 +521,7 @@ export const StaffAttendanceView: React.FC<StaffAttendanceViewProps> = ({
                         <button
                           type="button"
                           onClick={() => onResignAttendance(staff.id)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold text-teal-200 bg-teal-500/15 border border-teal-400/35 hover:bg-teal-500/25 cursor-pointer"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold text-teal-800 bg-teal-50 border border-teal-200 hover:bg-teal-100 cursor-pointer"
                         >
                           <UserMinus className="h-3.5 w-3.5" />
                           Resign
@@ -530,7 +530,7 @@ export const StaffAttendanceView: React.FC<StaffAttendanceViewProps> = ({
                       <button
                         type="button"
                         onClick={() => onDeleteRosterEntry(staff.id)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold text-rose-200 bg-rose-500/18 border border-rose-400/40 hover:bg-rose-500/30 cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold text-rose-800 bg-rose-50 border border-rose-200 hover:bg-rose-100 cursor-pointer"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                         Remove
@@ -585,27 +585,27 @@ export const StaffAttendanceView: React.FC<StaffAttendanceViewProps> = ({
       {/* Photo Zoom Lightbox Modal */}
       {zoomPhoto && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#02040a]/85 backdrop-blur-md p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4"
           onClick={() => setZoomPhoto(null)}
         >
           <div
             className="glass-panel-dark rounded-2xl max-w-lg w-full overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-4 py-3 bg-white/5 border-b border-white/15 flex items-center justify-between gap-2">
+            <div className="px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-2">
               <div className="min-w-0">
-                <h4 className="font-bold neon-cyan text-sm truncate">{zoomPhoto.title}</h4>
-                <p className="text-xs text-slate-300 truncate">{zoomPhoto.subtitle}</p>
+                <h4 className="font-bold text-[#0F172A] text-sm truncate">{zoomPhoto.title}</h4>
+                <p className="text-xs text-slate-600 truncate">{zoomPhoto.subtitle}</p>
               </div>
               <button
                 type="button"
                 onClick={() => setZoomPhoto(null)}
-                className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 cursor-pointer"
+                className="p-1.5 rounded-lg text-slate-500 hover:text-[#0F172A] hover:bg-black/5 cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="p-3 bg-black/50">
+            <div className="p-3 bg-slate-100">
               <img
                 src={zoomPhoto.src}
                 alt={zoomPhoto.title}
@@ -618,16 +618,16 @@ export const StaffAttendanceView: React.FC<StaffAttendanceViewProps> = ({
 
       {/* Add Staff by ID to Attendance Modal */}
       {addModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#03050c]/75 backdrop-blur-md p-4">
-          <div className="glass-panel-dark rounded-3xl w-full max-w-md overflow-hidden border border-amber-400/35">
-            <div className="px-5 py-4 bg-amber-500/15 border-b border-white/15 flex items-center justify-between">
-              <h3 className="font-display font-bold neon-gold text-sm sm:text-base">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4">
+          <div className="glass-panel-dark rounded-3xl w-full max-w-md overflow-hidden border border-amber-200">
+            <div className="px-5 py-4 bg-amber-50 border-b border-slate-200 flex items-center justify-between">
+              <h3 className="font-display font-bold text-[#0F172A] text-sm sm:text-base">
                 Add Staff to Attendance Roster
               </h3>
               <button
                 type="button"
                 onClick={() => setAddModalOpen(false)}
-                className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 cursor-pointer"
+                className="p-1.5 rounded-lg text-slate-500 hover:text-[#0F172A] hover:bg-black/5 cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -635,13 +635,13 @@ export const StaffAttendanceView: React.FC<StaffAttendanceViewProps> = ({
 
             <form onSubmit={handleAddSubmit} className="p-5 space-y-4">
               {addError && (
-                <div className="p-3 rounded-xl bg-rose-500/20 border border-rose-400/50 text-xs font-semibold text-rose-200">
+                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-800">
                   {addError}
                 </div>
               )}
 
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Enter Staff ID Number (from Staff Personal Details)
                 </label>
                 <input
@@ -659,29 +659,29 @@ export const StaffAttendanceView: React.FC<StaffAttendanceViewProps> = ({
               </div>
 
               <div>
-                <div className="text-xs font-semibold text-slate-300 mb-1.5">
+                <div className="text-xs font-semibold text-slate-700 mb-1.5">
                   Or quick-select from Staff Personal Details:
                 </div>
                 {availableToAdd.length === 0 ? (
-                  <div className="text-xs text-slate-400 p-3 rounded-xl glass-subcard">
+                  <div className="text-xs text-slate-600 p-3 rounded-xl glass-subcard">
                     All active HR staff are already in Attendance (or create a staff member in Staff Personal
                     Details first).
                   </div>
                 ) : (
-                  <div className="max-h-48 overflow-y-auto glass-subcard rounded-xl divide-y divide-white/10">
+                  <div className="max-h-48 overflow-y-auto glass-subcard rounded-xl divide-y divide-slate-200">
                     {availableToAdd.map((sp) => (
                       <button
                         key={sp.id}
                         type="button"
                         onClick={() => setStaffIdInput(String(sp.id))}
                         className={`w-full px-3 py-2 text-left text-xs flex items-center justify-between cursor-pointer ${
-                          staffIdInput === String(sp.id) ? 'bg-amber-500/20' : 'hover:bg-white/10'
+                          staffIdInput === String(sp.id) ? 'bg-amber-50' : 'hover:bg-slate-100'
                         }`}
                       >
-                        <span className="font-semibold text-slate-100">
+                        <span className="font-semibold text-[#0F172A]">
                           ID #{sp.id} — {formatEmployeeDisplayName(sp.fullName, sp.nickname)}
                         </span>
-                        <span className="text-slate-400">{sp.jobRole || sp.phone}</span>
+                        <span className="text-slate-600">{sp.jobRole || sp.phone}</span>
                       </button>
                     ))}
                   </div>
@@ -692,13 +692,13 @@ export const StaffAttendanceView: React.FC<StaffAttendanceViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setAddModalOpen(false)}
-                  className="px-4 py-2 rounded-xl text-sm font-semibold text-slate-200 bg-white/10 border border-white/15 hover:bg-white/18 cursor-pointer"
+                  className="px-4 py-2 rounded-xl text-sm font-semibold text-slate-700 bg-slate-100 border border-slate-300 hover:bg-slate-200 cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-xl text-sm font-bold text-white bg-gradient-to-r from-amber-500 to-orange-500 border border-amber-300/50 cursor-pointer"
+                  className="px-4 py-2 rounded-xl text-sm font-bold text-white bg-amber-600 hover:bg-amber-700 cursor-pointer"
                 >
                   Add to Attendance
                 </button>

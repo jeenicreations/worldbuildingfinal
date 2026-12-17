@@ -78,24 +78,24 @@ export const ModernDatePicker: React.FC<ModernDatePickerProps> = ({
 
   const accentPillClass =
     accent === 'emerald'
-      ? 'bg-emerald-500/20 text-emerald-200 border-emerald-400/45'
-      : 'bg-violet-500/20 text-violet-200 border-violet-400/45';
+      ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+      : 'bg-violet-50 text-violet-800 border-violet-200';
 
   const activeDayBg =
     accent === 'emerald'
-      ? 'bg-emerald-500/45 text-white border border-emerald-300 shadow-[0_0_12px_-2px_rgba(0,255,157,0.75)]'
-      : 'bg-violet-500/45 text-white border border-violet-300 shadow-[0_0_12px_-2px_rgba(184,77,255,0.75)]';
+      ? 'bg-emerald-600 text-white border border-emerald-600 shadow-xs'
+      : 'bg-violet-600 text-white border border-violet-600 shadow-xs';
 
   return (
     <div ref={containerRef} className="relative">
-      <label className="block text-xs font-semibold text-slate-300 mb-1">{label}</label>
+      <label className="block text-xs font-semibold text-slate-700 mb-1">{label}</label>
 
-      {/* Modern Neon-Glass Card Trigger */}
+      {/* Clean White Card Date Trigger */}
       <button
         type="button"
         onClick={() => setOpen((prev) => !prev)}
         className={`w-full px-3.5 py-2.5 rounded-2xl border glass-input text-left flex items-center justify-between gap-2 transition-all cursor-pointer ${
-          open ? 'border-cyan-400/75 ring-2 ring-cyan-400/25' : 'hover:border-white/35'
+          open ? 'border-sky-600 ring-2 ring-sky-500/20' : 'hover:border-slate-400'
         }`}
       >
         <div className="flex items-center gap-2.5 min-w-0">
@@ -107,12 +107,12 @@ export const ModernDatePicker: React.FC<ModernDatePickerProps> = ({
           <div className="min-w-0">
             <div
               className={`text-sm font-bold truncate ${
-                value ? 'text-white' : 'text-slate-400 font-medium'
+                value ? 'text-[#0F172A]' : 'text-slate-400 font-medium'
               }`}
             >
               {value ? formatReadableDate(value) : placeholder}
             </div>
-            {value && <div className="text-[10px] font-mono text-cyan-200/75">{value}</div>}
+            {value && <div className="text-[10px] font-mono text-slate-500">{value}</div>}
           </div>
         </div>
 
@@ -125,8 +125,8 @@ export const ModernDatePicker: React.FC<ModernDatePickerProps> = ({
             </span>
           )}
           <ChevronDown
-            className={`h-4 w-4 text-slate-400 transition-transform ${
-              open ? 'rotate-180 text-cyan-300' : ''
+            className={`h-4 w-4 text-slate-500 transition-transform ${
+              open ? 'rotate-180 text-sky-700' : ''
             }`}
           />
         </div>
@@ -149,9 +149,9 @@ export const ModernDatePicker: React.FC<ModernDatePickerProps> = ({
                   setViewMonth((m) => m - 1);
                 }
               }}
-              className="p-1.5 rounded-xl border border-white/15 bg-white/8 hover:bg-white/15 cursor-pointer"
+              className="p-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 cursor-pointer"
             >
-              <ChevronLeft className="h-4 w-4 text-slate-200" />
+              <ChevronLeft className="h-4 w-4 text-slate-700" />
             </button>
 
             <div className="flex items-center gap-1.5 flex-1">
@@ -192,9 +192,9 @@ export const ModernDatePicker: React.FC<ModernDatePickerProps> = ({
                   setViewMonth((m) => m + 1);
                 }
               }}
-              className="p-1.5 rounded-xl border border-white/15 bg-white/8 hover:bg-white/15 cursor-pointer"
+              className="p-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 cursor-pointer"
             >
-              <ChevronRight className="h-4 w-4 text-slate-200" />
+              <ChevronRight className="h-4 w-4 text-slate-700" />
             </button>
           </div>
 
@@ -207,8 +207,8 @@ export const ModernDatePicker: React.FC<ModernDatePickerProps> = ({
                 onClick={() => setViewMonth(m.index)}
                 className={`py-1 rounded-lg text-[10px] font-bold transition-colors cursor-pointer ${
                   viewMonth === m.index
-                    ? 'bg-cyan-500/35 text-cyan-100 border border-cyan-300/50'
-                    : 'bg-white/6 text-slate-300 hover:bg-white/15'
+                    ? 'bg-slate-900 text-white border border-slate-900'
+                    : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
                 }`}
               >
                 {m.shortName}
@@ -219,7 +219,7 @@ export const ModernDatePicker: React.FC<ModernDatePickerProps> = ({
           {/* Weekday Headers */}
           <div className="grid grid-cols-7 gap-1 text-center">
             {SHORT_WEEKDAYS.map((wd) => (
-              <span key={wd} className="text-[10px] font-bold text-slate-400 uppercase py-0.5">
+              <span key={wd} className="text-[10px] font-bold text-slate-500 uppercase py-0.5">
                 {wd}
               </span>
             ))}
@@ -245,7 +245,7 @@ export const ModernDatePicker: React.FC<ModernDatePickerProps> = ({
                   className={`h-8 rounded-xl text-xs font-bold tabular-nums transition-all cursor-pointer ${
                     isSelected
                       ? activeDayBg
-                      : 'text-slate-200 hover:bg-white/15'
+                      : 'text-[#0F172A] hover:bg-slate-100'
                   }`}
                 >
                   {day}

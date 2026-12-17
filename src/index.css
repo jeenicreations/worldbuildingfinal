@@ -3,326 +3,253 @@
 @layer base {
   html,
   body {
-    font-family: 'Plus Jakarta Sans', 'Space Grotesk', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-    background: linear-gradient(135deg, #070913 0%, #0f172a 52%, #170d2e 100%);
+    font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
     background-attachment: fixed;
-    color: #f1f5f9;
+    color: #0f172a;
     min-height: 100vh;
   }
 
   select option {
-    background-color: #0b1120;
-    color: #f8fafc;
+    background-color: #ffffff;
+    color: #0f172a;
   }
 
   input::placeholder,
   textarea::placeholder {
-    color: rgba(148, 163, 184, 0.72);
+    color: #94a3b8;
   }
 }
 
-/* Luxury Display & Neon Typography */
+/* Crisp Office Typography (No Neon Fonts) */
 .font-display {
-  font-family: 'Orbitron', 'Rajdhani', sans-serif;
+  font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
 }
 
 .font-rajdhani {
-  font-family: 'Rajdhani', 'Space Grotesk', sans-serif;
+  font-family: 'Inter', 'Plus Jakarta Sans', sans-serif;
 }
 
 .font-space {
-  font-family: 'Space Grotesk', 'Plus Jakarta Sans', sans-serif;
+  font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
 
-/* Multi-layer Neon Text Glows */
+/* High-Contrast Clean Light Accent Text (Zero Neon Text Glow) */
 .neon-title {
-  color: #f8fafc;
-  text-shadow:
-    0 0 10px rgba(0, 245, 255, 0.72),
-    0 0 24px rgba(184, 77, 255, 0.45),
-    0 0 42px rgba(0, 255, 157, 0.2);
+  color: #0f172a;
+  text-shadow: none;
 }
 
 .neon-cyan {
-  color: #7ef9ff;
-  text-shadow:
-    0 0 8px rgba(0, 245, 255, 0.78),
-    0 0 20px rgba(0, 245, 255, 0.42);
+  color: #0369a1;
+  text-shadow: none;
 }
 
 .neon-emerald {
-  color: #6effc8;
-  text-shadow:
-    0 0 8px rgba(0, 255, 157, 0.78),
-    0 0 20px rgba(0, 255, 157, 0.42);
+  color: #047857;
+  text-shadow: none;
 }
 
 .neon-gold {
-  color: #ffe875;
-  text-shadow:
-    0 0 8px rgba(255, 215, 0, 0.78),
-    0 0 20px rgba(255, 215, 0, 0.42);
+  color: #b45309;
+  text-shadow: none;
 }
 
 .neon-magenta {
-  color: #ff85bc;
-  text-shadow:
-    0 0 8px rgba(255, 42, 133, 0.78),
-    0 0 20px rgba(255, 42, 133, 0.42);
+  color: #be185d;
+  text-shadow: none;
 }
 
 .neon-violet {
-  color: #d8a6ff;
-  text-shadow:
-    0 0 8px rgba(184, 77, 255, 0.78),
-    0 0 20px rgba(184, 77, 255, 0.42);
+  color: #6d28d9;
+  text-shadow: none;
 }
 
 .neon-sky {
-  color: #7dd3fc;
-  text-shadow:
-    0 0 8px rgba(56, 189, 248, 0.78),
-    0 0 20px rgba(56, 189, 248, 0.42);
+  color: #0284c7;
+  text-shadow: none;
 }
 
-/* Full-App Luxury Frosted Glass Surfaces */
+/* Clean White & Soft Alabaster Card Surfaces */
 .glass-card {
-  background: linear-gradient(145deg, rgba(255, 255, 255, 0.085), rgba(255, 255, 255, 0.04));
-  backdrop-filter: blur(18px) saturate(160%);
-  -webkit-backdrop-filter: blur(18px) saturate(160%);
-  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.22),
-    0 14px 36px -12px rgba(0, 0, 0, 0.72);
+    0 4px 16px -4px rgba(15, 23, 42, 0.07),
+    0 1px 3px rgba(15, 23, 42, 0.04);
 }
 
 .glass-subcard {
-  background: rgba(15, 23, 42, 0.48);
-  backdrop-filter: blur(14px) saturate(150%);
-  -webkit-backdrop-filter: blur(14px) saturate(150%);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  box-shadow: none;
 }
 
 .glass-panel-dark {
-  background: linear-gradient(155deg, rgba(14, 21, 44, 0.92), rgba(16, 11, 36, 0.92));
-  backdrop-filter: blur(24px) saturate(175%);
-  -webkit-backdrop-filter: blur(24px) saturate(175%);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.22),
-    0 24px 60px -10px rgba(0, 0, 0, 0.88);
+  background: #ffffff;
+  color: #0f172a;
+  border: 1px solid #cbd5e1;
+  box-shadow: 0 24px 54px -12px rgba(15, 23, 42, 0.22);
 }
 
-/* Luminous Color-Coded Glass Accent Cards */
+/* Color-Coded Light Summary Card Accents (Preserved Dashboard Colors) */
 .glass-accent-emerald {
-  background: linear-gradient(145deg, rgba(0, 255, 157, 0.14), rgba(16, 185, 129, 0.05));
-  backdrop-filter: blur(18px) saturate(160%);
-  -webkit-backdrop-filter: blur(18px) saturate(160%);
-  border: 1px solid rgba(0, 255, 157, 0.34);
-  box-shadow:
-    inset 0 1px 0 rgba(110, 255, 200, 0.24),
-    0 10px 30px -10px rgba(0, 255, 157, 0.22);
+  background: linear-gradient(145deg, #ecfdf5 0%, #ffffff 70%);
+  border: 1px solid #a7f3d0;
+  box-shadow: 0 4px 14px -4px rgba(16, 185, 129, 0.14);
 }
 
 .glass-accent-cyan {
-  background: linear-gradient(145deg, rgba(0, 245, 255, 0.14), rgba(56, 189, 248, 0.05));
-  backdrop-filter: blur(18px) saturate(160%);
-  -webkit-backdrop-filter: blur(18px) saturate(160%);
-  border: 1px solid rgba(0, 245, 255, 0.34);
-  box-shadow:
-    inset 0 1px 0 rgba(126, 249, 255, 0.24),
-    0 10px 30px -10px rgba(0, 245, 255, 0.22);
+  background: linear-gradient(145deg, #ecfeff 0%, #ffffff 70%);
+  border: 1px solid #a5f3fc;
+  box-shadow: 0 4px 14px -4px rgba(6, 182, 212, 0.14);
 }
 
 .glass-accent-gold {
-  background: linear-gradient(145deg, rgba(255, 215, 0, 0.14), rgba(245, 158, 11, 0.05));
-  backdrop-filter: blur(18px) saturate(160%);
-  -webkit-backdrop-filter: blur(18px) saturate(160%);
-  border: 1px solid rgba(255, 215, 0, 0.34);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 232, 117, 0.24),
-    0 10px 30px -10px rgba(255, 215, 0, 0.2);
+  background: linear-gradient(145deg, #fffbeb 0%, #ffffff 70%);
+  border: 1px solid #fde68a;
+  box-shadow: 0 4px 14px -4px rgba(245, 158, 11, 0.14);
 }
 
 .glass-accent-magenta {
-  background: linear-gradient(145deg, rgba(255, 42, 133, 0.14), rgba(244, 63, 94, 0.05));
-  backdrop-filter: blur(18px) saturate(160%);
-  -webkit-backdrop-filter: blur(18px) saturate(160%);
-  border: 1px solid rgba(255, 42, 133, 0.36);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 133, 188, 0.24),
-    0 10px 30px -10px rgba(255, 42, 133, 0.22);
+  background: linear-gradient(145deg, #fff1f2 0%, #ffffff 70%);
+  border: 1px solid #fecdd3;
+  box-shadow: 0 4px 14px -4px rgba(244, 63, 94, 0.14);
 }
 
 .glass-accent-violet {
-  background: linear-gradient(145deg, rgba(184, 77, 255, 0.15), rgba(139, 92, 246, 0.05));
-  backdrop-filter: blur(18px) saturate(160%);
-  -webkit-backdrop-filter: blur(18px) saturate(160%);
-  border: 1px solid rgba(184, 77, 255, 0.36);
-  box-shadow:
-    inset 0 1px 0 rgba(216, 166, 255, 0.24),
-    0 10px 30px -10px rgba(184, 77, 255, 0.22);
+  background: linear-gradient(145deg, #f5f3ff 0%, #ffffff 70%);
+  border: 1px solid #ddd6fe;
+  box-shadow: 0 4px 14px -4px rgba(139, 92, 246, 0.14);
 }
 
 .glass-accent-sky {
-  background: linear-gradient(145deg, rgba(56, 189, 248, 0.15), rgba(14, 165, 233, 0.05));
-  backdrop-filter: blur(18px) saturate(160%);
-  -webkit-backdrop-filter: blur(18px) saturate(160%);
-  border: 1px solid rgba(56, 189, 248, 0.36);
-  box-shadow:
-    inset 0 1px 0 rgba(125, 211, 252, 0.24),
-    0 10px 30px -10px rgba(56, 189, 248, 0.22);
+  background: linear-gradient(145deg, #f0f9ff 0%, #ffffff 70%);
+  border: 1px solid #bae6fd;
+  box-shadow: 0 4px 14px -4px rgba(14, 165, 233, 0.14);
 }
 
 .glass-accent-teal {
-  background: linear-gradient(145deg, rgba(45, 212, 191, 0.15), rgba(20, 184, 166, 0.05));
-  backdrop-filter: blur(18px) saturate(160%);
-  -webkit-backdrop-filter: blur(18px) saturate(160%);
-  border: 1px solid rgba(45, 212, 191, 0.34);
-  box-shadow:
-    inset 0 1px 0 rgba(153, 246, 228, 0.24),
-    0 10px 30px -10px rgba(45, 212, 191, 0.2);
+  background: linear-gradient(145deg, #f0fdfa 0%, #ffffff 70%);
+  border: 1px solid #99f6e4;
+  box-shadow: 0 4px 14px -4px rgba(20, 184, 166, 0.14);
 }
 
 .glass-accent-indigo {
-  background: linear-gradient(145deg, rgba(129, 140, 248, 0.15), rgba(99, 102, 241, 0.05));
-  backdrop-filter: blur(18px) saturate(160%);
-  -webkit-backdrop-filter: blur(18px) saturate(160%);
-  border: 1px solid rgba(129, 140, 248, 0.36);
-  box-shadow:
-    inset 0 1px 0 rgba(199, 210, 254, 0.24),
-    0 10px 30px -10px rgba(129, 140, 248, 0.22);
+  background: linear-gradient(145deg, #eef2ff 0%, #ffffff 70%);
+  border: 1px solid #c7d2fe;
+  box-shadow: 0 4px 14px -4px rgba(99, 102, 241, 0.14);
 }
 
-/* Ultra-Legible Frosted Glass Inputs */
+/* Crisp Clean White Inputs */
 .glass-input {
-  background: rgba(6, 10, 24, 0.72);
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  color: #f8fafc;
-  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35);
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  color: #0f172a;
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.04);
   transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
 }
 
 .glass-input:focus {
   outline: none;
-  background: rgba(6, 12, 30, 0.88);
-  border-color: rgba(0, 245, 255, 0.75);
-  box-shadow:
-    inset 0 1px 2px rgba(0, 0, 0, 0.4),
-    0 0 0 2px rgba(0, 245, 255, 0.28),
-    0 0 16px -4px rgba(0, 245, 255, 0.45);
+  background: #ffffff;
+  border-color: #0284c7;
+  box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.14);
 }
 
-/* Luminous Neon Glass Navigation Pills (☰ Drawer) */
+/* Translucent Glass-Tinted Navigation Pills ONLY for ☰ Drawer (Preserved) */
 .glass-nav-pill {
-  backdrop-filter: blur(16px) saturate(170%);
-  -webkit-backdrop-filter: blur(16px) saturate(170%);
-  border: 1px solid rgba(255, 255, 255, 0.24);
+  backdrop-filter: blur(12px) saturate(150%);
+  -webkit-backdrop-filter: blur(12px) saturate(150%);
+  border: 1px solid rgba(15, 23, 42, 0.1);
   box-shadow:
-    inset 0 1px 1px rgba(255, 255, 255, 0.25),
-    0 6px 20px -6px rgba(0, 0, 0, 0.65);
+    inset 0 1px 0 rgba(255, 255, 255, 0.7),
+    0 3px 10px -4px rgba(15, 23, 42, 0.12);
   transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.18s ease, border-color 0.18s ease;
 }
 
 .glass-nav-pill:hover {
   transform: translateY(-2px);
-  border-color: rgba(255, 255, 255, 0.46);
   box-shadow:
-    inset 0 1px 1px rgba(255, 255, 255, 0.38),
-    0 12px 26px -6px rgba(0, 0, 0, 0.8);
+    inset 0 1px 0 rgba(255, 255, 255, 0.85),
+    0 8px 18px -6px rgba(15, 23, 42, 0.18);
 }
 
 .glass-nav-pill.is-active {
   transform: translateX(4px);
-  border-color: rgba(255, 255, 255, 0.72);
   box-shadow:
-    inset 0 1px 2px rgba(255, 255, 255, 0.5),
-    0 12px 28px -5px rgba(0, 245, 255, 0.28);
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 8px 20px -5px rgba(2, 132, 199, 0.22);
 }
 
-/* 1. Neon Emerald Glass Pill */
+/* 1. Emerald Mint Glass Pill */
 .glass-emerald {
-  background: linear-gradient(135deg, rgba(0, 255, 157, 0.24), rgba(16, 185, 129, 0.12));
-  border-color: rgba(0, 255, 157, 0.42);
-  color: #a7ffdf;
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.22), rgba(209, 250, 229, 0.72));
+  border-color: rgba(16, 185, 129, 0.42);
+  color: #065f46;
 }
 
-/* 2. Neon Cyan Glass Pill */
+/* 2. Royal Cyan Glass Pill */
 .glass-cyan {
-  background: linear-gradient(135deg, rgba(0, 245, 255, 0.24), rgba(37, 99, 235, 0.14));
-  border-color: rgba(0, 245, 255, 0.42);
-  color: #b4fbff;
+  background: linear-gradient(135deg, rgba(6, 182, 212, 0.22), rgba(207, 250, 254, 0.75));
+  border-color: rgba(6, 182, 212, 0.42);
+  color: #155e75;
 }
 
-/* 3. Electric Sky Blue Glass Pill */
+/* 3. Sky Blue Glass Pill */
 .glass-sky {
-  background: linear-gradient(135deg, rgba(56, 189, 248, 0.26), rgba(2, 132, 199, 0.14));
-  border-color: rgba(56, 189, 248, 0.45);
-  color: #bae6fd;
+  background: linear-gradient(135deg, rgba(14, 165, 233, 0.22), rgba(224, 242, 254, 0.75));
+  border-color: rgba(14, 165, 233, 0.42);
+  color: #075985;
 }
 
-/* 4. Neon Amber Gold Glass Pill */
+/* 4. Amber Gold Glass Pill */
 .glass-amber {
-  background: linear-gradient(135deg, rgba(255, 215, 0, 0.24), rgba(245, 158, 11, 0.14));
-  border-color: rgba(255, 215, 0, 0.44);
-  color: #fef08a;
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.24), rgba(254, 243, 199, 0.75));
+  border-color: rgba(245, 158, 11, 0.45);
+  color: #92400e;
 }
 
-/* 5. Neon Violet Glass Pill */
+/* 5. Violet / Lavender Glass Pill */
 .glass-violet {
-  background: linear-gradient(135deg, rgba(184, 77, 255, 0.26), rgba(124, 58, 237, 0.14));
-  border-color: rgba(184, 77, 255, 0.46);
-  color: #e9d5ff;
+  background: linear-gradient(135deg, rgba(139, 92, 246, 0.22), rgba(237, 233, 254, 0.75));
+  border-color: rgba(139, 92, 246, 0.42);
+  color: #5b21b6;
 }
 
-/* 6. Neon Rose Coral Glass Pill */
+/* 6. Coral Rose Glass Pill */
 .glass-coral {
-  background: linear-gradient(135deg, rgba(255, 42, 133, 0.24), rgba(244, 63, 94, 0.14));
-  border-color: rgba(255, 42, 133, 0.45);
-  color: #fecdd3;
+  background: linear-gradient(135deg, rgba(244, 63, 94, 0.2), rgba(255, 228, 230, 0.75));
+  border-color: rgba(244, 63, 94, 0.42);
+  color: #9f1239;
 }
 
-/* 7. Neon Teal Glass Pill */
+/* 7. Teal Glass Pill */
 .glass-teal {
-  background: linear-gradient(135deg, rgba(45, 212, 191, 0.24), rgba(15, 118, 110, 0.14));
-  border-color: rgba(45, 212, 191, 0.44);
-  color: #99f6e4;
+  background: linear-gradient(135deg, rgba(20, 184, 166, 0.22), rgba(204, 251, 241, 0.75));
+  border-color: rgba(20, 184, 166, 0.42);
+  color: #115e59;
 }
 
-/* 8. Neon Crimson Glass Pill */
+/* 8. Crimson Glass Pill */
 .glass-crimson {
-  background: linear-gradient(135deg, rgba(244, 63, 94, 0.26), rgba(190, 18, 60, 0.14));
-  border-color: rgba(251, 113, 133, 0.45);
-  color: #ffe4e6;
+  background: linear-gradient(135deg, rgba(225, 29, 72, 0.18), rgba(254, 226, 226, 0.75));
+  border-color: rgba(225, 29, 72, 0.38);
+  color: #991b1b;
 }
 
-/* 9. Neon Indigo Glass Pill */
+/* 9. Indigo Glass Pill */
 .glass-indigo {
-  background: linear-gradient(135deg, rgba(129, 140, 248, 0.26), rgba(79, 70, 229, 0.14));
-  border-color: rgba(129, 140, 248, 0.46);
-  color: #c7d2fe;
+  background: linear-gradient(135deg, rgba(99, 102, 241, 0.22), rgba(224, 231, 255, 0.75));
+  border-color: rgba(99, 102, 241, 0.42);
+  color: #3730a3;
 }
 
-/* Ambient Aurora Floating Orbs */
-@keyframes auroraDrift {
-  0%, 100% {
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-  50% {
-    transform: translate3d(18px, -16px, 0) scale(1.06);
-  }
-}
-
-.aurora-orb {
-  animation: auroraDrift 16s ease-in-out infinite;
-}
-
-/* Subtle custom dark-glass scrollbar for the 31-day date strip & drawers */
+/* Clean Light Neutral Scrollbar */
 .date-strip-scroll::-webkit-scrollbar,
 ::-webkit-scrollbar {
   width: 6px;
@@ -330,15 +257,15 @@
 }
 .date-strip-scroll::-webkit-scrollbar-track,
 ::-webkit-scrollbar-track {
-  background: rgba(255, 255, 255, 0.05);
+  background: #f1f5f9;
   border-radius: 9999px;
 }
 .date-strip-scroll::-webkit-scrollbar-thumb,
 ::-webkit-scrollbar-thumb {
-  background: rgba(0, 245, 255, 0.35);
+  background: #cbd5e1;
   border-radius: 9999px;
 }
 .date-strip-scroll::-webkit-scrollbar-thumb:hover,
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(0, 245, 255, 0.6);
+  background: #94a3b8;
 }

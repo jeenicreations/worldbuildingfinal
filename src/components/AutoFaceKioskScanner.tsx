@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 import { AttendanceCaptureMethod, AttendanceRecord, StaffProfile } from '../types';
 import { formatISTTimeOnly } from '../utils/calendar2026';
-import { ensureNeonReadableHex, hexToSoftBg } from '../utils/colors';
+import { hexToSoftBg } from '../utils/colors';
 import { formatEmployeeDisplayName } from '../utils/format';
 import {
   playShutterSound,
@@ -298,11 +298,11 @@ export const AutoFaceKioskScanner: React.FC<AutoFaceKioskScannerProps> = ({
     };
   }, [scannerRunning, sourceType, facingMode, startDeviceStream, stopDeviceStream]);
 
-  // Helper: capture compressed JPEG data URL (max 320px width, 0.65 quality) from active video/img
+  // Helper: capture compressed JPEG data URL (max 200px width, 0.45 quality) from active video/img
   const captureCompressedFrame = useCallback((el: HTMLVideoElement | HTMLImageElement): string => {
     const srcW = el instanceof HTMLVideoElement ? el.videoWidth || 640 : el.naturalWidth || 640;
     const srcH = el instanceof HTMLVideoElement ? el.videoHeight || 480 : el.naturalHeight || 480;
-    const maxWidth = 320;
+    const maxWidth = 200;
     const scale = srcW > maxWidth ? maxWidth / srcW : 1;
 
     const canvas = document.createElement('canvas');
@@ -311,7 +311,7 @@ export const AutoFaceKioskScanner: React.FC<AutoFaceKioskScannerProps> = ({
     const ctx = canvas.getContext('2d');
     if (!ctx) return '';
     ctx.drawImage(el, 0, 0, canvas.width, canvas.height);
-    return canvas.toDataURL('image/jpeg', 0.65);
+    return canvas.toDataURL('image/jpeg', 0.45);
   }, []);
 
   // 4. Continuous Live Face Detection & 2-Second Countdown Loop
@@ -628,40 +628,40 @@ export const AutoFaceKioskScanner: React.FC<AutoFaceKioskScannerProps> = ({
 
   const hudCardClass =
     hudStatus.tone === 'success'
-      ? 'glass-accent-emerald border-emerald-300/60'
+      ? 'glass-accent-emerald border-emerald-300'
       : hudStatus.tone === 'matched'
-      ? 'glass-accent-gold border-amber-300/65'
+      ? 'glass-accent-gold border-amber-300'
       : hudStatus.tone === 'cooldown'
-      ? 'glass-accent-cyan border-cyan-300/60'
+      ? 'glass-accent-cyan border-sky-300'
       : hudStatus.tone === 'unknown'
-      ? 'glass-accent-magenta border-rose-400/55'
-      : 'glass-subcard border-white/15';
+      ? 'glass-accent-magenta border-rose-300'
+      : 'glass-subcard border-slate-200';
 
   return (
     <div className="space-y-5">
       {/* Kiosk Control Header */}
       <div className="glass-accent-cyan rounded-2xl p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="flex items-start gap-3">
-          <div className="h-11 w-11 rounded-xl bg-cyan-500/25 border border-cyan-300/50 text-cyan-200 flex items-center justify-center shrink-0 shadow-[0_0_18px_-4px_rgba(0,245,255,0.65)]">
+          <div className="h-11 w-11 rounded-xl bg-sky-100 border border-sky-200 text-sky-700 flex items-center justify-center shrink-0">
             <ScanFace className="h-5 w-5" />
           </div>
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <h3 className="font-display text-base sm:text-lg font-bold neon-cyan">
+              <h3 className="font-display text-base sm:text-lg font-bold text-[#0F172A]">
                 AUTO FACE-SCAN KIOSK / CC CAMERA MODE
               </h3>
               <span
                 className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
                   modelsLoaded
-                    ? 'bg-emerald-500/20 text-emerald-200 border-emerald-400/45'
-                    : 'bg-amber-500/20 text-amber-200 border-amber-400/45'
+                    ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                    : 'bg-amber-50 text-amber-800 border-amber-200'
                 }`}
               >
                 <Cpu className="h-3 w-3" />
                 {modelStatus}
               </span>
             </div>
-            <p className="text-xs sm:text-sm text-slate-300 mt-1">
+            <p className="text-xs sm:text-sm text-slate-600 mt-1">
               Hands-free Check-In &amp; Check-Out with automatic 2-second lock-on and 15-minute
               double-trigger cooldown. Logged seamlessly to Attendance for {readableDate}.
             </p>
@@ -679,8 +679,8 @@ export const AutoFaceKioskScanner: React.FC<AutoFaceKioskScannerProps> = ({
               }}
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg cursor-pointer transition-all ${
                 sourceType === 'device'
-                  ? 'bg-cyan-500/35 text-white border border-cyan-300/55 shadow-[0_0_12px_-3px_rgba(0,245,255,0.65)]'
-                  : 'text-slate-300 hover:bg-white/10'
+                  ? 'bg-slate-900 text-white shadow-xs'
+                  : 'text-slate-700 hover:bg-slate-200/60'
               }`}
             >
               <Camera className="h-3.5 w-3.5" />
@@ -694,8 +694,8 @@ export const AutoFaceKioskScanner: React.FC<AutoFaceKioskScannerProps> = ({
               }}
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg cursor-pointer transition-all ${
                 sourceType === 'cc-url'
-                  ? 'bg-violet-500/35 text-white border border-violet-300/55 shadow-[0_0_12px_-3px_rgba(184,77,255,0.65)]'
-                  : 'text-slate-300 hover:bg-white/10'
+                  ? 'bg-violet-700 text-white shadow-xs'
+                  : 'text-slate-700 hover:bg-slate-200/60'
               }`}
             >
               <Radio className="h-3.5 w-3.5" />
@@ -708,8 +708,8 @@ export const AutoFaceKioskScanner: React.FC<AutoFaceKioskScannerProps> = ({
             onClick={() => setScannerRunning((prev) => !prev)}
             className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border cursor-pointer ${
               scannerRunning
-                ? 'bg-rose-500/22 text-rose-100 border-rose-400/45 hover:bg-rose-500/35'
-                : 'bg-emerald-500/28 text-emerald-100 border-emerald-400/50 hover:bg-emerald-500/40'
+                ? 'bg-rose-50 text-rose-800 border-rose-200 hover:bg-rose-100'
+                : 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100'
             }`}
           >
             {scannerRunning ? (
@@ -742,7 +742,7 @@ export const AutoFaceKioskScanner: React.FC<AutoFaceKioskScannerProps> = ({
               />
               <button
                 type="submit"
-                className="px-4 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-violet-600 to-cyan-500 text-white border border-cyan-300/45 cursor-pointer shrink-0"
+                className="px-4 py-2 rounded-xl text-xs font-bold bg-slate-900 text-white hover:bg-slate-800 cursor-pointer shrink-0"
               >
                 Connect CC Stream
               </button>
@@ -750,7 +750,7 @@ export const AutoFaceKioskScanner: React.FC<AutoFaceKioskScannerProps> = ({
           )}
 
           <div className="glass-card rounded-3xl p-3 space-y-3">
-            <div className="relative w-full aspect-video rounded-2xl overflow-hidden bg-black/85 border border-cyan-400/35 flex items-center justify-center shadow-[0_0_28px_-6px_rgba(0,245,255,0.45)]">
+            <div className="relative w-full aspect-video rounded-2xl overflow-hidden bg-slate-900 border border-slate-300 flex items-center justify-center shadow-sm">
               {!scannerRunning ? (
                 <div className="text-center p-6 space-y-2">
                   <VideoOff className="h-10 w-10 text-slate-400 mx-auto" />
@@ -758,7 +758,7 @@ export const AutoFaceKioskScanner: React.FC<AutoFaceKioskScannerProps> = ({
                   <button
                     type="button"
                     onClick={() => setScannerRunning(true)}
-                    className="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-500/30 text-emerald-100 border border-emerald-400/50 cursor-pointer"
+                    className="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700 cursor-pointer"
                   >
                     Start Face Scanner
                   </button>
@@ -771,7 +771,7 @@ export const AutoFaceKioskScanner: React.FC<AutoFaceKioskScannerProps> = ({
                     <button
                       type="button"
                       onClick={() => startDeviceStream(facingMode)}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-cyan-500/30 text-cyan-100 border border-cyan-300/50 cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-sky-600 text-white hover:bg-sky-700 cursor-pointer"
                     >
                       <RefreshCw className="h-3.5 w-3.5" />
                       Retry Camera
@@ -791,7 +791,7 @@ export const AutoFaceKioskScanner: React.FC<AutoFaceKioskScannerProps> = ({
                     }`}
                   />
                   {!streamReady && (
-                    <div className="absolute inset-0 flex items-center justify-center bg-[#03050c]/80 text-cyan-200 text-xs font-semibold">
+                    <div className="absolute inset-0 flex items-center justify-center bg-slate-900/80 text-white text-xs font-semibold">
                       Starting Kiosk Live Camera ({facingMode === 'user' ? 'Front' : 'Rear'})...
                     </div>
                   )}
@@ -828,8 +828,8 @@ export const AutoFaceKioskScanner: React.FC<AutoFaceKioskScannerProps> = ({
 
               {/* Top HUD Pill */}
               {scannerRunning && (
-                <div className="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-black/70 border border-cyan-400/45 flex items-center gap-1.5 text-[11px] font-bold neon-cyan">
-                  <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
+                <div className="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-white/95 border border-slate-200 flex items-center gap-1.5 text-[11px] font-bold text-[#0F172A] shadow-xs">
+                  <span className="h-2 w-2 rounded-full bg-emerald-600 animate-pulse" />
                   LIVE AUTO-SCAN ACTIVE
                 </div>
               )}
@@ -839,10 +839,10 @@ export const AutoFaceKioskScanner: React.FC<AutoFaceKioskScannerProps> = ({
             <div className={`p-3.5 rounded-2xl border transition-all ${hudCardClass}`}>
               <div className="flex items-center justify-between gap-3">
                 <div className="min-w-0">
-                  <div className="font-display text-xs sm:text-sm font-bold text-white truncate">
+                  <div className="font-display text-xs sm:text-sm font-bold text-[#0F172A] truncate">
                     {hudStatus.title}
                   </div>
-                  <div className="text-[11px] text-slate-300 mt-0.5 truncate">
+                  <div className="text-[11px] text-slate-600 mt-0.5 truncate">
                     {hudStatus.subtitle}
                   </div>
                 </div>
@@ -852,9 +852,9 @@ export const AutoFaceKioskScanner: React.FC<AutoFaceKioskScannerProps> = ({
                     onClick={() =>
                       setFacingMode((prev) => (prev === 'user' ? 'environment' : 'user'))
                     }
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-white/10 text-slate-100 border border-white/18 hover:bg-white/18 cursor-pointer shrink-0"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-white text-[#0F172A] border border-slate-300 hover:bg-slate-100 cursor-pointer shrink-0"
                   >
-                    <SwitchCamera className="h-3.5 w-3.5 text-cyan-300" />
+                    <SwitchCamera className="h-3.5 w-3.5 text-sky-700" />
                     {facingMode === 'user' ? 'Back Cam' : 'Front Cam'}
                   </button>
                 )}
@@ -868,30 +868,30 @@ export const AutoFaceKioskScanner: React.FC<AutoFaceKioskScannerProps> = ({
           {/* Enrolled Staff Reference Faces Status */}
           <div className="glass-card rounded-2xl p-4 space-y-3">
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-xs font-bold neon-violet uppercase font-display">
+              <div className="flex items-center gap-2 text-xs font-bold text-violet-800 uppercase font-display">
                 <Users className="h-4 w-4" />
                 Enrolled Staff Face Profiles
               </div>
-              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/20 text-emerald-200 border border-emerald-400/40 tabular-nums">
+              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 tabular-nums">
                 {indexedCount} / {enrolledRosterStaff.length} Ready
               </span>
             </div>
 
             {enrolledRosterStaff.length === 0 ? (
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-slate-600">
                 Add active staff members by ID to the Attendance Roster first so the Kiosk knows who to
                 recognize.
               </p>
             ) : (
               <div className="max-h-44 overflow-y-auto space-y-1.5 pr-1">
                 {enrolledRosterStaff.map((sp) => {
-                  const bright = ensureNeonReadableHex(sp.colorHex);
+                  const badgeHex = sp.colorHex || '#0284C7';
                   return (
                     <button
                       key={sp.id}
                       type="button"
                       onClick={() => onOpenStaffProfile(sp.id)}
-                      className="w-full px-2.5 py-1.5 rounded-xl glass-subcard hover:bg-white/10 flex items-center justify-between gap-2 text-left cursor-pointer"
+                      className="w-full px-2.5 py-1.5 rounded-xl glass-subcard hover:bg-slate-100 flex items-center justify-between gap-2 text-left cursor-pointer"
                     >
                       <div className="flex items-center gap-2 min-w-0">
                         {sp.facePhoto ? (
@@ -899,31 +899,31 @@ export const AutoFaceKioskScanner: React.FC<AutoFaceKioskScannerProps> = ({
                             src={sp.facePhoto}
                             alt={sp.fullName}
                             className="h-7 w-7 rounded-full object-cover border shrink-0"
-                            style={{ borderColor: bright }}
+                            style={{ borderColor: badgeHex }}
                           />
                         ) : (
                           <span
                             className="h-7 w-7 rounded-full flex items-center justify-center text-[10px] font-bold border shrink-0"
                             style={{
-                              backgroundColor: hexToSoftBg(bright, 0.2),
-                              borderColor: bright,
-                              color: bright,
+                              backgroundColor: hexToSoftBg(badgeHex, 0.2),
+                              borderColor: badgeHex,
+                              color: '#0f172a',
                             }}
                           >
                             #{sp.id}
                           </span>
                         )}
-                        <span className="text-xs font-semibold text-white truncate">
+                        <span className="text-xs font-semibold text-[#0F172A] truncate">
                           ID #{sp.id} {formatEmployeeDisplayName(sp.fullName, sp.nickname)}
                         </span>
                       </div>
 
                       {sp.facePhoto ? (
-                        <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-300 shrink-0">
+                        <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 shrink-0">
                           <ShieldCheck className="h-3 w-3" /> Indexed
                         </span>
                       ) : (
-                        <span className="text-[10px] font-semibold text-rose-300 shrink-0">
+                        <span className="text-[10px] font-semibold text-rose-700 shrink-0">
                           No Photo
                         </span>
                       )}
@@ -934,7 +934,7 @@ export const AutoFaceKioskScanner: React.FC<AutoFaceKioskScannerProps> = ({
             )}
 
             {staffWithoutPhotos.length > 0 && (
-              <div className="text-[11px] text-amber-200/90 bg-amber-500/15 border border-amber-400/35 rounded-xl px-3 py-2">
+              <div className="text-[11px] text-amber-900 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
                 {staffWithoutPhotos.length} roster staff member(s) do not have a Face Photo uploaded yet in
                 Staff Personal Details (click a row above to add their photo).
               </div>
@@ -944,15 +944,15 @@ export const AutoFaceKioskScanner: React.FC<AutoFaceKioskScannerProps> = ({
           {/* Live Kiosk Capture Log */}
           <div className="glass-card rounded-2xl p-4 space-y-3">
             <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 text-xs font-bold neon-emerald uppercase font-display">
+              <div className="flex items-center gap-2 text-xs font-bold text-emerald-800 uppercase font-display">
                 <CheckCircle2 className="h-4 w-4" />
                 Live Kiosk Auto-Log Feed
               </div>
-              <span className="text-[11px] text-slate-400">15m Check-Out cooldown</span>
+              <span className="text-[11px] text-slate-500">15m Check-Out cooldown</span>
             </div>
 
             {recentEvents.length === 0 ? (
-              <div className="p-6 text-center glass-subcard rounded-xl text-xs text-slate-400">
+              <div className="p-6 text-center glass-subcard rounded-xl text-xs text-slate-500">
                 No automatic Kiosk scans captured in this session yet. Stand in front of the camera for
                 2 seconds to auto-log.
               </div>
@@ -966,21 +966,21 @@ export const AutoFaceKioskScanner: React.FC<AutoFaceKioskScannerProps> = ({
                     <img
                       src={ev.photo}
                       alt={ev.displayName}
-                      className="h-11 w-11 rounded-lg object-cover border border-emerald-300/50 shrink-0"
+                      className="h-11 w-11 rounded-lg object-cover border border-emerald-200 shrink-0"
                     />
                     <div className="min-w-0 flex-1">
-                      <div className="text-xs font-bold text-white truncate">{ev.displayName}</div>
+                      <div className="text-xs font-bold text-[#0F172A] truncate">{ev.displayName}</div>
                       <div className="flex items-center gap-2 mt-0.5 text-[11px]">
                         <span
                           className={`px-2 py-0.5 rounded-full font-bold ${
                             ev.type === 'Check-In'
-                              ? 'bg-emerald-500/22 text-emerald-200 border border-emerald-400/40'
-                              : 'bg-sky-500/22 text-sky-200 border border-sky-400/40'
+                              ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                              : 'bg-sky-50 text-sky-800 border border-sky-200'
                           }`}
                         >
                           {ev.type}
                         </span>
-                        <span className="text-slate-300 tabular-nums flex items-center gap-1">
+                        <span className="text-slate-600 tabular-nums flex items-center gap-1">
                           <Clock className="h-3 w-3" /> {ev.timeIst} IST
                         </span>
                       </div>

@@ -620,13 +620,13 @@ export default function App() {
 
       {/* Auto PDF Download Toast Notification */}
       {pdfToast && (
-        <div className="fixed bottom-4 right-4 z-50 flex items-center gap-2.5 px-4 py-3 rounded-2xl glass-panel-dark text-white border border-emerald-400/45 shadow-[0_0_24px_-4px_rgba(0,255,157,0.5)] text-xs sm:text-sm font-semibold max-w-md">
-          <FileCheck2 className="h-4 w-4 text-emerald-300 shrink-0" />
-          <span className="neon-emerald">{pdfToast}</span>
+        <div className="fixed bottom-4 right-4 z-50 flex items-center gap-2.5 px-4 py-3 rounded-2xl bg-white text-[#0F172A] border border-emerald-300 shadow-lg text-xs sm:text-sm font-semibold max-w-md">
+          <FileCheck2 className="h-4 w-4 text-emerald-700 shrink-0" />
+          <span className="text-emerald-900">{pdfToast}</span>
           <button
             type="button"
             onClick={() => setPdfToast(null)}
-            className="p-1 rounded-lg text-slate-300 hover:text-white cursor-pointer shrink-0"
+            className="p-1 rounded-lg text-slate-500 hover:text-[#0F172A] cursor-pointer shrink-0"
           >
             <X className="h-3.5 w-3.5" />
           </button>

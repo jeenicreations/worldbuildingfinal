@@ -113,21 +113,21 @@ export const TakeSalaryModal: React.FC<TakeSalaryModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#03050c]/75 backdrop-blur-md p-4">
-      <div className="glass-panel-dark rounded-3xl w-full max-w-lg overflow-hidden border border-rose-400/35">
-        <div className="px-5 py-4 bg-rose-500/15 border-b border-white/15 flex items-center justify-between">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4">
+      <div className="glass-panel-dark rounded-3xl w-full max-w-lg overflow-hidden border border-rose-200">
+        <div className="px-5 py-4 bg-rose-50 border-b border-slate-200 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="h-9 w-9 rounded-xl bg-rose-500/30 border border-rose-300/50 text-rose-200 flex items-center justify-center">
+            <div className="h-9 w-9 rounded-xl bg-rose-100 border border-rose-200 text-rose-700 flex items-center justify-center">
               <Wallet className="h-4 w-4" />
             </div>
-            <h3 className="font-display font-bold neon-magenta text-sm sm:text-base">
+            <h3 className="font-display font-bold text-[#0F172A] text-sm sm:text-base">
               Record Salary Taken / Payout
             </h3>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 cursor-pointer"
+            className="p-1.5 rounded-lg text-slate-500 hover:text-[#0F172A] hover:bg-black/5 cursor-pointer"
           >
             <X className="h-4 w-4" />
           </button>
@@ -135,13 +135,13 @@ export const TakeSalaryModal: React.FC<TakeSalaryModalProps> = ({
 
         <form onSubmit={handleFormSubmit} className="p-5 space-y-4">
           {error && (
-            <div className="p-3 rounded-xl bg-rose-500/20 border border-rose-400/50 text-xs font-semibold text-rose-200">
+            <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-800">
               {error}
             </div>
           )}
 
           <div>
-            <label className="block text-xs font-semibold text-slate-300 mb-1">Employee *</label>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">Employee *</label>
             <select
               value={employeeId}
               onChange={(e) => setEmployeeId(e.target.value)}
@@ -160,20 +160,20 @@ export const TakeSalaryModal: React.FC<TakeSalaryModalProps> = ({
           {currentBal && (
             <div className="p-3 rounded-xl glass-subcard grid grid-cols-3 gap-2 text-center">
               <div>
-                <div className="text-[10px] font-semibold text-slate-400 uppercase">Earned</div>
-                <div className="text-xs font-bold text-white tabular-nums">
+                <div className="text-[10px] font-semibold text-slate-500 uppercase">Earned</div>
+                <div className="text-xs font-bold text-[#0F172A] tabular-nums">
                   {formatINR(currentBal.combined)}
                 </div>
               </div>
               <div>
-                <div className="text-[10px] font-semibold text-slate-400 uppercase">Taken</div>
-                <div className="text-xs font-bold neon-magenta tabular-nums">
+                <div className="text-[10px] font-semibold text-slate-500 uppercase">Taken</div>
+                <div className="text-xs font-bold text-rose-700 tabular-nums">
                   {formatINR(currentBal.taken)}
                 </div>
               </div>
               <div>
-                <div className="text-[10px] font-semibold text-slate-400 uppercase">Due</div>
-                <div className="text-xs font-extrabold neon-emerald tabular-nums">
+                <div className="text-[10px] font-semibold text-slate-500 uppercase">Due</div>
+                <div className="text-xs font-extrabold text-emerald-700 tabular-nums">
                   {formatINR(currentBal.remaining)}
                 </div>
               </div>
@@ -183,9 +183,9 @@ export const TakeSalaryModal: React.FC<TakeSalaryModalProps> = ({
           {/* Salary For Month Selector + Automatic Next-Month Cycle Pills */}
           <div className="p-3 rounded-xl glass-subcard space-y-2">
             <div className="flex items-center justify-between gap-2">
-              <label className="text-xs font-bold text-slate-100">Salary For Month *</label>
+              <label className="text-xs font-bold text-[#0F172A]">Salary For Month *</label>
               {currentMonthAlreadyPaid && (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-200 border border-emerald-400/45">
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
                   <CheckCircle2 className="h-3 w-3" />
                   {MONTHS_2026.find((m) => m.key === activeMonthKey)?.shortName} Paid — Next Cycle Ready
                 </span>
@@ -204,19 +204,19 @@ export const TakeSalaryModal: React.FC<TakeSalaryModalProps> = ({
                     onClick={() => setSalaryForMonth(m.key)}
                     className={`px-2 py-1.5 rounded-lg text-[11px] font-bold border text-center transition-all cursor-pointer ${
                       isSelected
-                        ? 'bg-rose-500/45 text-white border-rose-300 shadow-[0_0_12px_-3px_rgba(255,42,133,0.75)]'
+                        ? 'bg-rose-600 text-white border-rose-600 shadow-xs'
                         : isSuggested
-                        ? 'bg-amber-500/25 text-amber-100 border-amber-300/60 ring-1 ring-amber-300/40'
+                        ? 'bg-amber-50 text-amber-900 border-amber-300'
                         : paidAmt > 0
-                        ? 'bg-emerald-500/20 text-emerald-200 border-emerald-400/45'
-                        : 'bg-white/6 text-slate-200 border-white/15 hover:bg-white/12'
+                        ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                        : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
                     }`}
                   >
                     <div>{m.shortName}</div>
                     {paidAmt > 0 && (
                       <div
                         className={`text-[9px] tabular-nums ${
-                          isSelected ? 'text-rose-100' : 'text-emerald-300'
+                          isSelected ? 'text-rose-100' : 'text-emerald-700'
                         }`}
                       >
                         Paid
@@ -230,7 +230,7 @@ export const TakeSalaryModal: React.FC<TakeSalaryModalProps> = ({
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1">
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
                 Exact Date Taken *
               </label>
               <input
@@ -245,7 +245,7 @@ export const TakeSalaryModal: React.FC<TakeSalaryModalProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1">
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
                 Amount Taken (₹) *
               </label>
               <input
@@ -263,7 +263,7 @@ export const TakeSalaryModal: React.FC<TakeSalaryModalProps> = ({
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-300 mb-1">
+            <label className="block text-xs font-semibold text-slate-700 mb-1">
               Note / Payment Mode (Optional)
             </label>
             <input
@@ -279,14 +279,14 @@ export const TakeSalaryModal: React.FC<TakeSalaryModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-xl text-sm font-semibold text-slate-200 bg-white/10 border border-white/15 hover:bg-white/18 cursor-pointer"
+              className="px-4 py-2 rounded-xl text-sm font-semibold text-slate-700 bg-slate-100 border border-slate-300 hover:bg-slate-200 cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
               data-sound="custom"
-              className="px-4 py-2 rounded-xl text-sm font-bold text-white bg-gradient-to-r from-rose-600 to-pink-600 border border-rose-300/50 shadow-[0_0_18px_-4px_rgba(255,42,133,0.65)] hover:brightness-110 cursor-pointer"
+              className="px-4 py-2 rounded-xl text-sm font-bold text-white bg-rose-600 hover:bg-rose-700 cursor-pointer"
             >
               Record Payout
             </button>
