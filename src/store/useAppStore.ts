@@ -40,6 +40,12 @@ import {
   pushFullStateToSheets,
 } from '../utils/googleSheets';
 import {
+  DEFAULT_OFFICE_LAT,
+  DEFAULT_OFFICE_LNG,
+  DEFAULT_OFFICE_LOCATION_NAME,
+  DEFAULT_OFFICE_RADIUS_METERS,
+} from '../utils/gps';
+import {
   FirestoreSnapshotCache,
   createEmptyFirestoreCache,
   fetchStoreFromFirebase,
@@ -79,11 +85,11 @@ const DEFAULT_STORE: AppDataStore = {
     sheetTitle: 'WORLDBUILDING PAYMENTS - 2026 Earnings',
     lastSyncedAt: null,
     autoSyncEnabled: true,
-    officeLat: null,
-    officeLng: null,
-    officeRadiusMeters: 100,
-    officeLocationName: '',
-    settingsUpdatedAt: 0,
+    officeLat: DEFAULT_OFFICE_LAT,
+    officeLng: DEFAULT_OFFICE_LNG,
+    officeRadiusMeters: DEFAULT_OFFICE_RADIUS_METERS,
+    officeLocationName: DEFAULT_OFFICE_LOCATION_NAME,
+    settingsUpdatedAt: 1,
   },
 };
 
@@ -140,18 +146,28 @@ function loadInitialStore(): AppDataStore {
         lastSyncedAt: parsed.settings?.lastSyncedAt || null,
         autoSyncEnabled: parsed.settings?.autoSyncEnabled ?? true,
         officeLat:
-          typeof parsed.settings?.officeLat === 'number' ? parsed.settings.officeLat : null,
+          typeof parsed.settings?.officeLat === 'number'
+            ? parsed.settings.officeLat
+            : (parsed.settings?.settingsUpdatedAt ?? 0) === 0
+              ? DEFAULT_OFFICE_LAT
+              : null,
         officeLng:
-          typeof parsed.settings?.officeLng === 'number' ? parsed.settings.officeLng : null,
+          typeof parsed.settings?.officeLng === 'number'
+            ? parsed.settings.officeLng
+            : (parsed.settings?.settingsUpdatedAt ?? 0) === 0
+              ? DEFAULT_OFFICE_LNG
+              : null,
         officeRadiusMeters:
           typeof parsed.settings?.officeRadiusMeters === 'number'
             ? parsed.settings.officeRadiusMeters
-            : 100,
-        officeLocationName: parsed.settings?.officeLocationName || '',
+            : DEFAULT_OFFICE_RADIUS_METERS,
+        officeLocationName:
+          parsed.settings?.officeLocationName ||
+          ((parsed.settings?.settingsUpdatedAt ?? 0) === 0 ? DEFAULT_OFFICE_LOCATION_NAME : ''),
         settingsUpdatedAt:
-          typeof parsed.settings?.settingsUpdatedAt === 'number'
+          typeof parsed.settings?.settingsUpdatedAt === 'number' && parsed.settings.settingsUpdatedAt > 0
             ? parsed.settings.settingsUpdatedAt
-            : 0,
+            : 1,
       },
     };
   } catch {

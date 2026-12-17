@@ -1,5 +1,10 @@
 import { AppSettings } from '../types';
 
+export const DEFAULT_OFFICE_LOCATION_NAME = 'WORLDBUILDING Office (Ongole, AP)';
+export const DEFAULT_OFFICE_LAT = 15.513118;
+export const DEFAULT_OFFICE_LNG = 80.03592;
+export const DEFAULT_OFFICE_RADIUS_METERS = 100;
+
 export interface CoordinatesResult {
   lat: number;
   lng: number;
