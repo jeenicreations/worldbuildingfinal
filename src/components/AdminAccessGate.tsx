@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { AccessRole, OldEmployeeRecord, StaffProfile } from '../types';
 import {
+  isAndroidMobile,
   isBiometricSecureOrigin,
   isInsideIframe,
   isOwnerBiometricReadyOnDevice,
@@ -184,6 +185,7 @@ export const AdminAccessGate: React.FC<AdminAccessGateProps> = ({
     }
   }, [stopCamera]);
 
+  const androidMobile = isAndroidMobile();
   const ownerFingerprintReady = isOwnerBiometricReadyOnDevice(ownerBiometricEnabled);
   const nonSecureOrIframe =
     typeof window !== 'undefined' && (!window.isSecureContext || isInsideIframe());
@@ -191,7 +193,7 @@ export const AdminAccessGate: React.FC<AdminAccessGateProps> = ({
   const handleOwnerFingerprintUnlock = async () => {
     unlockAudioContext();
     playTapSound();
-    if (bioBusy) return;
+    if (!androidMobile || bioBusy) return;
     setError('');
     setBioHintMessage('');
 
@@ -343,8 +345,17 @@ export const AdminAccessGate: React.FC<AdminAccessGateProps> = ({
           <div className="p-2 rounded-xl bg-[#F8F9FA] border border-gray-200 flex items-center gap-2 text-[11px] sm:text-xs text-neutral-700">
             <Sparkles className="h-4 w-4 text-amber-600 shrink-0" />
             <span>
-              Protected Access: Enter password, scan Manager face (#5 &amp; #17), or use{' '}
-              <strong>Owner Thumb / Fingerprint</strong>.
+              {androidMobile ? (
+                <>
+                  Protected Access: Enter password, scan Manager face (#5 &amp; #17), or use{' '}
+                  <strong>Owner Thumb / Fingerprint</strong>.
+                </>
+              ) : (
+                <>
+                  Protected Access: Enter password or use{' '}
+                  <strong>Manager Face-Scan Login</strong> (#5 &amp; #17).
+                </>
+              )}
             </span>
           </div>
 
@@ -404,36 +415,38 @@ export const AdminAccessGate: React.FC<AdminAccessGateProps> = ({
             Manager Face-Scan Login (#5 &amp; #17)
           </button>
 
-          {/* 3. BOTTOM — Always-Visible Owner Thumb / Fingerprint Verification Button */}
-          <div className="space-y-1.5">
-            <button
-              type="button"
-              onClick={handleOwnerFingerprintUnlock}
-              disabled={bioBusy}
-              className="w-full inline-flex items-center justify-center gap-2.5 px-5 py-3 rounded-2xl text-sm font-display font-bold bg-[#0D0D0D] text-white border border-[#0D0D0D] hover:bg-neutral-800 active:scale-[0.99] shadow-sm cursor-pointer transition-all disabled:opacity-60"
-            >
-              <Fingerprint className="h-5 w-5 text-white shrink-0" />
-              {bioBusy
-                ? 'Verifying Thumb / Fingerprint...'
-                : 'Unlock with Thumb / Fingerprint'}
-            </button>
+          {/* 3. BOTTOM — Owner Thumb / Fingerprint Verification Button (Android Mobile ONLY) */}
+          {androidMobile && (
+            <div className="space-y-1.5">
+              <button
+                type="button"
+                onClick={handleOwnerFingerprintUnlock}
+                disabled={bioBusy}
+                className="w-full inline-flex items-center justify-center gap-2.5 px-5 py-3 rounded-2xl text-sm font-display font-bold bg-[#0D0D0D] text-white border border-[#0D0D0D] hover:bg-neutral-800 active:scale-[0.99] shadow-sm cursor-pointer transition-all disabled:opacity-60"
+              >
+                <Fingerprint className="h-5 w-5 text-white shrink-0" />
+                {bioBusy
+                  ? 'Verifying Thumb / Fingerprint...'
+                  : 'Unlock with Thumb / Fingerprint'}
+              </button>
 
-            {bioHintMessage ? (
-              <p className="text-xs font-semibold text-rose-800 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2 text-center break-words">
-                {bioHintMessage}
-              </p>
-            ) : nonSecureOrIframe ? (
-              <p className="text-xs font-semibold text-amber-900 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 text-center">
-                Open your live Vercel link directly in Chrome/Safari to enable Fingerprint.
-              </p>
-            ) : (
-              <p className="text-[11px] font-medium text-neutral-500 text-center">
-                {ownerFingerprintReady
-                  ? 'Thumb linked on this device — tap to unlock Owner Dashboard.'
-                  : 'Supports front/in-display, rear, side fingerprint, Touch ID & Windows Hello.'}
-              </p>
-            )}
-          </div>
+              {bioHintMessage ? (
+                <p className="text-xs font-semibold text-rose-800 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2 text-center break-words">
+                  {bioHintMessage}
+                </p>
+              ) : nonSecureOrIframe ? (
+                <p className="text-xs font-semibold text-amber-900 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 text-center">
+                  Open your live Vercel link directly in Chrome/Safari to enable Fingerprint.
+                </p>
+              ) : (
+                <p className="text-[11px] font-medium text-neutral-500 text-center">
+                  {ownerFingerprintReady
+                    ? 'Thumb linked on this Android phone — tap to unlock Owner Dashboard.'
+                    : 'Supports in-display, rear & side fingerprint sensors on Android.'}
+                </p>
+              )}
+            </div>
+          )}
 
           <div className="pt-1 border-t border-gray-200">
             <DownloadAppButton fullWidth />
@@ -441,8 +454,8 @@ export const AdminAccessGate: React.FC<AdminAccessGateProps> = ({
         </form>
       </div>
 
-      {/* Diagnostic Toast for WebAuthn Errors on Login Screen */}
-      {bioHintMessage && (
+      {/* Diagnostic Toast for WebAuthn Errors on Login Screen (Android Mobile ONLY) */}
+      {androidMobile && bioHintMessage && (
         <div
           role="alert"
           className="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-4 z-50 flex items-center gap-2.5 px-4 py-3 rounded-2xl bg-rose-700 text-white border border-rose-600 shadow-xl text-xs sm:text-sm font-bold max-w-md"

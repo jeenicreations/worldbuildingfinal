@@ -21,6 +21,7 @@ import {
   disableOwnerFingerprint,
   getPendingOwnerBiometric,
   getStoredOwnerBiometric,
+  isAndroidMobile,
   isOwnerBiometricReadyOnDevice,
   isPlatformAuthenticatorAvailable,
   setupAndTrialOwnerFingerprint,
@@ -124,16 +125,19 @@ export const GoogleSheetsSettingsView: React.FC<GoogleSheetsSettingsViewProps> =
   const [bioStatusMsg, setBioStatusMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   useEffect(() => {
-    void isPlatformAuthenticatorAvailable().then(setBioPlatformAvailable);
+    if (isAndroidMobile()) {
+      void isPlatformAuthenticatorAvailable().then(setBioPlatformAvailable);
+    }
   }, []);
 
   void bioRefreshTick;
+  const androidMobile = isAndroidMobile();
   const storedBioRecord = getStoredOwnerBiometric();
-  const isBioActiveOnDevice = isOwnerBiometricReadyOnDevice(settings.ownerBiometricEnabled);
-  const isPendingBioTrial = Boolean(getPendingOwnerBiometric()) && !isBioActiveOnDevice;
+  const isBioActiveOnDevice = androidMobile && isOwnerBiometricReadyOnDevice(settings.ownerBiometricEnabled);
+  const isPendingBioTrial = androidMobile && Boolean(getPendingOwnerBiometric()) && !isBioActiveOnDevice;
 
   const handleSetupAndTrialFingerprint = async () => {
-    if (accessRole !== 'owner' || bioBusy) return;
+    if (accessRole !== 'owner' || !androidMobile || bioBusy) return;
     setBioBusy(true);
     setBioStatusMsg(null);
     try {
@@ -834,8 +838,8 @@ export const GoogleSheetsSettingsView: React.FC<GoogleSheetsSettingsViewProps> =
         </div>
       </div>
 
-      {/* Biometric Security (Owner Only — WebAuthn Fingerprint / Thumb Trial & Enable) */}
-      {accessRole === 'owner' && (
+      {/* Biometric Security (Owner Only — Strictly Android Mobile Devices ONLY) */}
+      {accessRole === 'owner' && androidMobile && (
         <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-5 sm:p-6 space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div className="flex items-start gap-3">
@@ -895,7 +899,7 @@ export const GoogleSheetsSettingsView: React.FC<GoogleSheetsSettingsViewProps> =
                   ? 'Re-Verify / Reset Thumb'
                   : isPendingBioTrial
                     ? 'Confirm Thumb Scan ✓'
-                    : 'Enable Thumb / Fingerprint Now'}
+                    : 'Verify & Enable Thumb (Fingerprint)'}
             </button>
 
             {isBioActiveOnDevice && (

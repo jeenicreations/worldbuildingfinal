@@ -8,6 +8,16 @@ interface StoredBiometricRecord {
   enrolledAt: string;
 }
 
+export function isAndroidMobile(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  const ua = navigator.userAgent || '';
+  return (
+    /Android/i.test(ua) &&
+    /Mobile/i.test(ua) &&
+    !/Windows|Macintosh|Mac OS X|CrOS|iPhone|iPad|iPod/i.test(ua)
+  );
+}
+
 export function isInsideIframe(): boolean {
   if (typeof window === 'undefined') return false;
   try {
@@ -132,7 +142,7 @@ function finalizeOwnerCredential(record: StoredBiometricRecord): void {
 }
 
 export function isOwnerBiometricReadyOnDevice(_cloudEnabledFlag?: boolean): boolean {
-  if (!isBiometricSecureOrigin() || !isWebAuthnSupported()) return false;
+  if (!isAndroidMobile() || !isBiometricSecureOrigin() || !isWebAuthnSupported()) return false;
   const cred = getStoredOwnerBiometric();
   if (!cred) return false;
   try {
@@ -197,6 +207,14 @@ export async function setupAndTrialOwnerFingerprint(): Promise<{
   pendingTrial?: boolean;
   message: string;
 }> {
+  if (!isAndroidMobile()) {
+    return {
+      ok: false,
+      verified: false,
+      message: 'Thumb / Fingerprint login is strictly available on Android Mobile devices only.',
+    };
+  }
+
   if (!window.isSecureContext && !isBiometricSecureOrigin()) {
     return {
       ok: false,
@@ -320,6 +338,14 @@ export async function completePendingOwnerFingerprintTrial(): Promise<{
   pendingTrial?: boolean;
   message: string;
 }> {
+  if (!isAndroidMobile()) {
+    return {
+      ok: false,
+      verified: false,
+      message: 'Thumb / Fingerprint login is strictly available on Android Mobile devices only.',
+    };
+  }
+
   if (!window.isSecureContext && !isBiometricSecureOrigin()) {
     return {
       ok: false,
@@ -364,6 +390,14 @@ export async function verifyOwnerFingerprint(): Promise<{
   verified: boolean;
   message: string;
 }> {
+  if (!isAndroidMobile()) {
+    return {
+      ok: false,
+      verified: false,
+      message: 'Thumb / Fingerprint login is strictly available on Android Mobile devices only.',
+    };
+  }
+
   if (!window.isSecureContext && !isBiometricSecureOrigin()) {
     return {
       ok: false,

@@ -66,6 +66,7 @@ import { downloadDailyPdfReport } from './utils/pdfReport';
 import {
   completePendingOwnerFingerprintTrial,
   getPendingOwnerBiometric,
+  isAndroidMobile,
   isInsideIframe,
   isOwnerBiometricReadyOnDevice,
   setupAndTrialOwnerFingerprint,
@@ -786,15 +787,16 @@ export default function App() {
   ).length;
 
   void thumbEnrolledTick;
-  const ownerThumbLinkedOnDevice = isOwnerBiometricReadyOnDevice(
-    store.settings.ownerBiometricEnabled
-  );
-  const pendingThumbTrial = Boolean(getPendingOwnerBiometric()) && !ownerThumbLinkedOnDevice;
+  const androidMobile = isAndroidMobile();
+  const ownerThumbLinkedOnDevice =
+    androidMobile && isOwnerBiometricReadyOnDevice(store.settings.ownerBiometricEnabled);
+  const pendingThumbTrial =
+    androidMobile && Boolean(getPendingOwnerBiometric()) && !ownerThumbLinkedOnDevice;
   const biometricBlockedByContext =
     typeof window !== 'undefined' && (!window.isSecureContext || isInsideIframe());
 
   const handleImmediateOwnerThumbVerify = async () => {
-    if (thumbBusy) return;
+    if (!androidMobile || thumbBusy) return;
     setThumbBusy(true);
     setThumbError('');
     try {
@@ -864,16 +866,20 @@ export default function App() {
       onSyncNow={() => syncNow(false)}
       onDownloadTodayPdf={() => handleDownloadPdf(effectiveSelectedDate)}
       thumbLinked={ownerThumbLinkedOnDevice}
-      onOpenThumbSetup={() => {
-        if (!ownerThumbLinkedOnDevice) {
-          void handleImmediateOwnerThumbVerify();
-        } else {
-          navigateToSection('sheets-settings');
-        }
-      }}
+      onOpenThumbSetup={
+        androidMobile
+          ? () => {
+              if (!ownerThumbLinkedOnDevice) {
+                void handleImmediateOwnerThumbVerify();
+              } else {
+                navigateToSection('sheets-settings');
+              }
+            }
+          : undefined
+      }
     >
-      {/* Always-Visible Owner Thumb / Fingerprint Card right at top of Owner Workspace */}
-      {accessRole === 'owner' && (
+      {/* Always-Visible Owner Thumb / Fingerprint Card right at top of Owner Workspace (Android Mobile ONLY) */}
+      {accessRole === 'owner' && androidMobile && (
         !ownerThumbLinkedOnDevice ? (
           <div className="mb-4 rounded-3xl bg-white border-2 border-[#0D0D0D] p-4 sm:p-5 shadow-md">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -883,10 +889,10 @@ export default function App() {
                 </div>
                 <div>
                   <h2 className="font-display text-sm sm:text-base font-extrabold text-[#0D0D0D]">
-                    Enable Thumb / Fingerprint Login on This Device
+                    Enable Thumb / Fingerprint Login on This Android Phone
                   </h2>
                   <p className="text-xs text-neutral-600 mt-0.5">
-                    Scan your thumb once to unlock the Owner Dashboard directly next time (supports front/in-display, rear, side sensors, Touch ID &amp; Windows Hello).
+                    Scan your thumb once to unlock the Owner Dashboard directly next time (supports in-display, rear &amp; side fingerprint sensors).
                   </p>
                 </div>
               </div>
@@ -901,12 +907,12 @@ export default function App() {
                   ? 'Scanning Thumb / Fingerprint...'
                   : pendingThumbTrial
                     ? 'Confirm Thumb Scan ✓'
-                    : 'Enable Thumb / Fingerprint Now'}
+                    : 'Verify & Enable Thumb (Fingerprint)'}
               </button>
             </div>
             {biometricBlockedByContext && !thumbError && (
               <p className="mt-3 text-xs font-semibold text-amber-900 bg-amber-50 border border-amber-200 rounded-xl px-3.5 py-2">
-                Open your live Vercel link directly in Chrome/Safari to enable Fingerprint.
+                Open your live Vercel link directly in Chrome to enable Fingerprint.
               </p>
             )}
             {thumbError && (
