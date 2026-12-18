@@ -12,6 +12,7 @@ import {
   LogOut,
   MapPin,
   ShieldAlert,
+  Smartphone,
   Video,
   X,
 } from 'lucide-react';
@@ -21,6 +22,7 @@ import {
   getSavedAccessRole,
 } from './components/AdminAccessGate';
 import { AppShell } from './components/AppShell';
+import { DownloadAppButton } from './components/DownloadAppButton';
 import { EmployeeStatementModal } from './components/EmployeeStatementModal';
 import { PasswordModal } from './components/PasswordModal';
 import { ResignModal } from './components/ResignModal';
@@ -45,7 +47,12 @@ import {
   getTodayIST2026,
   getYesterdayIST2026,
 } from './utils/calendar2026';
-import { parseEmployeePortalIdFromSearch } from './utils/empLink';
+import {
+  getSavedStaffApkEmpId,
+  isStaffApkModeFromSearch,
+  parseEmployeePortalIdFromSearch,
+  saveStaffApkEmpId,
+} from './utils/empLink';
 import {
   formatEmployeeDisplayName,
   formatINR,
@@ -62,6 +69,8 @@ import { GoogleSheetsSettingsView } from './views/GoogleSheetsSettingsView';
 import { OfficeRadarView } from './views/OfficeRadarView';
 import { OldEmployeesView } from './views/OldEmployeesView';
 import { OwnStaffAttendanceView } from './views/OwnStaffAttendanceView';
+import { OwnerLeadsVaultView } from './views/OwnerLeadsVaultView';
+import { OwnerMessagesInboxView } from './views/OwnerMessagesInboxView';
 import { RecentlyDeletedView } from './views/RecentlyDeletedView';
 import { SalaryPayoutsView } from './views/SalaryPayoutsView';
 import { StaffAttendanceView } from './views/StaffAttendanceView';
@@ -113,6 +122,20 @@ export default function App() {
     if (typeof window === 'undefined') return null;
     return parseEmployeePortalIdFromSearch(window.location.search);
   });
+  const [staffApkMode] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? isStaffApkModeFromSearch(window.location.search) : false
+  );
+  const [staffApkEmpId, setStaffApkEmpId] = useState<number | null>(() => {
+    if (typeof window === 'undefined') return null;
+    const fromUrl = parseEmployeePortalIdFromSearch(window.location.search);
+    if (fromUrl !== null && isStaffApkModeFromSearch(window.location.search)) {
+      saveStaffApkEmpId(fromUrl);
+      return fromUrl;
+    }
+    return isStaffApkModeFromSearch(window.location.search) ? getSavedStaffApkEmpId() : null;
+  });
+  const [staffApkInput, setStaffApkInput] = useState('');
+  const [staffApkError, setStaffApkError] = useState('');
 
   const [accessRole, setAccessRole] = useState<AccessRole | null>(() => getSavedAccessRole());
 
@@ -164,6 +187,12 @@ export default function App() {
     deleteSalaryPayout,
     restoreDeletedItem,
     permanentlyDeleteItem,
+    submitEditorLead,
+    deleteSubmittedLead,
+    sendStaffChatMessage,
+    markStaffMessagesReadByOwner,
+    markStaffMessagesReadByStaff,
+    deleteStaffChatMessage,
     updateSettings,
     exportJsonBackup,
     importJsonBackup,
@@ -546,11 +575,81 @@ export default function App() {
     statementTarget?.editor?.staffId ??
     null;
 
-  if (portalEmpId !== null) {
+  const effectivePortalEmpId = portalEmpId ?? (staffApkMode ? staffApkEmpId : null);
+
+  if (staffApkMode && effectivePortalEmpId === null) {
+    const handleStaffApkEnter = (e: React.FormEvent) => {
+      e.preventDefault();
+      setStaffApkError('');
+      const num = parseInt(staffApkInput.trim(), 10);
+      if (!Number.isInteger(num) || num <= 0) {
+        setStaffApkError('Enter a valid Staff ID number (1, 2, 3...).');
+        return;
+      }
+      saveStaffApkEmpId(num);
+      setStaffApkEmpId(num);
+      setStaffApkInput('');
+    };
+
+    return (
+      <div className="min-h-screen bg-[#F8F9FA] flex items-center justify-center p-4 text-[#0D0D0D]">
+        <div className="bg-white rounded-3xl w-full max-w-md border border-gray-200 shadow-xl overflow-hidden">
+          <div className="px-6 py-6 bg-[#F8F9FA] border-b border-gray-200 text-center space-y-2">
+            <div className="h-12 w-12 mx-auto rounded-full bg-[#0D0D0D] text-white flex items-center justify-center">
+              <Smartphone className="h-5 w-5 text-[#D4AF37]" />
+            </div>
+            <h1 className="font-display text-lg font-extrabold tracking-tight uppercase">
+              WORLDBUILDING — STAFF ATTENDANCE APK
+            </h1>
+            <p className="text-[11px] font-semibold text-neutral-500 uppercase tracking-wider">
+              ISOLATED STAFF PORTAL &bull; FACE-MATCH ATTENDANCE &amp; OWNER CHAT
+            </p>
+          </div>
+          <form onSubmit={handleStaffApkEnter} className="p-6 space-y-4">
+            <DownloadAppButton fullWidth label="MOD APK / Install Staff App" />
+            <div>
+              <label
+                htmlFor="staff-apk-id-input"
+                className="block text-xs font-bold uppercase tracking-wider text-[#0D0D0D] mb-2"
+              >
+                Enter Your Staff ID Number
+              </label>
+              <input
+                id="staff-apk-id-input"
+                type="text"
+                inputMode="numeric"
+                autoFocus
+                value={staffApkInput}
+                onChange={(e) => {
+                  setStaffApkInput(e.target.value.replace(/\D/g, ''));
+                  if (staffApkError) setStaffApkError('');
+                }}
+                placeholder="e.g., 5"
+                className="glass-input w-full px-4 py-3 rounded-2xl text-base font-extrabold text-center tabular-nums"
+              />
+              {staffApkError && (
+                <p className="mt-2 text-xs font-bold text-rose-700 text-center">
+                  {staffApkError}
+                </p>
+              )}
+            </div>
+            <button
+              type="submit"
+              className="w-full py-3 rounded-2xl bg-[#0D0D0D] text-white font-display font-bold text-sm hover:bg-neutral-800 cursor-pointer"
+            >
+              Open My Attendance Portal
+            </button>
+          </form>
+        </div>
+      </div>
+    );
+  }
+
+  if (effectivePortalEmpId !== null) {
     return (
       <EmployeePortalView
-        empId={portalEmpId}
-        staff={staffById.get(portalEmpId)}
+        empId={effectivePortalEmpId}
+        staff={staffById.get(effectivePortalEmpId)}
         earningsEmployees={store.earningsRoster}
         editors={store.editorsRoster || []}
         dailyEarnings={store.dailyEarnings}
@@ -562,6 +661,13 @@ export default function App() {
         oldEmployees={store.oldEmployees}
         staffLiveRadar={store.staffLiveRadar || {}}
         settings={store.settings}
+        staffApkMode={staffApkMode}
+        onSwitchStaffId={() => {
+          saveStaffApkEmpId(null);
+          setStaffApkEmpId(null);
+        }}
+        submittedLeads={store.submittedLeads || []}
+        staffMessages={store.staffMessages || []}
         yesterdayTopPerformer={yesterdayTopPerformer}
         todayTopIncentiveEarner={todayTopIncentiveEarner}
         todayIncentiveEarners={todayIncentiveEarners}
@@ -572,6 +678,9 @@ export default function App() {
         onRecordGpsPing={recordStaffGpsPing}
         onToggleBreak={toggleStaffBreakStatus}
         onSaveEditorVideoBreakdown={setEditorDailyVideoBreakdown}
+        onSubmitEditorLead={submitEditorLead}
+        onSendStaffChatMessage={sendStaffChatMessage}
+        onMarkStaffMessagesReadByStaff={markStaffMessagesReadByStaff}
       />
     );
   }
@@ -657,11 +766,17 @@ export default function App() {
     );
   }
 
+  const unreadMessagesCount = (store.staffMessages || []).filter(
+    (m) => m.sender === 'staff' && !m.readByOwner
+  ).length;
+
   const effectiveSection: NavSection =
     accessRole === 'manager' &&
     (activeSection === 'salary-payouts' ||
       activeSection === 'recently-deleted' ||
-      activeSection === 'old-employees')
+      activeSection === 'old-employees' ||
+      activeSection === 'leads-vault' ||
+      activeSection === 'staff-messages')
       ? 'daily-earnings'
       : activeSection;
 
@@ -684,6 +799,8 @@ export default function App() {
       lastSyncedAt={store.settings.lastSyncedAt}
       recentlyDeletedCount={store.recentlyDeleted.length}
       oldEmployeesCount={store.oldEmployees.length}
+      submittedLeadsCount={(store.submittedLeads || []).length}
+      unreadMessagesCount={unreadMessagesCount}
       onSyncNow={() => syncNow(false)}
       onDownloadTodayPdf={() => handleDownloadPdf(effectiveSelectedDate)}
     >
@@ -956,7 +1073,9 @@ export default function App() {
           staffProfiles={store.staffProfiles}
           dailyVideos={store.dailyVideos || {}}
           dailyVideoDetails={store.dailyVideoDetails || {}}
+          submittedLeads={store.submittedLeads || []}
           accessRole={accessRole}
+          onSubmitEditorLead={submitEditorLead}
           onAddEditor={addEditorProfile}
           onLinkStaffId={linkEditorToStaff}
           onSetDailyVideos={setDailyVideoCount}
@@ -1044,6 +1163,36 @@ export default function App() {
           onOpenStatement={openStatementForStaff}
           onOpenStaffProfile={openStaffProfileById}
           onDownloadPdf={handleDownloadPdf}
+        />
+      )}
+
+      {effectiveSection === 'leads-vault' && (
+        <OwnerLeadsVaultView
+          leads={store.submittedLeads || []}
+          onDeleteLead={(lead) =>
+            askPasswordToMoveToTrash(
+              'Delete Google Maps Lead?',
+              `Enter Password to move "${lead.companyName}" (${lead.phone}) to Recently Deleted.`,
+              () => deleteSubmittedLead(lead.id)
+            )
+          }
+        />
+      )}
+
+      {effectiveSection === 'staff-messages' && (
+        <OwnerMessagesInboxView
+          messages={store.staffMessages || []}
+          staffProfiles={store.staffProfiles}
+          staffById={staffById}
+          onSendOwnerReply={sendStaffChatMessage}
+          onMarkReadByOwner={markStaffMessagesReadByOwner}
+          onDeleteMessage={(msg) =>
+            askPasswordToMoveToTrash(
+              'Delete Staff Chat Message?',
+              `Enter Password to move message from ID #${msg.staffId} (${msg.senderName}) to Recently Deleted.`,
+              () => deleteStaffChatMessage(msg.id)
+            )
+          }
         />
       )}
 

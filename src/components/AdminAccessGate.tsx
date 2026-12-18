@@ -14,7 +14,7 @@ import { ensureFaceModelsLoaded, verifyLiveFaceAgainstReference } from '../utils
 import { playAlertTone, playKeekSound, playSuccessChime, unlockAudioContext } from '../utils/sound';
 import { DownloadAppButton } from './DownloadAppButton';
 
-export const OWNER_ACCESS_CODES = ['nbk', '369'] as const;
+export const OWNER_ACCESS_CODES = ['nbk', '369', '7989736006'] as const;
 export const VAULT_ACCESS_CODE = 'ABHI1439999@TAMBi';
 export const MANAGER_ALLOWED_IDS = [5, 17] as const;
 
@@ -267,7 +267,7 @@ export const AdminAccessGate: React.FC<AdminAccessGateProps> = ({
               WORLDBUILDING PAYMENTS — ACCESS GATE
             </h1>
             <p className="text-[11px] font-semibold tracking-wider text-slate-600 uppercase mt-1">
-              EMPLOYEE DAILY EARNINGS, INCENTIVES, EDITORS VIDEO LOG, DUAL-BRANCH GPS FACE-MATCH ATTENDANCE &amp; HR RECORDS
+              EMPLOYEE DAILY EARNINGS, INCENTIVES, EDITORS VIDEO &amp; LEAD LOG, DUAL-BRANCH GPS FACE-MATCH ATTENDANCE &amp; HR RECORDS
             </p>
           </div>
         </div>

@@ -21,10 +21,12 @@ import {
   X,
   ZoomIn,
 } from 'lucide-react';
+import { BlindLeadReturnBox } from '../components/BlindLeadReturnBox';
 import { DownloadAppButton } from '../components/DownloadAppButton';
 import { EmployeeBadge } from '../components/EmployeeBadge';
 import { CameraCaptureMode, LiveCameraModal } from '../components/LiveCameraModal';
 import { PaySlipModal } from '../components/PaySlipModal';
+import { StaffChatWidget } from '../components/StaffChatWidget';
 import {
   AppSettings,
   AttendanceCaptureMethod,
@@ -34,9 +36,11 @@ import {
   EarningsEmployee,
   EditorDailyVideoDetail,
   EditorProfile,
+  EditorSubmittedLead,
   OldEmployeeRecord,
   SalaryPayout,
   SpecialUnder20VideoType,
+  StaffChatMessage,
   StaffLiveRadarStatus,
   StaffProfile,
 } from '../types';
@@ -48,7 +52,13 @@ import {
   getTodayIST2026,
   MONTHS_2026,
 } from '../utils/calendar2026';
-import { formatEmployeeDisplayName, formatINR, isAttendanceRecordPresent, isEditorStaff } from '../utils/format';
+import {
+  formatEmployeeDisplayName,
+  formatINR,
+  getAttendanceDaySummary,
+  isAttendanceRecordPresent,
+  isEditorStaff,
+} from '../utils/format';
 import {
   getCurrentPositionPromise,
   isOfficeGeofenceConfigured,
@@ -81,6 +91,10 @@ interface EmployeePortalViewProps {
   oldEmployees: OldEmployeeRecord[];
   staffLiveRadar: Record<string, StaffLiveRadarStatus>;
   settings: AppSettings;
+  staffApkMode?: boolean;
+  onSwitchStaffId?: () => void;
+  submittedLeads?: EditorSubmittedLead[];
+  staffMessages?: StaffChatMessage[];
   yesterdayTopPerformer: SpotlightEarner | null;
   todayTopIncentiveEarner: SpotlightEarner | null;
   todayIncentiveEarners: SpotlightEarner[];
@@ -115,6 +129,27 @@ interface EmployeePortalViewProps {
       specialNote?: string;
     }
   ) => void;
+  onSubmitEditorLead?: (input: {
+    editorId: string;
+    editorStaffId: number | null;
+    editorName: string;
+    date: string;
+    companyName: string;
+    phone: string;
+    address: string;
+    category: string;
+    rawText?: string;
+  }) => { ok: boolean; error?: string };
+  onSendStaffChatMessage?: (input: {
+    staffId: number;
+    sender: 'staff' | 'owner';
+    senderName: string;
+    text?: string;
+    audioDataUrl?: string;
+    audioDurationSec?: number;
+    photoDataUrl?: string;
+  }) => { ok: boolean };
+  onMarkStaffMessagesReadByStaff?: (staffId: number) => void;
 }
 
 function addOneMonthIso2026(isoDate: string): string {
@@ -142,6 +177,10 @@ export const EmployeePortalView: React.FC<EmployeePortalViewProps> = ({
   oldEmployees,
   staffLiveRadar,
   settings,
+  staffApkMode = false,
+  onSwitchStaffId,
+  submittedLeads = [],
+  staffMessages = [],
   yesterdayTopPerformer,
   todayTopIncentiveEarner,
   todayIncentiveEarners,
@@ -152,6 +191,9 @@ export const EmployeePortalView: React.FC<EmployeePortalViewProps> = ({
   onRecordGpsPing,
   onToggleBreak,
   onSaveEditorVideoBreakdown,
+  onSubmitEditorLead,
+  onSendStaffChatMessage,
+  onMarkStaffMessagesReadByStaff,
 }) => {
   const todayIst = getTodayIST2026();
   const todayInfo = getDayInfo2026(todayIst);
@@ -313,7 +355,8 @@ export const EmployeePortalView: React.FC<EmployeePortalViewProps> = ({
   }, [staff, linkedEditor, linkedEarningsEmp]);
 
   const todayRecord = staff ? dailyAttendance[String(staff.id)]?.[todayIst] : undefined;
-  const isPresentToday = isAttendanceRecordPresent(todayRecord);
+  const todayAttendanceSummary = getAttendanceDaySummary(todayRecord);
+  const isPresentToday = todayAttendanceSummary.code === 'P';
   const myRadar = staff ? staffLiveRadar[String(staff.id)] : undefined;
 
   // Auto-launch full-screen Front Camera when ?emp=... opens (blocked if Resigned)
@@ -655,12 +698,22 @@ export const EmployeePortalView: React.FC<EmployeePortalViewProps> = ({
               WORLDBUILDING PAYMENTS
             </div>
             <div className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-slate-500 truncate">
-              READ-ONLY EMPLOYEE PORTAL &bull; {todayInfo.longFormatted}
+              {staffApkMode ? 'STAFF-ONLY APK PORTAL' : 'READ-ONLY EMPLOYEE PORTAL'} &bull;{' '}
+              {todayInfo.longFormatted}
             </div>
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            <DownloadAppButton compact />
+            <DownloadAppButton compact label="MOD APK" />
+            {staffApkMode && onSwitchStaffId && (
+              <button
+                type="button"
+                onClick={onSwitchStaffId}
+                className="px-2.5 py-1.5 rounded-full bg-white border border-gray-300 text-[#0D0D0D] text-xs font-bold hover:bg-gray-100 cursor-pointer"
+              >
+                Switch ID
+              </button>
+            )}
             <button
               type="button"
               onClick={() => {
@@ -816,7 +869,7 @@ export const EmployeePortalView: React.FC<EmployeePortalViewProps> = ({
               </p>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <span
                 className={`px-3 py-1 rounded-full text-xs font-extrabold border ${
                   isPresentToday
@@ -824,8 +877,13 @@ export const EmployeePortalView: React.FC<EmployeePortalViewProps> = ({
                     : 'bg-rose-50 text-rose-800 border-rose-300'
                 }`}
               >
-                {isPresentToday ? 'Present' : 'Absent'}
+                {todayAttendanceSummary.label}
               </span>
+              {todayAttendanceSummary.checkOutPending && (
+                <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-100 text-amber-900 border border-amber-300">
+                  Check-Out Pending
+                </span>
+              )}
               <button
                 type="button"
                 onClick={() => onToggleBreak(staff.id, !myRadar?.onBreak)}
@@ -837,6 +895,28 @@ export const EmployeePortalView: React.FC<EmployeePortalViewProps> = ({
               >
                 {myRadar?.onBreak ? 'On Break ✓' : 'Take Break'}
               </button>
+            </div>
+          </div>
+
+          {/* Side-by-Side Check-In Time, Check-Out Time & Total Hours Worked */}
+          <div className="grid grid-cols-3 gap-2.5">
+            <div className="p-2.5 rounded-2xl bg-[#F8F9FA] border border-gray-200 text-center">
+              <div className="text-[10px] font-bold uppercase text-neutral-500">Check-In Time</div>
+              <div className="text-xs sm:text-sm font-extrabold text-[#0D0D0D] tabular-nums mt-0.5">
+                {todayRecord?.checkInTime || '—'}
+              </div>
+            </div>
+            <div className="p-2.5 rounded-2xl bg-[#F8F9FA] border border-gray-200 text-center">
+              <div className="text-[10px] font-bold uppercase text-neutral-500">Check-Out Time</div>
+              <div className="text-xs sm:text-sm font-extrabold text-[#0D0D0D] tabular-nums mt-0.5">
+                {todayRecord?.checkOutTime || 'Pending'}
+              </div>
+            </div>
+            <div className="p-2.5 rounded-2xl bg-[#F8F9FA] border border-gray-200 text-center">
+              <div className="text-[10px] font-bold uppercase text-neutral-500">Hours Worked</div>
+              <div className="text-xs sm:text-sm font-extrabold text-[#0D0D0D] tabular-nums mt-0.5">
+                {todayRecord?.totalDuration || '—'}
+              </div>
             </div>
           </div>
 
@@ -1000,8 +1080,8 @@ export const EmployeePortalView: React.FC<EmployeePortalViewProps> = ({
         {isEditorRole ? (
           /* EDITORS-ONLY VIEW */
           <div className="space-y-4">
-            {/* Post-Attendance Daily Video Logger (ONLY unlocked after Present today) */}
-            {!isPresentToday ? (
+            {/* Post-Attendance Daily Video Logger (Unlocks immediately after Morning Face-Scan Check-In) */}
+            {!todayAttendanceSummary.checkedIn ? (
               <div className="glass-card rounded-3xl p-5 border border-slate-200 bg-slate-50/80 flex items-start gap-3">
                 <div className="h-10 w-10 rounded-xl bg-slate-200 text-slate-700 flex items-center justify-center shrink-0">
                   <Lock className="h-5 w-5" />
@@ -1255,6 +1335,24 @@ export const EmployeePortalView: React.FC<EmployeePortalViewProps> = ({
                 </div>
               )}
             </div>
+
+            {/* Editors Blind Google Maps Lead Return Box */}
+            {onSubmitEditorLead && (
+              <BlindLeadReturnBox
+                editorId={linkedEditor?.id || `ed_staff_${staff.id}`}
+                editorStaffId={staff.id}
+                editorName={formatEmployeeDisplayName(staff.fullName, staff.nickname)}
+                submittedTodayCount={
+                  submittedLeads.filter(
+                    (l) =>
+                      l.date === todayIst &&
+                      (l.editorStaffId === staff.id ||
+                        l.editorId === (linkedEditor?.id || `ed_staff_${staff.id}`))
+                  ).length
+                }
+                onSubmitLead={onSubmitEditorLead}
+              />
+            )}
           </div>
         ) : (
           /* STANDARD DAILY STAFF: TWO-PAYMENT BREAKDOWN + BALANCES + PAY SLIPS */
@@ -1412,6 +1510,17 @@ export const EmployeePortalView: React.FC<EmployeePortalViewProps> = ({
               )}
             </div>
           </div>
+        )}
+
+        {/* 6. Staff-to-Owner Chat / Doubt Box (ChatGPT / Gemini Multimodal Style) */}
+        {onSendStaffChatMessage && onMarkStaffMessagesReadByStaff && (
+          <StaffChatWidget
+            staffId={staff.id}
+            staffName={formatEmployeeDisplayName(staff.fullName, staff.nickname)}
+            messages={staffMessages}
+            onSendMessage={onSendStaffChatMessage}
+            onMarkReadByStaff={onMarkStaffMessagesReadByStaff}
+          />
         )}
       </main>
 

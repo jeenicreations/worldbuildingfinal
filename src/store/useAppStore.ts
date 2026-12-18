@@ -11,10 +11,12 @@ import {
   EarningsEmployee,
   EditorDailyVideoDetail,
   EditorProfile,
+  EditorSubmittedLead,
   OldEmployeeRecord,
   RecentlyDeletedItem,
   SalaryPayout,
   SpecialUnder20VideoType,
+  StaffChatMessage,
   StaffLiveRadarStatus,
   StaffProfile,
   SyncStatus,
@@ -57,9 +59,9 @@ import {
 
 export const STORAGE_KEY = 'wb_payments_2026_v2';
 const LEGACY_STORAGE_KEY = 'wb_payments_2026_v1';
-export const OWNER_ACCESS_CODES = ['nbk', '369'] as const;
+export const OWNER_ACCESS_CODES = ['nbk', '369', '7989736006'] as const;
 export const ADMIN_DELETE_PASSWORD = '7989736606';
-export const ADMIN_DELETE_CODES = ['nbk', '369', ADMIN_DELETE_PASSWORD];
+export const ADMIN_DELETE_CODES = ['nbk', '369', ADMIN_DELETE_PASSWORD, '7989736006'];
 
 const DEFAULT_STORE: AppDataStore = {
   version: 2,
@@ -79,6 +81,8 @@ const DEFAULT_STORE: AppDataStore = {
   salaryPayouts: [],
   oldEmployees: [],
   recentlyDeleted: [],
+  submittedLeads: [],
+  staffMessages: [],
   tombstones: {},
   idSequenceCounter: 0,
   settings: {
@@ -142,6 +146,8 @@ function loadInitialStore(): AppDataStore {
       salaryPayouts: Array.isArray(parsed.salaryPayouts) ? parsed.salaryPayouts : [],
       oldEmployees: Array.isArray(parsed.oldEmployees) ? parsed.oldEmployees : [],
       recentlyDeleted: Array.isArray(parsed.recentlyDeleted) ? parsed.recentlyDeleted : [],
+      submittedLeads: Array.isArray(parsed.submittedLeads) ? parsed.submittedLeads : [],
+      staffMessages: Array.isArray(parsed.staffMessages) ? parsed.staffMessages : [],
       tombstones: parsed.tombstones && typeof parsed.tombstones === 'object' ? parsed.tombstones : {},
       idSequenceCounter: Math.max(
         typeof parsed.idSequenceCounter === 'number' ? parsed.idSequenceCounter : 0,
@@ -245,6 +251,8 @@ function getDomainFingerprint(s: AppDataStore): string {
     salaryPayouts: s.salaryPayouts,
     oldEmployees: s.oldEmployees,
     recentlyDeleted: s.recentlyDeleted,
+    submittedLeads: s.submittedLeads || [],
+    staffMessages: s.staffMessages || [],
     tombstones: s.tombstones || {},
     idSequenceCounter: s.idSequenceCounter,
     officeLat: s.settings.officeLat ?? null,
@@ -620,6 +628,8 @@ export function useAppStore(isUnlocked = true) {
     store.salaryPayouts,
     store.oldEmployees,
     store.recentlyDeleted,
+    store.submittedLeads,
+    store.staffMessages,
     store.tombstones,
     store.idSequenceCounter,
     store.settings.googleSheetsUrl,
@@ -790,6 +800,8 @@ export function useAppStore(isUnlocked = true) {
     store.salaryPayouts,
     store.oldEmployees,
     store.recentlyDeleted,
+    store.submittedLeads,
+    store.staffMessages,
     store.tombstones,
     store.idSequenceCounter,
     store.settings.googleSheetsUrl,
@@ -2471,9 +2483,192 @@ export function useAppStore(isUnlocked = true) {
             { ...record, updatedAt: now },
           ],
         };
+      } else if (item.category === 'Editor Lead') {
+        const { lead } = data as { lead: EditorSubmittedLead };
+        const nextTomb = { ...(next.tombstones || {}) };
+        delete nextTomb[`lead:${lead.id}`];
+        next = {
+          ...next,
+          tombstones: nextTomb,
+          submittedLeads: [
+            ...(next.submittedLeads || []).filter((l) => l.id !== lead.id),
+            { ...lead, updatedAt: now },
+          ].sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+        };
+      } else if (item.category === 'Staff Chat Message') {
+        const { msg } = data as { msg: StaffChatMessage };
+        const nextTomb = { ...(next.tombstones || {}) };
+        delete nextTomb[`msg:${msg.id}`];
+        next = {
+          ...next,
+          tombstones: nextTomb,
+          staffMessages: [
+            ...(next.staffMessages || []).filter((m) => m.id !== msg.id),
+            { ...msg, updatedAt: now },
+          ].sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
+        };
       }
 
       return next;
+    });
+  }, []);
+
+  // ---------------- EDITORS RETURN BOX (GOOGLE MAPS LEADS) ----------------
+  const submitEditorLead = useCallback(
+    (input: {
+      editorId: string;
+      editorStaffId: number | null;
+      editorName: string;
+      date: string;
+      companyName: string;
+      phone: string;
+      address: string;
+      category: string;
+      rawText?: string;
+    }): { ok: boolean; error?: string } => {
+      const company = input.companyName.trim();
+      const phone = input.phone.trim();
+      if (!company && !phone) {
+        return { ok: false, error: 'Enter at least Company Name or Phone / WhatsApp Number.' };
+      }
+      const now = Date.now();
+      const lead: EditorSubmittedLead = {
+        id: makeUid('lead'),
+        editorStaffId: input.editorStaffId,
+        editorId: input.editorId,
+        editorName: input.editorName.trim() || 'Editor',
+        date: input.date,
+        companyName: company || 'Unnamed Business',
+        phone: phone || '-',
+        address: input.address.trim() || '-',
+        category: input.category.trim() || 'General',
+        ...(input.rawText?.trim() ? { rawText: input.rawText.trim() } : {}),
+        createdAt: new Date(now).toISOString(),
+        updatedAt: now,
+      };
+      setStore((prev) => ({
+        ...prev,
+        submittedLeads: [lead, ...(prev.submittedLeads || [])],
+      }));
+      return { ok: true };
+    },
+    []
+  );
+
+  const deleteSubmittedLead = useCallback((leadId: string) => {
+    const now = Date.now();
+    setStore((prev) => {
+      const target = (prev.submittedLeads || []).find((l) => l.id === leadId);
+      if (!target) return prev;
+      const item: RecentlyDeletedItem = {
+        deleteId: makeUid('del'),
+        category: 'Editor Lead',
+        deletedAt: new Date(now).toISOString(),
+        recordDate: target.date,
+        label: `${target.companyName} (${target.phone}) — by ${target.editorName}`,
+        originalData: { lead: target },
+        updatedAt: now,
+        targetKey: `lead:${leadId}`,
+      };
+      return {
+        ...prev,
+        submittedLeads: (prev.submittedLeads || []).filter((l) => l.id !== leadId),
+        recentlyDeleted: [item, ...prev.recentlyDeleted],
+        tombstones: { ...(prev.tombstones || {}), [`lead:${leadId}`]: now },
+      };
+    });
+  }, []);
+
+  // ---------------- STAFF-TO-OWNER MULTIMODAL CHAT / DOUBT BOX ----------------
+  const sendStaffChatMessage = useCallback(
+    (input: {
+      staffId: number;
+      sender: 'staff' | 'owner';
+      senderName: string;
+      text?: string;
+      audioDataUrl?: string;
+      audioDurationSec?: number;
+      photoDataUrl?: string;
+    }): { ok: boolean } => {
+      const text = (input.text || '').trim();
+      if (!text && !input.audioDataUrl && !input.photoDataUrl) return { ok: false };
+      const now = Date.now();
+      const msg: StaffChatMessage = {
+        id: makeUid('msg'),
+        staffId: input.staffId,
+        sender: input.sender,
+        senderName: input.senderName,
+        ...(text ? { text } : {}),
+        ...(input.audioDataUrl ? { audioDataUrl: input.audioDataUrl } : {}),
+        ...(input.audioDurationSec ? { audioDurationSec: input.audioDurationSec } : {}),
+        ...(input.photoDataUrl ? { photoDataUrl: input.photoDataUrl } : {}),
+        readByOwner: input.sender === 'owner',
+        readByStaff: input.sender === 'staff',
+        createdAt: new Date(now).toISOString(),
+        updatedAt: now,
+      };
+      setStore((prev) => ({
+        ...prev,
+        staffMessages: [...(prev.staffMessages || []), msg],
+      }));
+      return { ok: true };
+    },
+    []
+  );
+
+  const markStaffMessagesReadByOwner = useCallback((staffId: number) => {
+    const now = Date.now();
+    setStore((prev) => {
+      const list = prev.staffMessages || [];
+      let changed = false;
+      const nextList = list.map((m) => {
+        if (m.staffId === staffId && m.sender === 'staff' && !m.readByOwner) {
+          changed = true;
+          return { ...m, readByOwner: true, updatedAt: now };
+        }
+        return m;
+      });
+      return changed ? { ...prev, staffMessages: nextList } : prev;
+    });
+  }, []);
+
+  const markStaffMessagesReadByStaff = useCallback((staffId: number) => {
+    const now = Date.now();
+    setStore((prev) => {
+      const list = prev.staffMessages || [];
+      let changed = false;
+      const nextList = list.map((m) => {
+        if (m.staffId === staffId && m.sender === 'owner' && !m.readByStaff) {
+          changed = true;
+          return { ...m, readByStaff: true, updatedAt: now };
+        }
+        return m;
+      });
+      return changed ? { ...prev, staffMessages: nextList } : prev;
+    });
+  }, []);
+
+  const deleteStaffChatMessage = useCallback((msgId: string) => {
+    const now = Date.now();
+    setStore((prev) => {
+      const target = (prev.staffMessages || []).find((m) => m.id === msgId);
+      if (!target) return prev;
+      const item: RecentlyDeletedItem = {
+        deleteId: makeUid('del'),
+        category: 'Staff Chat Message',
+        deletedAt: new Date(now).toISOString(),
+        recordDate: target.createdAt.slice(0, 10),
+        label: `ID #${target.staffId} (${target.senderName}) — ${target.text || 'Voice/Photo Message'}`,
+        originalData: { msg: target },
+        updatedAt: now,
+        targetKey: `msg:${msgId}`,
+      };
+      return {
+        ...prev,
+        staffMessages: (prev.staffMessages || []).filter((m) => m.id !== msgId),
+        recentlyDeleted: [item, ...prev.recentlyDeleted],
+        tombstones: { ...(prev.tombstones || {}), [`msg:${msgId}`]: now },
+      };
     });
   }, []);
 
@@ -2543,6 +2738,8 @@ export function useAppStore(isUnlocked = true) {
         salaryPayouts: Array.isArray(parsed.salaryPayouts) ? parsed.salaryPayouts : [],
         oldEmployees: Array.isArray(parsed.oldEmployees) ? parsed.oldEmployees : [],
         recentlyDeleted: Array.isArray(parsed.recentlyDeleted) ? parsed.recentlyDeleted : [],
+        submittedLeads: Array.isArray(parsed.submittedLeads) ? parsed.submittedLeads : [],
+        staffMessages: Array.isArray(parsed.staffMessages) ? parsed.staffMessages : [],
         tombstones: parsed.tombstones || {},
         idSequenceCounter: Math.max(parsed.idSequenceCounter || 0, maxStaffId),
         settings: {
@@ -2639,6 +2836,12 @@ export function useAppStore(isUnlocked = true) {
     deleteSalaryPayout,
     restoreDeletedItem,
     permanentlyDeleteItem,
+    submitEditorLead,
+    deleteSubmittedLead,
+    sendStaffChatMessage,
+    markStaffMessagesReadByOwner,
+    markStaffMessagesReadByStaff,
+    deleteStaffChatMessage,
     updateSettings,
     exportJsonBackup,
     importJsonBackup,

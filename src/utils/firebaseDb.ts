@@ -60,6 +60,8 @@ const COLLECTIONS = {
   salaryPayouts: 'wb_salary_payouts',
   oldEmployees: 'wb_old_employees',
   recentlyDeleted: 'wb_recently_deleted',
+  submittedLeads: 'wb_submitted_leads',
+  staffMessages: 'wb_staff_messages',
 } as const;
 
 export type FirestoreSnapshotCache = Map<string, Map<string, string>>;
@@ -254,6 +256,14 @@ export function buildFirestoreCollectionDocs(
     put(COLLECTIONS.recentlyDeleted, del.deleteId, del as unknown as Record<string, unknown>);
   }
 
+  for (const lead of store.submittedLeads || []) {
+    put(COLLECTIONS.submittedLeads, lead.id, lead as unknown as Record<string, unknown>);
+  }
+
+  for (const msg of store.staffMessages || []) {
+    put(COLLECTIONS.staffMessages, msg.id, msg as unknown as Record<string, unknown>);
+  }
+
   return map;
 }
 
@@ -289,6 +299,12 @@ function reconstructStoreFromRawMaps(
   const recentlyDeleted = Array.from(
     rawCollections.get(COLLECTIONS.recentlyDeleted)?.values() || []
   ).map((d) => d as unknown as RecentlyDeletedItem);
+  const submittedLeads = Array.from(
+    rawCollections.get(COLLECTIONS.submittedLeads)?.values() || []
+  ).map((d) => d as unknown as import('../types').EditorSubmittedLead);
+  const staffMessages = Array.from(
+    rawCollections.get(COLLECTIONS.staffMessages)?.values() || []
+  ).map((d) => d as unknown as import('../types').StaffChatMessage);
 
   const readNumericGrid = (colName: string) => {
     const values: Record<string, Record<string, number>> = {};
@@ -369,6 +385,8 @@ function reconstructStoreFromRawMaps(
       salaryPayouts,
       oldEmployees,
       recentlyDeleted,
+      submittedLeads,
+      staffMessages,
       tombstones:
         tombDoc?.map && typeof tombDoc.map === 'object'
           ? (tombDoc.map as Record<string, number>)

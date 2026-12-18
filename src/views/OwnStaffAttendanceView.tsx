@@ -8,12 +8,13 @@ import {
   Link2,
   MessageCircle,
   Search,
+  Smartphone,
   UserCheck,
 } from 'lucide-react';
 import { DownloadAppButton } from '../components/DownloadAppButton';
 import { EmployeeBadge } from '../components/EmployeeBadge';
 import { StaffProfile } from '../types';
-import { buildEmployeePortalUrl } from '../utils/empLink';
+import { buildEmployeePortalUrl, buildStaffApkUrl } from '../utils/empLink';
 import { cleanDigits, formatEmployeeDisplayName } from '../utils/format';
 
 interface OwnStaffAttendanceViewProps {
@@ -37,6 +38,7 @@ export const OwnStaffAttendanceView: React.FC<OwnStaffAttendanceViewProps> = ({
   );
   const [search, setSearch] = useState('');
   const [copiedId, setCopiedId] = useState<number | null>(null);
+  const [copiedApkId, setCopiedApkId] = useState<number | 'generic' | null>(null);
 
   const parsedId = useMemo(() => {
     const n = parseInt(staffIdInput.trim(), 10);
@@ -54,6 +56,17 @@ export const OwnStaffAttendanceView: React.FC<OwnStaffAttendanceViewProps> = ({
     }
     setCopiedId(staff.id);
     window.setTimeout(() => setCopiedId((prev) => (prev === staff.id ? null : prev)), 2500);
+  };
+
+  const handleCopyStaffApk = async (staff?: StaffProfile) => {
+    const url = buildStaffApkUrl(staff);
+    try {
+      await navigator.clipboard.writeText(url);
+    } catch {
+      // Fallback
+    }
+    setCopiedApkId(staff ? staff.id : 'generic');
+    window.setTimeout(() => setCopiedApkId(null), 2500);
   };
 
   const buildWhatsAppHref = (staff: StaffProfile) => {
@@ -217,6 +230,47 @@ export const OwnStaffAttendanceView: React.FC<OwnStaffAttendanceViewProps> = ({
                 <DownloadAppButton compact />
               </div>
             </div>
+
+            {/* Dedicated Isolated Staff-Only APK / PWA (?mode=staff_apk) */}
+            <div className="p-3 rounded-xl bg-[#0D0D0D] text-white flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="min-w-0">
+                <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#D4AF37] flex items-center gap-1.5">
+                  <Smartphone className="h-3.5 w-3.5" />
+                  Isolated Staff-Only APK / PWA Link (Zero Admin Access)
+                </div>
+                <code className="text-xs font-mono text-neutral-200 break-all">
+                  {buildStaffApkUrl(matchedStaff)}
+                </code>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => void handleCopyStaffApk(matchedStaff)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-white text-[#0D0D0D] hover:bg-neutral-200 cursor-pointer"
+                >
+                  {copiedApkId === matchedStaff.id ? (
+                    <>
+                      <Check className="h-3.5 w-3.5 text-emerald-600" />
+                      Copied Staff APK ✓
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="h-3.5 w-3.5" />
+                      Copy Staff APK Link
+                    </>
+                  )}
+                </button>
+                <a
+                  href={buildStaffApkUrl(matchedStaff)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold bg-[#D4AF37] text-[#0D0D0D] hover:brightness-95"
+                >
+                  <ExternalLink className="h-3.5 w-3.5" />
+                  Open Staff APK
+                </a>
+              </div>
+            </div>
           </div>
         ) : (
           <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-xs text-slate-600 flex items-center gap-2">
@@ -228,6 +282,50 @@ export const OwnStaffAttendanceView: React.FC<OwnStaffAttendanceViewProps> = ({
             </span>
           </div>
         )}
+      </div>
+
+      {/* Universal Staff-Only APK Portal Banner (?mode=staff_apk) */}
+      <div className="rounded-3xl bg-white border border-gray-200 p-5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="space-y-1">
+          <div className="text-xs font-extrabold uppercase tracking-wider text-[#0D0D0D] flex items-center gap-1.5">
+            <Smartphone className="h-4 w-4 text-emerald-600" />
+            Universal Staff-Only APK Mode (?mode=staff_apk)
+          </div>
+          <p className="text-xs text-neutral-600">
+            Share this link with any employee to install a standalone Staff-Only App (asks only their Staff ID — hides all admin dashboards, HR lists &amp; revenue totals).
+          </p>
+          <code className="block text-xs font-mono text-neutral-700 break-all pt-1">
+            {buildStaffApkUrl()}
+          </code>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => void handleCopyStaffApk()}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold bg-[#0D0D0D] text-white hover:bg-neutral-800 cursor-pointer"
+          >
+            {copiedApkId === 'generic' ? (
+              <>
+                <Check className="h-3.5 w-3.5 text-emerald-400" />
+                Copied ✓
+              </>
+            ) : (
+              <>
+                <Copy className="h-3.5 w-3.5" />
+                Copy Universal Staff APK
+              </>
+            )}
+          </button>
+          <a
+            href={buildStaffApkUrl()}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold bg-gray-100 text-[#0D0D0D] border border-gray-300 hover:bg-gray-200"
+          >
+            <ExternalLink className="h-3.5 w-3.5" />
+            Launch
+          </a>
+        </div>
       </div>
 
       {/* Quick Directory of All Staff Attendance Links */}

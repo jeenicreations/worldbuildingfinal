@@ -55,6 +55,8 @@ export type NavSection =
   | 'daily-earnings'
   | 'daily-incentives'
   | 'editors-videos'
+  | 'leads-vault'
+  | 'staff-messages'
   | 'staff-attendance'
   | 'own-staff-attendance'
   | 'office-radar'
@@ -199,7 +201,39 @@ export type RecentlyDeletedCategory =
   | 'Earnings Employee'
   | 'Staff Profile'
   | 'Attendance Roster Entry'
-  | 'Old Employee';
+  | 'Old Employee'
+  | 'Editor Lead'
+  | 'Staff Chat Message';
+
+export interface EditorSubmittedLead {
+  id: string;
+  editorStaffId: number | null;
+  editorId: string;
+  editorName: string;
+  date: string; // YYYY-MM-DD (IST)
+  companyName: string;
+  phone: string;
+  address: string;
+  category: string;
+  rawText?: string;
+  createdAt: string;
+  updatedAt: number;
+}
+
+export interface StaffChatMessage {
+  id: string;
+  staffId: number;
+  sender: 'staff' | 'owner';
+  senderName: string;
+  text?: string;
+  audioDataUrl?: string;
+  audioDurationSec?: number;
+  photoDataUrl?: string;
+  readByOwner: boolean;
+  readByStaff: boolean;
+  createdAt: string;
+  updatedAt: number;
+}
 
 export interface RecentlyDeletedItem {
   deleteId: string;
@@ -248,6 +282,8 @@ export interface AppDataStore {
   salaryPayouts: SalaryPayout[];
   oldEmployees: OldEmployeeRecord[];
   recentlyDeleted: RecentlyDeletedItem[];
+  submittedLeads?: EditorSubmittedLead[];
+  staffMessages?: StaffChatMessage[];
   tombstones?: Record<string, number>;
   idSequenceCounter: number;
   settings: AppSettings;

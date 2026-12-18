@@ -1,8 +1,10 @@
 import React, { useMemo } from 'react';
 import {
+  AlertTriangle,
   Clock,
   Coffee,
   MapPin,
+  MessageCircle,
   Navigation,
   Radio,
   Settings,
@@ -19,7 +21,11 @@ import {
   StaffProfile,
 } from '../types';
 import { getISTHourMinute, getTodayIST2026 } from '../utils/calendar2026';
-import { isAttendanceRecordPresent } from '../utils/format';
+import {
+  buildOverdue11AmWhatsAppHref,
+  hasAttendanceCheckIn,
+  isAttendanceRecordPresent,
+} from '../utils/format';
 import { isOfficeGeofenceConfigured } from '../utils/gps';
 
 interface OfficeRadarViewProps {
@@ -57,6 +63,7 @@ export const OfficeRadarView: React.FC<OfficeRadarViewProps> = ({
   const { hour, minute } = getISTHourMinute();
   const istMinutes = hour * 60 + minute;
   const isLunchWindow = istMinutes >= 12 * 60 + 30 && istMinutes <= 13 * 60;
+  const isPast11Am = hour >= 11;
   const geofenceConfigured = isOfficeGeofenceConfigured(settings);
 
   const rows = useMemo<RadarRow[]>(() => {
@@ -241,6 +248,9 @@ export const OfficeRadarView: React.FC<OfficeRadarViewProps> = ({
         ) : (
           <div className="divide-y divide-slate-200">
             {rows.map(({ staff, zone, record, radar, distanceMeters }) => {
+              const strictPresent = isAttendanceRecordPresent(record);
+              const isOverdue11Am = isPast11Am && !hasAttendanceCheckIn(record) && !strictPresent;
+
               const dotClass =
                 zone === 'inside'
                   ? 'bg-emerald-500 ring-4 ring-emerald-100'
@@ -250,14 +260,16 @@ export const OfficeRadarView: React.FC<OfficeRadarViewProps> = ({
 
               const statusLabel =
                 zone === 'inside'
-                  ? 'Inside Office'
+                  ? 'Inside Office (Check-Out Pending for P)'
                   : zone === 'break'
                     ? 'On Break'
-                    : record?.checkOutPhoto
-                      ? `Left / Checked Out${distanceMeters != null ? ` (${distanceMeters} meters away)` : ''}`
-                      : distanceMeters != null
-                        ? `Outside Office — ${distanceMeters} meters away`
-                        : 'Outside / Not Checked In';
+                    : strictPresent
+                      ? `Checked Out • P${distanceMeters != null ? ` (${distanceMeters}m away)` : ''}`
+                      : isOverdue11Am
+                        ? 'Overdue (No Check-In by 11 AM)'
+                        : distanceMeters != null
+                          ? `Outside Office — ${distanceMeters} meters away`
+                          : 'Outside / Not Checked In';
 
               const badgeStyle =
                 zone === 'inside'
@@ -313,6 +325,19 @@ export const OfficeRadarView: React.FC<OfficeRadarViewProps> = ({
                         {record.checkOutTime ? ` • Out: ${record.checkOutTime}` : ''}
                         {record.totalDuration ? ` (${record.totalDuration})` : ''}
                       </span>
+                    )}
+
+                    {isOverdue11Am && (
+                      <a
+                        href={buildOverdue11AmWhatsAppHref(staff)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700"
+                      >
+                        <AlertTriangle className="h-3.5 w-3.5" />
+                        <MessageCircle className="h-3.5 w-3.5" />
+                        Send WhatsApp Enquiry
+                      </a>
                     )}
 
                     <button

@@ -17,7 +17,9 @@ import {
   LayoutGrid,
   Link2,
   Loader2,
+  Lock,
   LogOut,
+  MessageSquare,
   Radio,
   RefreshCw,
   Trash2,
@@ -51,6 +53,8 @@ interface AppShellProps {
   lastSyncedAt: string | null;
   recentlyDeletedCount: number;
   oldEmployeesCount: number;
+  submittedLeadsCount?: number;
+  unreadMessagesCount?: number;
   onSyncNow: () => void;
   onDownloadTodayPdf?: () => void;
   children: React.ReactNode;
@@ -81,15 +85,29 @@ const NAV_ITEMS: NavItemConfig[] = [
   },
   {
     id: 'editors-videos',
-    label: 'Editors (Daily Videos Log)',
-    subtitle: 'Date-wise edited video counts',
+    label: 'Editors (Video & Return Box)',
+    subtitle: 'Daily videos & Google Maps leads',
     glassClass: 'glass-sky',
     icon: Video,
   },
   {
+    id: 'leads-vault',
+    label: 'Editors Leads Vault (Owner)',
+    subtitle: 'Google Maps collected business leads',
+    glassClass: 'glass-indigo',
+    icon: Lock,
+  },
+  {
+    id: 'staff-messages',
+    label: 'Staff Messages Inbox',
+    subtitle: 'Text, voice notes & photos from staff',
+    glassClass: 'glass-cyan',
+    icon: MessageSquare,
+  },
+  {
     id: 'staff-attendance',
-    label: 'Staff Attendance (Live Camera)',
-    subtitle: 'Manual Snap + Auto Face Kiosk',
+    label: 'Staff Attendance (P / A Log)',
+    subtitle: 'Morning In + Evening Out = P • 11 AM Alert',
     glassClass: 'glass-amber',
     icon: CalendarCheck,
   },
@@ -162,6 +180,8 @@ export const AppShell: React.FC<AppShellProps> = ({
   lastSyncedAt,
   recentlyDeletedCount,
   oldEmployeesCount,
+  submittedLeadsCount = 0,
+  unreadMessagesCount = 0,
   onSyncNow,
   onDownloadTodayPdf,
   children,
@@ -215,13 +235,24 @@ export const AppShell: React.FC<AppShellProps> = ({
                 WORLDBUILDING PAYMENTS
               </h1>
               <p className="text-[9px] sm:text-[11px] font-semibold tracking-wider text-neutral-500 uppercase truncate">
-                EMPLOYEE DAILY EARNINGS, INCENTIVES, EDITORS VIDEO LOG, DUAL-BRANCH GPS FACE-MATCH ATTENDANCE &amp; HR RECORDS
+                EMPLOYEE DAILY EARNINGS, INCENTIVES, EDITORS VIDEO &amp; LEAD LOG, DUAL-BRANCH GPS FACE-MATCH ATTENDANCE &amp; HR RECORDS
               </p>
             </div>
           </div>
 
           {/* Right Header Pills: Gold Coins Pill + ↓ MOD APK + Live Cloud Synced + Sound + Lock */}
           <div className="flex items-center gap-1.5 shrink-0">
+            {accessRole === 'owner' && unreadMessagesCount > 0 && (
+              <button
+                type="button"
+                onClick={() => handleNavigate('staff-messages')}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-xs font-extrabold bg-[#0D0D0D] text-white hover:bg-neutral-800 cursor-pointer shrink-0 tabular-nums"
+              >
+                <MessageSquare className="h-3.5 w-3.5 text-[#D4AF37]" />
+                <span>{unreadMessagesCount}</span>
+              </button>
+            )}
+
             <button
               type="button"
               onClick={() => handleNavigate('daily-incentives')}
@@ -434,7 +465,9 @@ export const AppShell: React.FC<AppShellProps> = ({
                     return (
                       item.id !== 'salary-payouts' &&
                       item.id !== 'recently-deleted' &&
-                      item.id !== 'old-employees'
+                      item.id !== 'old-employees' &&
+                      item.id !== 'leads-vault' &&
+                      item.id !== 'staff-messages'
                     );
                   }
                   return true;
@@ -446,6 +479,10 @@ export const AppShell: React.FC<AppShellProps> = ({
                       ? recentlyDeletedCount
                       : item.id === 'old-employees' && oldEmployeesCount > 0
                       ? oldEmployeesCount
+                      : item.id === 'leads-vault' && submittedLeadsCount > 0
+                      ? submittedLeadsCount
+                      : item.id === 'staff-messages' && unreadMessagesCount > 0
+                      ? unreadMessagesCount
                       : null;
 
                   return (

@@ -201,6 +201,8 @@ function syncAllReadableTabs(ss, tables) {
   if (tables.salaryPayouts2026) replaceTabRows(ss, "Salary Payouts 2026", tables.salaryPayouts2026);
   if (tables.oldEmployees) replaceTabRows(ss, "Old Employees", tables.oldEmployees);
   if (tables.recentlyDeletedAuditLog) replaceTabRows(ss, "Recently Deleted & Audit Log", tables.recentlyDeletedAuditLog);
+  if (tables.googleMapsLeads2026) replaceTabRows(ss, "Google Maps Leads 2026", tables.googleMapsLeads2026);
+  if (tables.staffMessages2026) replaceTabRows(ss, "Staff Messages 2026", tables.staffMessages2026);
 }
 
 function replaceTabRows(ss, tabName, rows) {
@@ -252,6 +254,14 @@ function setupAllTabs(ss) {
     {
       name: "Recently Deleted & Audit Log",
       headers: ["Action", "Staff ID", "Employee Name (Nickname)", "Record Category", "Record Date", "Amount (₹)", "Verification", "Timestamp"]
+    },
+    {
+      name: "Google Maps Leads 2026",
+      headers: ["Date", "Editor ID", "Editor Name", "Company Name", "Phone / WhatsApp", "Address", "Category", "Submitted At"]
+    },
+    {
+      name: "Staff Messages 2026",
+      headers: ["Staff ID", "Staff Name", "Direction", "Type", "Message", "Timestamp"]
     }
   ];
 
@@ -437,4 +447,39 @@ function saveDailyPdfToDrive() {
 
   const blob = HtmlService.createHtmlOutput(html).getAs("application/pdf").setName("WORLDBUILDING_PAYMENTS_" + isoDate + ".pdf");
   folder.createFile(blob);
+}
+
+/**
+ * Optional automated 11:00 AM IST Absence Enquiry Webhook Trigger.
+ * Set Script Property WHATSAPP_WEBHOOK_URL in Project Settings -> Script Properties to enable.
+ */
+function check11AmAbsenceEnquiryWebhook() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const stateSheet = ss.getSheetByName("Cloud_JSON_State");
+  if (!stateSheet || stateSheet.getLastRow() < 2) return;
+  const webhookUrl = PropertiesService.getScriptProperties().getProperty("WHATSAPP_WEBHOOK_URL");
+  if (!webhookUrl) return;
+
+  const rowValues = stateSheet.getRange(2, 1, 1, stateSheet.getLastColumn()).getValues()[0];
+  const jsonString = rowValues.slice(1).join("");
+  if (!jsonString) return;
+
+  const state = JSON.parse(jsonString);
+  const isoDate = Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd");
+  const staffMap = {};
+  (state.staffProfiles || []).forEach(function (s) { staffMap[s.id] = s; });
+
+  (state.attendanceRoster || []).forEach(function (entry) {
+    if (entry.status !== "active") return;
+    const sp = staffMap[entry.staffId];
+    if (!sp || sp.status !== "active" || !sp.phone) return;
+    const rec = state.dailyAttendance && state.dailyAttendance[String(entry.staffId)] && state.dailyAttendance[String(entry.staffId)][isoDate];
+    if (rec && rec.checkInTime) return;
+    const text = "Good morning " + sp.fullName + ", we noticed you have not checked in at the office by 11:00 AM today. Please let us know the reason for your absence / delay today. — WORLDBUILDING";
+    UrlFetchApp.fetch(webhookUrl, {
+      method: "post",
+      contentType: "application/json",
+      payload: JSON.stringify({ staffId: sp.id, name: sp.fullName, phone: sp.phone, message: text, isoDate: isoDate })
+    });
+  });
 }

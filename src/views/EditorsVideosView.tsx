@@ -9,10 +9,17 @@ import {
   Video,
   X,
 } from 'lucide-react';
+import { BlindLeadReturnBox } from '../components/BlindLeadReturnBox';
 import { DateNav2026 } from '../components/DateNav2026';
 import { EmployeeBadge } from '../components/EmployeeBadge';
 import { isVisibleInMonth } from '../store/useAppStore';
-import { AccessRole, EditorDailyVideoDetail, EditorProfile, StaffProfile } from '../types';
+import {
+  AccessRole,
+  EditorDailyVideoDetail,
+  EditorProfile,
+  EditorSubmittedLead,
+  StaffProfile,
+} from '../types';
 import { getCurrentWeekBoundsIST, getDayInfo2026, getMonthMetaFromIso, getTodayIST2026 } from '../utils/calendar2026';
 import { formatEmployeeDisplayName } from '../utils/format';
 
@@ -24,7 +31,19 @@ interface EditorsVideosViewProps {
   staffProfiles: StaffProfile[];
   dailyVideos: Record<string, Record<string, number>>;
   dailyVideoDetails?: Record<string, Record<string, EditorDailyVideoDetail>>;
+  submittedLeads?: EditorSubmittedLead[];
   accessRole?: AccessRole;
+  onSubmitEditorLead?: (input: {
+    editorId: string;
+    editorStaffId: number | null;
+    editorName: string;
+    date: string;
+    companyName: string;
+    phone: string;
+    address: string;
+    category: string;
+    rawText?: string;
+  }) => { ok: boolean; error?: string };
   onAddEditor: (input: {
     fullName: string;
     nickname: string;
@@ -49,7 +68,9 @@ export const EditorsVideosView: React.FC<EditorsVideosViewProps> = ({
   staffProfiles,
   dailyVideos,
   dailyVideoDetails = {},
+  submittedLeads = [],
   accessRole = 'owner',
+  onSubmitEditorLead,
   onAddEditor,
   onLinkStaffId,
   onSetDailyVideos,
@@ -70,6 +91,7 @@ export const EditorsVideosView: React.FC<EditorsVideosViewProps> = ({
   const [linkingEd, setLinkingEd] = useState<EditorProfile | null>(null);
   const [linkStaffIdInput, setLinkStaffIdInput] = useState('');
   const [linkError, setLinkError] = useState('');
+  const [returnBoxEditorIdInput, setReturnBoxEditorIdInput] = useState('');
 
   const monthMeta = getMonthMetaFromIso(selectedDate);
   const dayInfo = getDayInfo2026(selectedDate);
@@ -77,6 +99,49 @@ export const EditorsVideosView: React.FC<EditorsVideosViewProps> = ({
   const hideMonthlyAndYearly = accessRole === 'manager';
   const todayIst = getTodayIST2026();
   const weekBounds = useMemo(() => getCurrentWeekBoundsIST(todayIst), [todayIst]);
+
+  const matchedReturnEditor = useMemo(() => {
+    const clean = returnBoxEditorIdInput.trim();
+    if (!clean) return null;
+    const numId = Number(clean);
+    if (Number.isInteger(numId) && numId > 0) {
+      const fromRoster = editorsRoster.find((ed) => ed.staffId === numId);
+      if (fromRoster) {
+        return {
+          editorId: fromRoster.id,
+          staffId: fromRoster.staffId,
+          name: formatEmployeeDisplayName(fromRoster.fullName, fromRoster.nickname),
+        };
+      }
+      const fromStaff = staffById.get(numId);
+      if (fromStaff) {
+        return {
+          editorId: `ed_staff_${fromStaff.id}`,
+          staffId: fromStaff.id,
+          name: formatEmployeeDisplayName(fromStaff.fullName, fromStaff.nickname),
+        };
+      }
+    }
+    const byEdId = editorsRoster.find((ed) => ed.id.toLowerCase() === clean.toLowerCase());
+    if (byEdId) {
+      return {
+        editorId: byEdId.id,
+        staffId: byEdId.staffId,
+        name: formatEmployeeDisplayName(byEdId.fullName, byEdId.nickname),
+      };
+    }
+    return null;
+  }, [returnBoxEditorIdInput, editorsRoster, staffById]);
+
+  const todaySubmittedForMatched = useMemo(() => {
+    if (!matchedReturnEditor) return 0;
+    return submittedLeads.filter(
+      (l) =>
+        l.date === todayIst &&
+        (l.editorId === matchedReturnEditor.editorId ||
+          (matchedReturnEditor.staffId !== null && l.editorStaffId === matchedReturnEditor.staffId))
+    ).length;
+  }, [matchedReturnEditor, submittedLeads, todayIst]);
 
   const loggedDates = useMemo(() => {
     const set = new Set<string>();
@@ -258,6 +323,51 @@ export const EditorsVideosView: React.FC<EditorsVideosViewProps> = ({
         restrictWeekEnd={hideMonthlyAndYearly ? weekBounds.weekEndIso : undefined}
         onDownloadPdf={onDownloadPdf}
       />
+
+      {/* Editors Return Box (Blind Google Maps Leads Submission by Editor ID) */}
+      {onSubmitEditorLead && (
+        <div className="rounded-3xl bg-white border border-gray-200 p-5 shadow-xs space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+            <div>
+              <h3 className="font-display text-sm sm:text-base font-extrabold text-[#0D0D0D] uppercase tracking-tight">
+                Editors Separate &ldquo;Return Box&rdquo; (Google Maps Leads)
+              </h3>
+              <p className="text-xs text-neutral-600">
+                Enter your Editor Staff ID (1, 2, 3...) to unlock the Blind Google Maps Lead Return Box. Submitted leads go directly to the Owner Vault.
+              </p>
+            </div>
+            <div className="w-full sm:w-56">
+              <label className="block text-[10px] font-extrabold uppercase text-neutral-500 mb-1">
+                Enter Editor ID
+              </label>
+              <input
+                type="text"
+                inputMode="numeric"
+                value={returnBoxEditorIdInput}
+                onChange={(e) => setReturnBoxEditorIdInput(e.target.value)}
+                placeholder="e.g., 9"
+                className="glass-input w-full px-3.5 py-2 rounded-xl text-xs font-extrabold tabular-nums"
+              />
+            </div>
+          </div>
+
+          {matchedReturnEditor ? (
+            <BlindLeadReturnBox
+              editorId={matchedReturnEditor.editorId}
+              editorStaffId={matchedReturnEditor.staffId}
+              editorName={matchedReturnEditor.name}
+              submittedTodayCount={todaySubmittedForMatched}
+              onSubmitLead={onSubmitEditorLead}
+            />
+          ) : (
+            returnBoxEditorIdInput.trim() && (
+              <p className="text-xs font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
+                No Editor found matching ID #{returnBoxEditorIdInput.trim()}.
+              </p>
+            )
+          )}
+        </div>
+      )}
 
       {/* Toolbar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">

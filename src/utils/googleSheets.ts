@@ -164,19 +164,26 @@ export function buildFullCloudSyncPayload(store: AppDataStore, actionName = 'SYN
     for (const [isoDate, rec] of Object.entries(attMap).sort(([a], [b]) => a.localeCompare(b))) {
       const monthKey = isoDate.slice(0, 7);
       const monthMeta = MONTHS_2026.find((m) => m.key === monthKey);
+      const hasIn = Boolean(rec.checkInPhoto || rec.checkInMethod === 'Owner Direct' || rec.checkInTime);
+      const hasOut = Boolean(rec.checkOutPhoto || rec.checkOutMethod === 'Owner Direct' || rec.checkOutTime);
       const hasPhoto = Boolean(rec.checkInPhoto || rec.checkOutPhoto);
       const isDirectPresent = Boolean(
         rec.checkInMethod === 'Owner Direct' || rec.checkOutMethod === 'Owner Direct'
       );
+      const isStrictPresent = hasIn && hasOut && rec.status === 'Present';
       const methodParts = [
         rec.checkInTime ? `In: ${rec.checkInMethod || 'Manual Snap'}` : null,
         rec.checkOutTime ? `Out: ${rec.checkOutMethod || 'Manual Snap'}` : null,
       ].filter(Boolean);
-      const verificationSummary = hasPhoto
-        ? `Live Camera Verified (${methodParts.join(' • ')})`
-        : isDirectPresent
-          ? `Owner Logged (${methodParts.join(' • ')})`
-          : 'Auto Absent';
+      const verificationSummary = !hasIn
+        ? 'Auto Absent'
+        : !hasOut
+          ? `Check-Out Pending (${methodParts.join(' • ')})`
+          : hasPhoto
+            ? `Live Camera Verified (${methodParts.join(' • ')})`
+            : isDirectPresent
+              ? `Owner Logged (${methodParts.join(' • ')})`
+              : 'Verified';
       attendance2026.push([
         `ID #${entry.staffId}`,
         staff ? formatEmployeeDisplayName(staff.fullName, staff.nickname) : `Staff #${entry.staffId}`,
@@ -184,7 +191,7 @@ export function buildFullCloudSyncPayload(store: AppDataStore, actionName = 'SYN
         monthMeta ? monthMeta.sheetTabName : monthKey,
         isoDate,
         formatReadableDate(isoDate),
-        (hasPhoto || isDirectPresent) && rec.status === 'Present' ? 'Present' : 'Absent',
+        isStrictPresent ? 'P (Present)' : hasIn && rec.status === 'Present' ? 'A (Check-Out Pending)' : 'A (Absent)',
         rec.checkInTime || '-',
         rec.checkOutTime || '-',
         rec.totalDuration || '-',
@@ -346,6 +353,32 @@ export function buildFullCloudSyncPayload(store: AppDataStore, actionName = 'SYN
     formatDateTimeIST(item.deletedAt),
   ]);
 
+  // 9. Google Maps Leads 2026
+  const googleMapsLeads2026 = (store.submittedLeads || []).map((lead) => [
+    lead.date,
+    lead.editorStaffId ? `ID #${lead.editorStaffId}` : lead.editorId,
+    lead.editorName,
+    lead.companyName,
+    lead.phone,
+    lead.address || '-',
+    lead.category || '-',
+    formatDateTimeIST(lead.createdAt),
+  ]);
+
+  // 10. Staff Messages 2026
+  const staffMessages2026 = (store.staffMessages || []).map((msg) => {
+    const sp = staffMap.get(msg.staffId);
+    const kind = msg.audioDataUrl ? 'Voice' : msg.photoDataUrl ? 'Photo' : 'Text';
+    return [
+      `ID #${msg.staffId}`,
+      sp ? formatEmployeeDisplayName(sp.fullName, sp.nickname) : msg.senderName,
+      msg.sender === 'owner' ? 'Owner Reply' : 'Staff Message',
+      kind,
+      msg.text || (msg.audioDataUrl ? '[Voice Clip]' : '[Photo Attachment]'),
+      formatDateTimeIST(msg.createdAt),
+    ];
+  });
+
   // Full cloud snapshot for Mobile <-> Laptop granular record-level sync
   const fullState = {
     version: 2,
@@ -364,6 +397,8 @@ export function buildFullCloudSyncPayload(store: AppDataStore, actionName = 'SYN
     salaryPayouts: store.salaryPayouts,
     oldEmployees: store.oldEmployees,
     recentlyDeleted: store.recentlyDeleted,
+    submittedLeads: store.submittedLeads || [],
+    staffMessages: store.staffMessages || [],
     tombstones: store.tombstones || {},
     idSequenceCounter: store.idSequenceCounter,
   };
@@ -383,6 +418,8 @@ export function buildFullCloudSyncPayload(store: AppDataStore, actionName = 'SYN
       salaryPayouts2026,
       oldEmployees,
       recentlyDeletedAuditLog,
+      googleMapsLeads2026,
+      staffMessages2026,
     },
   };
 }

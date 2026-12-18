@@ -25,14 +25,14 @@ export function normalizeDailyAttendanceMap(
           rec.checkInPhoto ||
             rec.checkOutPhoto ||
             rec.checkInMethod === 'Owner Direct' ||
-            rec.checkOutMethod === 'Owner Direct'
+            rec.checkOutMethod === 'Owner Direct' ||
+            rec.checkInTime ||
+            rec.checkOutTime
         );
         const rawStatus = String(rec.status);
         const mappedStatus: AttendanceStatus =
-          rawStatus === 'Present' && (hasProof || rawStatus === 'Present')
-            ? hasProof
-              ? 'Present'
-              : 'Absent'
+          (rawStatus === 'Present' || rawStatus === 'Half Day') && hasProof
+            ? 'Present'
             : 'Absent';
         cleanDates[isoDate] = {
           ...rec,
@@ -364,6 +364,22 @@ export function mergeStoresByUpdatedAt(
     tombstones
   );
 
+  const submittedLeads = mergeKeyedEntities(
+    local.submittedLeads || [],
+    Array.isArray(remote.submittedLeads) ? remote.submittedLeads : [],
+    (l) => l.id,
+    'lead',
+    tombstones
+  ).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+
+  const staffMessages = mergeKeyedEntities(
+    local.staffMessages || [],
+    Array.isArray(remote.staffMessages) ? remote.staffMessages : [],
+    (m) => m.id,
+    'msg',
+    tombstones
+  ).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+
   const maxStaffId = staffProfiles.reduce((max, s) => (s.id > max ? s.id : max), 0);
 
   return {
@@ -384,6 +400,8 @@ export function mergeStoresByUpdatedAt(
     salaryPayouts,
     oldEmployees,
     recentlyDeleted,
+    submittedLeads,
+    staffMessages,
     tombstones,
     idSequenceCounter: Math.max(
       local.idSequenceCounter || 0,

@@ -8,7 +8,7 @@
       "headers": [
         {
           "key": "Permissions-Policy",
-          "value": "camera=(self), geolocation=(self)"
+          "value": "camera=(self), geolocation=(self), microphone=(self)"
         }
       ]
     }

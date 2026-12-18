@@ -1,3 +1,5 @@
+const STAFF_APK_EMP_ID_KEY = 'wb_staff_apk_emp_id_v1';
+
 export function buildEmployeePortalPath(staff: {
   id: number;
   fullName: string;
@@ -19,6 +21,48 @@ export function buildEmployeePortalUrl(staff: {
   const path = buildEmployeePortalPath(staff);
   if (typeof window === 'undefined') return path;
   return `${window.location.origin}${path}`;
+}
+
+export function buildStaffApkUrl(staff?: {
+  id: number;
+  fullName: string;
+  nickname?: string;
+}): string {
+  const path = staff ? `${buildEmployeePortalPath(staff)}&mode=staff_apk` : '/?mode=staff_apk';
+  if (typeof window === 'undefined') return path;
+  return `${window.location.origin}${path}`;
+}
+
+export function isStaffApkModeFromSearch(search: string): boolean {
+  try {
+    const params = new URLSearchParams(search);
+    return params.get('mode') === 'staff_apk';
+  } catch {
+    return false;
+  }
+}
+
+export function getSavedStaffApkEmpId(): number | null {
+  try {
+    const raw = localStorage.getItem(STAFF_APK_EMP_ID_KEY);
+    if (!raw) return null;
+    const n = parseInt(raw, 10);
+    return Number.isFinite(n) && n > 0 ? n : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveStaffApkEmpId(empId: number | null): void {
+  try {
+    if (empId && empId > 0) {
+      localStorage.setItem(STAFF_APK_EMP_ID_KEY, String(empId));
+    } else {
+      localStorage.removeItem(STAFF_APK_EMP_ID_KEY);
+    }
+  } catch {
+    // ignore storage errors
+  }
 }
 
 export function parseEmployeePortalIdFromSearch(search: string): number | null {

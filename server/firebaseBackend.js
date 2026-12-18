@@ -33,6 +33,8 @@ export const COLLECTIONS = {
   salaryPayouts: 'wb_salary_payouts',
   oldEmployees: 'wb_old_employees',
   recentlyDeleted: 'wb_recently_deleted',
+  submittedLeads: 'wb_submitted_leads',
+  staffMessages: 'wb_staff_messages',
 };
 
 let adminDb = null;
@@ -164,6 +166,8 @@ export async function readFullStoreFromFirebaseBackend() {
   const recentlyDeleted = Array.from(raw.get(COLLECTIONS.recentlyDeleted)?.values() || []).sort(
     (a, b) => String(b.deletedAt || '').localeCompare(String(a.deletedAt || ''))
   );
+  const submittedLeads = Array.from(raw.get(COLLECTIONS.submittedLeads)?.values() || []);
+  const staffMessages = Array.from(raw.get(COLLECTIONS.staffMessages)?.values() || []);
 
   const readNumericGrid = (colName) => {
     const values = {};
@@ -223,6 +227,8 @@ export async function readFullStoreFromFirebaseBackend() {
       salaryPayouts,
       oldEmployees,
       recentlyDeleted,
+      submittedLeads,
+      staffMessages,
       tombstones: tombDoc.map && typeof tombDoc.map === 'object' ? tombDoc.map : {},
       idSequenceCounter: Math.max(Number(mainMeta.idSequenceCounter || 0), maxStaffId),
       settings: {
@@ -345,6 +351,12 @@ function buildTargetCollectionMap(body) {
   }
   for (const d of body.recentlyDeleted || []) {
     put(COLLECTIONS.recentlyDeleted, d.deleteId, d);
+  }
+  for (const lead of body.submittedLeads || []) {
+    put(COLLECTIONS.submittedLeads, lead.id, lead);
+  }
+  for (const msg of body.staffMessages || []) {
+    put(COLLECTIONS.staffMessages, msg.id, msg);
   }
 
   return next;

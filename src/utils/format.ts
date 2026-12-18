@@ -40,18 +40,78 @@ export function isEditorStaff(staff?: { nickname?: string; jobRole?: string } | 
   return hay.includes('editor') || hay.includes('editing');
 }
 
-export function isAttendanceRecordPresent(rec?: {
+export function hasAttendanceCheckIn(rec?: {
   status?: string;
+  checkInTime?: string;
   checkInPhoto?: string;
-  checkOutPhoto?: string;
   checkInMethod?: string;
+}): boolean {
+  if (!rec || rec.status !== 'Present') return false;
+  return Boolean(rec.checkInPhoto || rec.checkInMethod === 'Owner Direct' || rec.checkInTime);
+}
+
+export function hasAttendanceCheckOut(rec?: {
+  status?: string;
+  checkOutTime?: string;
+  checkOutPhoto?: string;
   checkOutMethod?: string;
 }): boolean {
   if (!rec || rec.status !== 'Present') return false;
-  return Boolean(
-    rec.checkInPhoto ||
-      rec.checkOutPhoto ||
-      rec.checkInMethod === 'Owner Direct' ||
-      rec.checkOutMethod === 'Owner Direct'
+  return Boolean(rec.checkOutPhoto || rec.checkOutMethod === 'Owner Direct' || rec.checkOutTime);
+}
+
+/**
+ * Strict Morning + Evening Scan Rule:
+ * Morning Check-In + Evening Check-Out = P (Present).
+ * Check-In without Check-Out remains A (Absent) with "Check-Out Pending".
+ */
+export function isAttendanceRecordPresent(rec?: {
+  status?: string;
+  checkInTime?: string;
+  checkInPhoto?: string;
+  checkInMethod?: string;
+  checkOutTime?: string;
+  checkOutPhoto?: string;
+  checkOutMethod?: string;
+}): boolean {
+  return hasAttendanceCheckIn(rec) && hasAttendanceCheckOut(rec);
+}
+
+export function getAttendanceDaySummary(rec?: {
+  status?: string;
+  checkInTime?: string;
+  checkInPhoto?: string;
+  checkInMethod?: string;
+  checkOutTime?: string;
+  checkOutPhoto?: string;
+  checkOutMethod?: string;
+}): {
+  code: 'P' | 'A';
+  label: string;
+  checkOutPending: boolean;
+  checkedIn: boolean;
+  checkedOut: boolean;
+} {
+  const checkedIn = hasAttendanceCheckIn(rec);
+  const checkedOut = hasAttendanceCheckOut(rec);
+  if (checkedIn && checkedOut) {
+    return { code: 'P', label: 'P (Present)', checkOutPending: false, checkedIn: true, checkedOut: true };
+  }
+  if (checkedIn && !checkedOut) {
+    return { code: 'A', label: 'A (Absent)', checkOutPending: true, checkedIn: true, checkedOut: false };
+  }
+  return { code: 'A', label: 'A (Absent)', checkOutPending: false, checkedIn: false, checkedOut: false };
+}
+
+export function buildOverdue11AmWhatsAppHref(staff: {
+  fullName: string;
+  phone?: string;
+}): string {
+  const digits = cleanDigits(staff.phone || '', 10);
+  const msg = encodeURIComponent(
+    `Good morning ${staff.fullName}, we noticed you have not checked in at the office by 11:00 AM today. Please let us know the reason for your absence / delay today. — WORLDBUILDING`
   );
+  return digits.length === 10
+    ? `https://wa.me/91${digits}?text=${msg}`
+    : `https://wa.me/?text=${msg}`;
 }
