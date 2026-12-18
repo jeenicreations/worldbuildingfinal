@@ -12,12 +12,19 @@ import {
 } from 'lucide-react';
 import { AccessRole, OldEmployeeRecord, StaffProfile } from '../types';
 import {
+  isBiometricSecureOrigin,
   isOwnerBiometricReadyOnDevice,
-  isPlatformAuthenticatorAvailable,
+  isWebAuthnSupported,
   verifyOwnerFingerprint,
 } from '../utils/biometricAuth';
 import { ensureFaceModelsLoaded, verifyLiveFaceAgainstReference } from '../utils/faceMatch';
-import { playAlertTone, playKeekSound, playSuccessChime, unlockAudioContext } from '../utils/sound';
+import {
+  playAlertTone,
+  playKeekSound,
+  playSuccessChime,
+  playTapSound,
+  unlockAudioContext,
+} from '../utils/sound';
 import { DownloadAppButton } from './DownloadAppButton';
 
 export const OWNER_ACCESS_CODES = ['nbk', '369', '7989736006'] as const;
@@ -85,7 +92,7 @@ export const AdminAccessGate: React.FC<AdminAccessGateProps> = ({
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [bioBusy, setBioBusy] = useState(false);
-  const [platformSensorReady, setPlatformSensorReady] = useState<boolean | null>(null);
+  const [bioHintMessage, setBioHintMessage] = useState('');
 
   // Manager Face-Scan Modal (`#5` & `#17` ONLY)
   const [faceScanOpen, setFaceScanOpen] = useState(false);
@@ -176,16 +183,31 @@ export const AdminAccessGate: React.FC<AdminAccessGateProps> = ({
     }
   }, [stopCamera]);
 
-  useEffect(() => {
-    void isPlatformAuthenticatorAvailable().then(setPlatformSensorReady);
-  }, []);
-
   const ownerFingerprintReady = isOwnerBiometricReadyOnDevice(ownerBiometricEnabled);
 
   const handleOwnerFingerprintUnlock = async () => {
     unlockAudioContext();
-    if (!ownerFingerprintReady || bioBusy) return;
+    playTapSound();
+    if (bioBusy) return;
     setError('');
+    setBioHintMessage('');
+
+    if (!isBiometricSecureOrigin() || !isWebAuthnSupported()) {
+      playAlertTone();
+      setBioHintMessage(
+        'Biometric requires HTTPS (Vercel) and a supported mobile/laptop browser.'
+      );
+      return;
+    }
+
+    if (!ownerFingerprintReady) {
+      playAlertTone();
+      setBioHintMessage(
+        'First log in with your Owner password to verify and link your thumb on this device.'
+      );
+      return;
+    }
+
     setBioBusy(true);
     try {
       const res = await verifyOwnerFingerprint();
@@ -194,7 +216,7 @@ export const AdminAccessGate: React.FC<AdminAccessGateProps> = ({
         return;
       }
       playAlertTone();
-      setError(res.message);
+      setBioHintMessage(res.message);
     } finally {
       setBioBusy(false);
     }
@@ -289,30 +311,29 @@ export const AdminAccessGate: React.FC<AdminAccessGateProps> = ({
   };
 
   return (
-    <div className="min-h-screen bg-[#F8F9FA] flex items-center justify-center p-4 text-[#0D0D0D]">
+    <div className="min-h-screen bg-[#F8F9FA] flex items-center justify-center p-3 sm:p-4 text-[#0D0D0D]">
       <div className="bg-white rounded-3xl w-full max-w-md overflow-hidden border border-gray-200 shadow-xl">
         {/* Top CRED Clean White & Black Header */}
-        <div className="px-6 py-6 bg-white border-b border-gray-200 text-center space-y-3">
-          <div className="h-14 w-14 mx-auto rounded-2xl bg-[#0D0D0D] text-white flex items-center justify-center shadow-sm">
-            <ShieldCheck className="h-7 w-7 text-amber-300" />
+        <div className="px-5 py-4 sm:px-6 sm:py-5 bg-white border-b border-gray-200 text-center space-y-2">
+          <div className="h-12 w-12 mx-auto rounded-2xl bg-[#0D0D0D] text-white flex items-center justify-center shadow-sm">
+            <ShieldCheck className="h-6 w-6 text-amber-300" />
           </div>
           <div>
-            <h1 className="font-display text-lg sm:text-xl font-extrabold text-[#0D0D0D] tracking-tight">
+            <h1 className="font-display text-base sm:text-xl font-extrabold text-[#0D0D0D] tracking-tight">
               WORLDBUILDING PAYMENTS — ACCESS GATE
             </h1>
-            <p className="text-[11px] font-semibold tracking-wider text-neutral-600 uppercase mt-1">
+            <p className="text-[10px] sm:text-[11px] font-semibold tracking-wider text-neutral-600 uppercase mt-1">
               EMPLOYEE DAILY EARNINGS, INCENTIVES, EDITORS VIDEO &amp; LEAD LOG, DUAL-BRANCH GPS FACE-MATCH ATTENDANCE &amp; HR RECORDS
             </p>
           </div>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
-          <div className="p-3 rounded-xl bg-[#F8F9FA] border border-gray-200 flex items-center gap-2.5 text-xs text-neutral-700">
+        <form onSubmit={handleSubmit} className="p-5 sm:p-6 space-y-3.5">
+          <div className="p-2.5 rounded-xl bg-[#F8F9FA] border border-gray-200 flex items-center gap-2 text-xs text-neutral-700">
             <Sparkles className="h-4 w-4 text-amber-600 shrink-0" />
             <span>
-              Protected System Access. Enter password, use{' '}
-              <strong>Manager Face-Scan</strong> (#5 &amp; #17), or{' '}
-              <strong>Owner Fingerprint</strong>.
+              Protected Access: Enter password, scan Manager face (#5 &amp; #17), or use{' '}
+              <strong>Owner Thumb / Fingerprint</strong>.
             </span>
           </div>
 
@@ -320,7 +341,7 @@ export const AdminAccessGate: React.FC<AdminAccessGateProps> = ({
           <div>
             <label
               htmlFor="access-password-input"
-              className="block text-xs font-bold text-[#0D0D0D] uppercase tracking-wider mb-2"
+              className="block text-xs font-bold text-[#0D0D0D] uppercase tracking-wider mb-1.5"
             >
               Password
             </label>
@@ -334,12 +355,12 @@ export const AdminAccessGate: React.FC<AdminAccessGateProps> = ({
                 value={password}
                 onChange={(e) => handleChange(e.target.value)}
                 placeholder="Enter Password"
-                className="glass-input w-full pl-10 pr-4 py-3 rounded-2xl text-base font-display font-bold tracking-widest text-center"
+                className="glass-input w-full pl-10 pr-4 py-2.5 sm:py-3 rounded-2xl text-base font-display font-bold tracking-widest text-center"
               />
             </div>
 
             {error && (
-              <p className="mt-2.5 text-xs font-bold text-rose-800 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2 text-center">
+              <p className="mt-2 text-xs font-bold text-rose-800 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2 text-center">
                 {error}
               </p>
             )}
@@ -348,7 +369,7 @@ export const AdminAccessGate: React.FC<AdminAccessGateProps> = ({
           <button
             type="submit"
             data-sound="custom"
-            className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl text-sm font-display font-bold text-white bg-[#0D0D0D] hover:bg-neutral-800 shadow-sm cursor-pointer transition-all"
+            className="w-full inline-flex items-center justify-center gap-2 px-5 py-2.5 sm:py-3 rounded-2xl text-sm font-display font-bold text-white bg-[#0D0D0D] hover:bg-neutral-800 shadow-sm cursor-pointer transition-all"
           >
             Unlock Dashboard
             <ArrowRight className="h-4 w-4" />
@@ -366,40 +387,37 @@ export const AdminAccessGate: React.FC<AdminAccessGateProps> = ({
           <button
             type="button"
             onClick={() => setFaceScanOpen(true)}
-            className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl text-sm font-display font-bold bg-emerald-50 text-emerald-900 border border-emerald-300 hover:bg-emerald-100 cursor-pointer transition-all"
+            className="w-full inline-flex items-center justify-center gap-2 px-5 py-2.5 sm:py-3 rounded-2xl text-sm font-display font-bold bg-emerald-50 text-emerald-900 border border-emerald-300 hover:bg-emerald-100 cursor-pointer transition-all"
           >
             <ScanFace className="h-4 w-4 text-emerald-700" />
             Manager Face-Scan Login (#5 &amp; #17)
           </button>
 
-          {/* 3. BOTTOM — Owner Fingerprint / Thumb Verification Button (slightly below Face-Scan) */}
-          <div className="pt-1 space-y-1.5">
+          {/* 3. BOTTOM — Always-Visible Owner Thumb / Fingerprint Verification Button */}
+          <div className="space-y-1.5">
             <button
               type="button"
               onClick={handleOwnerFingerprintUnlock}
-              disabled={!ownerFingerprintReady || bioBusy}
-              className={`w-full inline-flex items-center justify-center gap-2.5 px-5 py-3.5 rounded-2xl text-sm font-display font-bold border transition-all ${
-                ownerFingerprintReady
-                  ? 'bg-white text-[#0D0D0D] border-[#0D0D0D] hover:bg-neutral-100 shadow-sm cursor-pointer'
-                  : 'bg-neutral-100 text-neutral-400 border-gray-200 cursor-not-allowed'
-              }`}
+              disabled={bioBusy}
+              className="w-full inline-flex items-center justify-center gap-2.5 px-5 py-3 rounded-2xl text-sm font-display font-bold bg-[#0D0D0D] text-white border border-[#0D0D0D] hover:bg-neutral-800 active:scale-[0.99] shadow-sm cursor-pointer transition-all disabled:opacity-60"
             >
-              <Fingerprint
-                className={`h-5 w-5 ${
-                  ownerFingerprintReady ? 'text-[#0D0D0D]' : 'text-neutral-400'
-                }`}
-              />
+              <Fingerprint className="h-5 w-5 text-white shrink-0" />
               {bioBusy
-                ? 'Verifying Fingerprint / Thumb...'
-                : 'Unlock with Fingerprint / Thumb'}
+                ? 'Verifying Thumb / Fingerprint...'
+                : 'Unlock with Thumb / Fingerprint'}
             </button>
-            <p className="text-[11px] font-medium text-neutral-500 text-center">
-              {ownerFingerprintReady
-                ? 'Supports front/in-display, rear, side fingerprint, Touch ID & Windows Hello.'
-                : platformSensorReady === false
-                  ? 'Biometric sensor unavailable on this browser.'
-                  : 'Not enrolled on this device yet. Enable inside Owner Settings after signing in.'}
-            </p>
+
+            {bioHintMessage ? (
+              <p className="text-xs font-semibold text-amber-900 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 text-center">
+                {bioHintMessage}
+              </p>
+            ) : (
+              <p className="text-[11px] font-medium text-neutral-500 text-center">
+                {ownerFingerprintReady
+                  ? 'Thumb linked on this device — tap to unlock Owner Dashboard.'
+                  : 'Supports front/in-display, rear, side fingerprint, Touch ID & Windows Hello.'}
+              </p>
+            )}
           </div>
 
           <div className="pt-1 border-t border-gray-200">

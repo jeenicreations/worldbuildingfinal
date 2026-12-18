@@ -142,7 +142,7 @@ export const GoogleSheetsSettingsView: React.FC<GoogleSheetsSettingsViewProps> =
         });
         playSuccessChime();
         setBioRefreshTick((t) => t + 1);
-        setBioStatusMsg({ ok: true, text: res.message });
+        setBioStatusMsg({ ok: true, text: 'Thumb / Fingerprint Verified & Enabled!' });
       } else {
         playAlertTone();
         setBioStatusMsg({ ok: false, text: res.message });
@@ -879,12 +879,12 @@ export const GoogleSheetsSettingsView: React.FC<GoogleSheetsSettingsViewProps> =
               onClick={handleSetupAndTrialFingerprint}
               className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold bg-[#0D0D0D] text-white hover:bg-neutral-800 disabled:opacity-50 cursor-pointer"
             >
-              <Fingerprint className="h-4 w-4 text-amber-300" />
+              <Fingerprint className="h-4 w-4 text-white" />
               {bioBusy
                 ? 'Waiting for Biometric Scan...'
                 : isBioActiveOnDevice
-                  ? 'Re-Enroll Fingerprint (Trial & Enable)'
-                  : 'Setup Fingerprint (Trial & Enable)'}
+                  ? 'Re-Verify / Reset Thumb'
+                  : 'Verify & Enable Thumb (Fingerprint) Login'}
             </button>
 
             {isBioActiveOnDevice && (
@@ -896,7 +896,7 @@ export const GoogleSheetsSettingsView: React.FC<GoogleSheetsSettingsViewProps> =
                   className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-bold bg-emerald-50 text-emerald-900 border border-emerald-300 hover:bg-emerald-100 disabled:opacity-50 cursor-pointer"
                 >
                   <Check className="h-3.5 w-3.5" />
-                  Re-Test Fingerprint
+                  Test Enrolled Thumb
                 </button>
                 <button
                   type="button"
@@ -904,7 +904,7 @@ export const GoogleSheetsSettingsView: React.FC<GoogleSheetsSettingsViewProps> =
                   onClick={handleDisableFingerprint}
                   className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-bold bg-rose-50 text-rose-800 border border-rose-200 hover:bg-rose-100 disabled:opacity-50 cursor-pointer"
                 >
-                  Disable Fingerprint
+                  Disable Thumb Login
                 </button>
               </>
             )}

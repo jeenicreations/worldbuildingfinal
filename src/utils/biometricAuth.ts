@@ -1,9 +1,17 @@
 const BIOMETRIC_CRED_KEY = 'wb_owner_biometric_cred_v1';
 const BIOMETRIC_ENABLED_KEY = 'wb_owner_biometric_enabled_v1';
+const OWNER_THUMB_ENABLED_KEY = 'ownerThumbEnabled';
 
 interface StoredBiometricRecord {
   credentialId: string;
   enrolledAt: string;
+}
+
+export function isBiometricSecureOrigin(): boolean {
+  if (typeof window === 'undefined') return false;
+  if (window.isSecureContext) return true;
+  const host = window.location.hostname;
+  return host === 'localhost' || host === '127.0.0.1';
 }
 
 function bufferToBase64Url(buf: ArrayBuffer): string {
@@ -61,15 +69,14 @@ export function getStoredOwnerBiometric(): StoredBiometricRecord | null {
   }
 }
 
-export function isOwnerBiometricReadyOnDevice(cloudEnabledFlag?: boolean): boolean {
-  if (!isWebAuthnSupported()) return false;
+export function isOwnerBiometricReadyOnDevice(_cloudEnabledFlag?: boolean): boolean {
+  if (!isBiometricSecureOrigin() || !isWebAuthnSupported()) return false;
   const cred = getStoredOwnerBiometric();
   if (!cred) return false;
   try {
-    const localEnabled = localStorage.getItem(BIOMETRIC_ENABLED_KEY) === '1';
-    if (!localEnabled) return false;
-    if (cloudEnabledFlag === false) return false;
-    return true;
+    const thumbFlag = localStorage.getItem(OWNER_THUMB_ENABLED_KEY) === 'true';
+    const legacyFlag = localStorage.getItem(BIOMETRIC_ENABLED_KEY) === '1';
+    return thumbFlag || legacyFlag;
   } catch {
     return false;
   }
@@ -182,11 +189,12 @@ export async function setupAndTrialOwnerFingerprint(): Promise<{
     };
     localStorage.setItem(BIOMETRIC_CRED_KEY, JSON.stringify(record));
     localStorage.setItem(BIOMETRIC_ENABLED_KEY, '1');
+    localStorage.setItem(OWNER_THUMB_ENABLED_KEY, 'true');
 
     return {
       ok: true,
       verified: true,
-      message: 'Fingerprint verified & enabled for Owner login.',
+      message: 'Thumb / Fingerprint Verified & Enabled!',
     };
   } catch (err) {
     const msg =
@@ -265,6 +273,7 @@ export function disableOwnerFingerprint(): void {
   try {
     localStorage.removeItem(BIOMETRIC_CRED_KEY);
     localStorage.removeItem(BIOMETRIC_ENABLED_KEY);
+    localStorage.removeItem(OWNER_THUMB_ENABLED_KEY);
   } catch {
     // ignore storage errors
   }

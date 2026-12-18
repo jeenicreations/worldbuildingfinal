@@ -4,9 +4,11 @@ import {
   Award,
   Cake,
   CalendarCheck,
+  CheckCircle2,
   Coffee,
   Coins,
   FileCheck2,
+  Fingerprint,
   Gift,
   IndianRupee,
   LogOut,
@@ -60,7 +62,11 @@ import {
   isEditorStaff,
 } from './utils/format';
 import { downloadDailyPdfReport } from './utils/pdfReport';
-import { installGlobalTapSoundListener } from './utils/sound';
+import {
+  isOwnerBiometricReadyOnDevice,
+  setupAndTrialOwnerFingerprint,
+} from './utils/biometricAuth';
+import { installGlobalTapSoundListener, playAlertTone, playSuccessChime } from './utils/sound';
 import { DailyEarningsView } from './views/DailyEarningsView';
 import { DailyIncentivesView } from './views/DailyIncentivesView';
 import { EditorsVideosView } from './views/EditorsVideosView';
@@ -206,6 +212,10 @@ export default function App() {
   const [selectedDate, setSelectedDate] = useState<string>(() => getTodayIST2026());
   const [pdfToast, setPdfToast] = useState<string | null>(null);
   const [ownerLunchBanner, setOwnerLunchBanner] = useState(false);
+  const [thumbBusy, setThumbBusy] = useState(false);
+  const [thumbError, setThumbError] = useState('');
+  const [thumbToast, setThumbToast] = useState<string | null>(null);
+  const [thumbEnrolledTick, setThumbEnrolledTick] = useState(0);
 
   const navigateToSection = useCallback((next: NavSection) => {
     const prev = activeSectionRef.current;
@@ -771,6 +781,35 @@ export default function App() {
     (m) => m.sender === 'staff' && !m.readByOwner
   ).length;
 
+  void thumbEnrolledTick;
+  const ownerThumbLinkedOnDevice = isOwnerBiometricReadyOnDevice(
+    store.settings.ownerBiometricEnabled
+  );
+
+  const handleImmediateOwnerThumbVerify = async () => {
+    if (thumbBusy) return;
+    setThumbBusy(true);
+    setThumbError('');
+    try {
+      const res = await setupAndTrialOwnerFingerprint();
+      if (res.verified) {
+        updateSettings({
+          ownerBiometricEnabled: true,
+          settingsUpdatedAt: Date.now(),
+        });
+        playSuccessChime();
+        setThumbEnrolledTick((t) => t + 1);
+        setThumbToast('Thumb / Fingerprint Verified & Enabled!');
+        window.setTimeout(() => setThumbToast(null), 6000);
+      } else {
+        playAlertTone();
+        setThumbError(res.message);
+      }
+    } finally {
+      setThumbBusy(false);
+    }
+  };
+
   const effectiveSection: NavSection =
     accessRole === 'manager' &&
     (activeSection === 'salary-payouts' ||
@@ -805,6 +844,43 @@ export default function App() {
       onSyncNow={() => syncNow(false)}
       onDownloadTodayPdf={() => handleDownloadPdf(effectiveSelectedDate)}
     >
+      {/* Immediate Owner Thumb / Fingerprint Enrollment Card (shown right after Owner Login until verified on this device) */}
+      {accessRole === 'owner' && !ownerThumbLinkedOnDevice && (
+        <div className="mb-4 rounded-3xl bg-white border-2 border-[#0D0D0D] p-4 sm:p-5 shadow-md">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-start gap-3.5">
+              <div className="h-11 w-11 rounded-2xl bg-[#0D0D0D] text-white flex items-center justify-center shrink-0 shadow-xs">
+                <Fingerprint className="h-6 w-6 text-white" />
+              </div>
+              <div>
+                <h2 className="font-display text-sm sm:text-base font-extrabold text-[#0D0D0D]">
+                  Enable Thumb / Fingerprint Login on This Device
+                </h2>
+                <p className="text-xs text-neutral-600 mt-0.5">
+                  Scan your thumb once to unlock the Owner Dashboard directly next time (supports front/in-display, rear, side sensors, Touch ID &amp; Windows Hello).
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={handleImmediateOwnerThumbVerify}
+              disabled={thumbBusy}
+              className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-2xl text-xs sm:text-sm font-display font-bold bg-[#0D0D0D] text-white hover:bg-neutral-800 active:scale-[0.99] shadow-sm cursor-pointer transition-all shrink-0 disabled:opacity-60"
+            >
+              <Fingerprint className="h-4 w-4 text-white shrink-0" />
+              {thumbBusy
+                ? 'Scanning Thumb / Fingerprint...'
+                : 'Verify & Enable Thumb (Fingerprint) Login'}
+            </button>
+          </div>
+          {thumbError && (
+            <p className="mt-3 text-xs font-bold text-rose-800 bg-rose-50 border border-rose-200 rounded-xl px-3.5 py-2">
+              {thumbError}
+            </p>
+          )}
+        </div>
+      )}
+
       {/* Today's Summary Hero Card & Money Matters Horizontal Strip (HOME / Daily Earnings) */}
       {effectiveSection === 'daily-earnings' && (
         <div className="space-y-4">
@@ -1351,6 +1427,21 @@ export default function App() {
           onExportJson={exportJsonBackup}
           onImportJson={importJsonBackup}
         />
+      )}
+
+      {/* Green Confirmation Toast for Thumb / Fingerprint Enrollment */}
+      {thumbToast && (
+        <div className="fixed bottom-20 sm:bottom-4 left-4 right-4 sm:left-auto sm:right-4 z-50 flex items-center gap-2.5 px-4 py-3 rounded-2xl bg-emerald-600 text-white border border-emerald-500 shadow-xl text-xs sm:text-sm font-bold max-w-md">
+          <CheckCircle2 className="h-5 w-5 text-white shrink-0" />
+          <span>{thumbToast}</span>
+          <button
+            type="button"
+            onClick={() => setThumbToast(null)}
+            className="ml-auto p-1 rounded-lg text-white/80 hover:text-white cursor-pointer shrink-0"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
       )}
 
       {/* Auto PDF Download Toast Notification */}
