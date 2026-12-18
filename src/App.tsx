@@ -1,15 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  AlertTriangle,
   ArrowLeft,
   Award,
   Cake,
   CalendarCheck,
-  CheckCircle2,
   Coffee,
   Coins,
   FileCheck2,
-  Fingerprint,
   Gift,
   IndianRupee,
   LogOut,
@@ -63,15 +60,7 @@ import {
   isEditorStaff,
 } from './utils/format';
 import { downloadDailyPdfReport } from './utils/pdfReport';
-import {
-  completePendingOwnerFingerprintTrial,
-  getPendingOwnerBiometric,
-  isAndroidMobile,
-  isInsideIframe,
-  isOwnerBiometricReadyOnDevice,
-  setupAndTrialOwnerFingerprint,
-} from './utils/biometricAuth';
-import { installGlobalTapSoundListener, playAlertTone, playSuccessChime } from './utils/sound';
+import { installGlobalTapSoundListener } from './utils/sound';
 import { DailyEarningsView } from './views/DailyEarningsView';
 import { DailyIncentivesView } from './views/DailyIncentivesView';
 import { EditorsVideosView } from './views/EditorsVideosView';
@@ -217,10 +206,6 @@ export default function App() {
   const [selectedDate, setSelectedDate] = useState<string>(() => getTodayIST2026());
   const [pdfToast, setPdfToast] = useState<string | null>(null);
   const [ownerLunchBanner, setOwnerLunchBanner] = useState(false);
-  const [thumbBusy, setThumbBusy] = useState(false);
-  const [thumbError, setThumbError] = useState('');
-  const [thumbToast, setThumbToast] = useState<{ ok: boolean; text: string } | null>(null);
-  const [thumbEnrolledTick, setThumbEnrolledTick] = useState(0);
 
   const navigateToSection = useCallback((next: NavSection) => {
     const prev = activeSectionRef.current;
@@ -705,7 +690,6 @@ export default function App() {
       <AdminAccessGate
         staffProfiles={store.staffProfiles}
         oldEmployees={store.oldEmployees}
-        ownerBiometricEnabled={store.settings.ownerBiometricEnabled}
         onUnlock={(role) => setAccessRole(role)}
       />
     );
@@ -786,52 +770,6 @@ export default function App() {
     (m) => m.sender === 'staff' && !m.readByOwner
   ).length;
 
-  void thumbEnrolledTick;
-  const androidMobile = isAndroidMobile();
-  const ownerThumbLinkedOnDevice =
-    androidMobile && isOwnerBiometricReadyOnDevice(store.settings.ownerBiometricEnabled);
-  const pendingThumbTrial =
-    androidMobile && Boolean(getPendingOwnerBiometric()) && !ownerThumbLinkedOnDevice;
-  const biometricBlockedByContext =
-    typeof window !== 'undefined' && (!window.isSecureContext || isInsideIframe());
-
-  const handleImmediateOwnerThumbVerify = async () => {
-    if (!androidMobile || thumbBusy) return;
-    setThumbBusy(true);
-    setThumbError('');
-    try {
-      const res = pendingThumbTrial
-        ? await completePendingOwnerFingerprintTrial()
-        : await setupAndTrialOwnerFingerprint();
-      if (res.verified) {
-        updateSettings({
-          ownerBiometricEnabled: true,
-          settingsUpdatedAt: Date.now(),
-        });
-        playSuccessChime();
-        setThumbEnrolledTick((t) => t + 1);
-        setThumbToast({ ok: true, text: 'Thumb / Fingerprint Verified & Enabled!' });
-        window.setTimeout(() => setThumbToast(null), 8000);
-      } else if (res.pendingTrial) {
-        playSuccessChime();
-        setThumbEnrolledTick((t) => t + 1);
-        setThumbToast({ ok: true, text: res.message });
-      } else {
-        playAlertTone();
-        setThumbError(res.message);
-        setThumbToast({ ok: false, text: res.message });
-      }
-    } catch (err) {
-      const exactMsg =
-        err instanceof Error ? `${err.name}: ${err.message}` : String(err || 'Biometric failed');
-      playAlertTone();
-      setThumbError(exactMsg);
-      setThumbToast({ ok: false, text: exactMsg });
-    } finally {
-      setThumbBusy(false);
-    }
-  };
-
   const effectiveSection: NavSection =
     accessRole === 'manager' &&
     (activeSection === 'salary-payouts' ||
@@ -865,82 +803,7 @@ export default function App() {
       unreadMessagesCount={unreadMessagesCount}
       onSyncNow={() => syncNow(false)}
       onDownloadTodayPdf={() => handleDownloadPdf(effectiveSelectedDate)}
-      thumbLinked={ownerThumbLinkedOnDevice}
-      onOpenThumbSetup={
-        androidMobile
-          ? () => {
-              if (!ownerThumbLinkedOnDevice) {
-                void handleImmediateOwnerThumbVerify();
-              } else {
-                navigateToSection('sheets-settings');
-              }
-            }
-          : undefined
-      }
     >
-      {/* Always-Visible Owner Thumb / Fingerprint Card right at top of Owner Workspace (Android Mobile ONLY) */}
-      {accessRole === 'owner' && androidMobile && (
-        !ownerThumbLinkedOnDevice ? (
-          <div className="mb-4 rounded-3xl bg-white border-2 border-[#0D0D0D] p-4 sm:p-5 shadow-md">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div className="flex items-start gap-3.5">
-                <div className="h-11 w-11 rounded-2xl bg-[#0D0D0D] text-white flex items-center justify-center shrink-0 shadow-xs">
-                  <Fingerprint className="h-6 w-6 text-white" />
-                </div>
-                <div>
-                  <h2 className="font-display text-sm sm:text-base font-extrabold text-[#0D0D0D]">
-                    Enable Thumb / Fingerprint Login on This Android Phone
-                  </h2>
-                  <p className="text-xs text-neutral-600 mt-0.5">
-                    Scan your thumb once to unlock the Owner Dashboard directly next time (supports in-display, rear &amp; side fingerprint sensors).
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={handleImmediateOwnerThumbVerify}
-                disabled={thumbBusy}
-                className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-2xl text-xs sm:text-sm font-display font-bold bg-[#0D0D0D] text-white hover:bg-neutral-800 active:scale-[0.99] shadow-sm cursor-pointer transition-all shrink-0 disabled:opacity-60"
-              >
-                <Fingerprint className="h-4 w-4 text-white shrink-0" />
-                {thumbBusy
-                  ? 'Scanning Thumb / Fingerprint...'
-                  : pendingThumbTrial
-                    ? 'Confirm Thumb Scan ✓'
-                    : 'Verify & Enable Thumb (Fingerprint)'}
-              </button>
-            </div>
-            {biometricBlockedByContext && !thumbError && (
-              <p className="mt-3 text-xs font-semibold text-amber-900 bg-amber-50 border border-amber-200 rounded-xl px-3.5 py-2">
-                Open your live Vercel link directly in Chrome to enable Fingerprint.
-              </p>
-            )}
-            {thumbError && (
-              <p className="mt-3 text-xs font-bold text-rose-800 bg-rose-50 border border-rose-200 rounded-xl px-3.5 py-2 break-words">
-                {thumbError}
-              </p>
-            )}
-          </div>
-        ) : (
-          <div className="mb-4 rounded-2xl bg-white border border-emerald-300 px-4 py-2.5 shadow-xs flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2.5 text-xs font-bold text-emerald-900">
-              <div className="h-7 w-7 rounded-xl bg-[#0D0D0D] text-white flex items-center justify-center shrink-0">
-                <Fingerprint className="h-4 w-4 text-white" />
-              </div>
-              <span>Thumb / Fingerprint Verified &amp; Enabled!</span>
-            </div>
-            <button
-              type="button"
-              onClick={handleImmediateOwnerThumbVerify}
-              disabled={thumbBusy}
-              className="px-3 py-1.5 rounded-xl text-[11px] font-bold bg-[#0D0D0D] text-white hover:bg-neutral-800 cursor-pointer disabled:opacity-60"
-            >
-              {thumbBusy ? 'Scanning...' : 'Re-Verify / Reset Thumb'}
-            </button>
-          </div>
-        )
-      )}
-
       {/* Today's Summary Hero Card & Money Matters Horizontal Strip (HOME / Daily Earnings) */}
       {effectiveSection === 'daily-earnings' && (
         <div className="space-y-4">
@@ -1469,7 +1332,6 @@ export default function App() {
 
       {effectiveSection === 'sheets-settings' && (
         <GoogleSheetsSettingsView
-          accessRole={accessRole}
           settings={store.settings}
           syncStatus={syncStatus}
           firebaseStatus={firebaseStatus}
@@ -1487,31 +1349,6 @@ export default function App() {
           onExportJson={exportJsonBackup}
           onImportJson={importJsonBackup}
         />
-      )}
-
-      {/* Toast Notification for Thumb / Fingerprint Enrollment & Exact WebAuthn Errors */}
-      {thumbToast && (
-        <div
-          className={`fixed bottom-20 sm:bottom-4 left-4 right-4 sm:left-auto sm:right-4 z-50 flex items-center gap-2.5 px-4 py-3 rounded-2xl text-white border shadow-xl text-xs sm:text-sm font-bold max-w-md ${
-            thumbToast.ok
-              ? 'bg-emerald-600 border-emerald-500'
-              : 'bg-rose-700 border-rose-600'
-          }`}
-        >
-          {thumbToast.ok ? (
-            <CheckCircle2 className="h-5 w-5 text-white shrink-0" />
-          ) : (
-            <AlertTriangle className="h-5 w-5 text-white shrink-0" />
-          )}
-          <span className="break-words">{thumbToast.text}</span>
-          <button
-            type="button"
-            onClick={() => setThumbToast(null)}
-            className="ml-auto p-1 rounded-lg text-white/80 hover:text-white cursor-pointer shrink-0"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
       )}
 
       {/* Auto PDF Download Toast Notification */}

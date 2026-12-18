@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
-  Fingerprint,
   KeyRound,
   RefreshCw,
   ScanFace,
@@ -11,20 +10,11 @@ import {
   X,
 } from 'lucide-react';
 import { AccessRole, OldEmployeeRecord, StaffProfile } from '../types';
-import {
-  isAndroidMobile,
-  isBiometricSecureOrigin,
-  isInsideIframe,
-  isOwnerBiometricReadyOnDevice,
-  isWebAuthnSupported,
-  verifyOwnerFingerprint,
-} from '../utils/biometricAuth';
 import { ensureFaceModelsLoaded, verifyLiveFaceAgainstReference } from '../utils/faceMatch';
 import {
   playAlertTone,
   playKeekSound,
   playSuccessChime,
-  playTapSound,
   unlockAudioContext,
 } from '../utils/sound';
 import { DownloadAppButton } from './DownloadAppButton';
@@ -81,20 +71,16 @@ export function clearSavedAccessRole(): void {
 interface AdminAccessGateProps {
   staffProfiles: StaffProfile[];
   oldEmployees: OldEmployeeRecord[];
-  ownerBiometricEnabled?: boolean;
   onUnlock: (role: AccessRole, managerStaffId?: number) => void;
 }
 
 export const AdminAccessGate: React.FC<AdminAccessGateProps> = ({
   staffProfiles,
   oldEmployees,
-  ownerBiometricEnabled,
   onUnlock,
 }) => {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
-  const [bioBusy, setBioBusy] = useState(false);
-  const [bioHintMessage, setBioHintMessage] = useState('');
 
   // Manager Face-Scan Modal (`#5` & `#17` ONLY)
   const [faceScanOpen, setFaceScanOpen] = useState(false);
@@ -184,56 +170,6 @@ export const AdminAccessGate: React.FC<AdminAccessGateProps> = ({
       );
     }
   }, [stopCamera]);
-
-  const androidMobile = isAndroidMobile();
-  const ownerFingerprintReady = isOwnerBiometricReadyOnDevice(ownerBiometricEnabled);
-  const nonSecureOrIframe =
-    typeof window !== 'undefined' && (!window.isSecureContext || isInsideIframe());
-
-  const handleOwnerFingerprintUnlock = async () => {
-    unlockAudioContext();
-    playTapSound();
-    if (!androidMobile || bioBusy) return;
-    setError('');
-    setBioHintMessage('');
-
-    if (nonSecureOrIframe) {
-      playAlertTone();
-      setBioHintMessage(
-        'Open your live Vercel link directly in Chrome/Safari to enable Fingerprint.'
-      );
-      return;
-    }
-
-    if (!isBiometricSecureOrigin() || !isWebAuthnSupported()) {
-      playAlertTone();
-      setBioHintMessage(
-        'Open your live Vercel link directly in Chrome/Safari to enable Fingerprint.'
-      );
-      return;
-    }
-
-    if (!ownerFingerprintReady) {
-      playAlertTone();
-      setBioHintMessage(
-        'First log in with your Owner password to verify and link your thumb on this device.'
-      );
-      return;
-    }
-
-    setBioBusy(true);
-    try {
-      const res = await verifyOwnerFingerprint();
-      if (res.verified) {
-        completeUnlock('owner');
-        return;
-      }
-      playAlertTone();
-      setBioHintMessage(res.message);
-    } finally {
-      setBioBusy(false);
-    }
-  };
 
   useEffect(() => {
     if (!faceScanOpen) {
@@ -345,17 +281,8 @@ export const AdminAccessGate: React.FC<AdminAccessGateProps> = ({
           <div className="p-2 rounded-xl bg-[#F8F9FA] border border-gray-200 flex items-center gap-2 text-[11px] sm:text-xs text-neutral-700">
             <Sparkles className="h-4 w-4 text-amber-600 shrink-0" />
             <span>
-              {androidMobile ? (
-                <>
-                  Protected Access: Enter password, scan Manager face (#5 &amp; #17), or use{' '}
-                  <strong>Owner Thumb / Fingerprint</strong>.
-                </>
-              ) : (
-                <>
-                  Protected Access: Enter password or use{' '}
-                  <strong>Manager Face-Scan Login</strong> (#5 &amp; #17).
-                </>
-              )}
+              Protected Access: Enter password or use{' '}
+              <strong>Manager Face-Scan Login</strong> (#5 &amp; #17).
             </span>
           </div>
 
@@ -405,7 +332,7 @@ export const AdminAccessGate: React.FC<AdminAccessGateProps> = ({
             <div className="flex-1 border-t border-gray-200" />
           </div>
 
-          {/* 2. MIDDLE — Manager Face-Scan Login Button */}
+          {/* 2. Manager Face-Scan Login Button */}
           <button
             type="button"
             onClick={() => setFaceScanOpen(true)}
@@ -415,63 +342,11 @@ export const AdminAccessGate: React.FC<AdminAccessGateProps> = ({
             Manager Face-Scan Login (#5 &amp; #17)
           </button>
 
-          {/* 3. BOTTOM — Owner Thumb / Fingerprint Verification Button (Android Mobile ONLY) */}
-          {androidMobile && (
-            <div className="space-y-1.5">
-              <button
-                type="button"
-                onClick={handleOwnerFingerprintUnlock}
-                disabled={bioBusy}
-                className="w-full inline-flex items-center justify-center gap-2.5 px-5 py-3 rounded-2xl text-sm font-display font-bold bg-[#0D0D0D] text-white border border-[#0D0D0D] hover:bg-neutral-800 active:scale-[0.99] shadow-sm cursor-pointer transition-all disabled:opacity-60"
-              >
-                <Fingerprint className="h-5 w-5 text-white shrink-0" />
-                {bioBusy
-                  ? 'Verifying Thumb / Fingerprint...'
-                  : 'Unlock with Thumb / Fingerprint'}
-              </button>
-
-              {bioHintMessage ? (
-                <p className="text-xs font-semibold text-rose-800 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2 text-center break-words">
-                  {bioHintMessage}
-                </p>
-              ) : nonSecureOrIframe ? (
-                <p className="text-xs font-semibold text-amber-900 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 text-center">
-                  Open your live Vercel link directly in Chrome/Safari to enable Fingerprint.
-                </p>
-              ) : (
-                <p className="text-[11px] font-medium text-neutral-500 text-center">
-                  {ownerFingerprintReady
-                    ? 'Thumb linked on this Android phone — tap to unlock Owner Dashboard.'
-                    : 'Supports in-display, rear & side fingerprint sensors on Android.'}
-                </p>
-              )}
-            </div>
-          )}
-
           <div className="pt-1 border-t border-gray-200">
             <DownloadAppButton fullWidth />
           </div>
         </form>
       </div>
-
-      {/* Diagnostic Toast for WebAuthn Errors on Login Screen (Android Mobile ONLY) */}
-      {androidMobile && bioHintMessage && (
-        <div
-          role="alert"
-          className="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-4 z-50 flex items-center gap-2.5 px-4 py-3 rounded-2xl bg-rose-700 text-white border border-rose-600 shadow-xl text-xs sm:text-sm font-bold max-w-md"
-        >
-          <AlertTriangle className="h-5 w-5 text-white shrink-0" />
-          <span className="break-words">{bioHintMessage}</span>
-          <button
-            type="button"
-            onClick={() => setBioHintMessage('')}
-            aria-label="Close alert"
-            className="ml-auto p-1 rounded-lg text-white/80 hover:text-white cursor-pointer shrink-0"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-      )}
 
       {/* Full-Screen Manager Face-Scan Modal (IDs #5 & #17 ONLY) */}
       {faceScanOpen && (

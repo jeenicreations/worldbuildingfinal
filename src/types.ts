@@ -261,7 +261,6 @@ export interface AppSettings {
   branch2RadiusMeters?: number;
   branch2Name?: string;
   branch2Address?: string;
-  ownerBiometricEnabled?: boolean;
   settingsUpdatedAt?: number;
 }
 

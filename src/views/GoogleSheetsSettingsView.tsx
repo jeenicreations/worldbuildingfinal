@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   Check,
   CheckCircle2,
@@ -6,27 +6,14 @@ import {
   Database,
   Download,
   FileSpreadsheet,
-  Fingerprint,
   MapPin,
   Navigation,
   RefreshCw,
-  ShieldCheck,
   Upload,
 } from 'lucide-react';
 import { isOwnerAccessPassword } from '../components/AdminAccessGate';
-import { AccessRole, AppSettings, DbSyncStatus, SyncStatus } from '../types';
+import { AppSettings, DbSyncStatus, SyncStatus } from '../types';
 import { fetchBackendHealth } from '../utils/backendApi';
-import {
-  completePendingOwnerFingerprintTrial,
-  disableOwnerFingerprint,
-  getPendingOwnerBiometric,
-  getStoredOwnerBiometric,
-  isAndroidMobile,
-  isOwnerBiometricReadyOnDevice,
-  isPlatformAuthenticatorAvailable,
-  setupAndTrialOwnerFingerprint,
-  verifyOwnerFingerprint,
-} from '../utils/biometricAuth';
 import { formatDateTimeIST } from '../utils/calendar2026';
 import { firebaseConfig } from '../utils/firebaseDb';
 import { CLOUD_SYNC_URL, isValidCloudSyncUrl } from '../utils/googleSheets';
@@ -35,7 +22,6 @@ import { playAlertTone, playSuccessChime } from '../utils/sound';
 import APPS_SCRIPT_SNIPPET from '../../google-apps-script/Code.gs?raw';
 
 interface GoogleSheetsSettingsViewProps {
-  accessRole?: AccessRole;
   settings: AppSettings;
   syncStatus: SyncStatus;
   firebaseStatus: DbSyncStatus;
@@ -55,7 +41,6 @@ interface GoogleSheetsSettingsViewProps {
 }
 
 export const GoogleSheetsSettingsView: React.FC<GoogleSheetsSettingsViewProps> = ({
-  accessRole = 'owner',
   settings,
   syncStatus,
   firebaseStatus,
@@ -117,82 +102,6 @@ export const GoogleSheetsSettingsView: React.FC<GoogleSheetsSettingsViewProps> =
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
   const [copied, setCopied] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-
-  // Biometric Security (Owner Only — WebAuthn Platform Authenticator)
-  const [bioPlatformAvailable, setBioPlatformAvailable] = useState<boolean | null>(null);
-  const [bioBusy, setBioBusy] = useState(false);
-  const [bioRefreshTick, setBioRefreshTick] = useState(0);
-  const [bioStatusMsg, setBioStatusMsg] = useState<{ ok: boolean; text: string } | null>(null);
-
-  useEffect(() => {
-    if (isAndroidMobile()) {
-      void isPlatformAuthenticatorAvailable().then(setBioPlatformAvailable);
-    }
-  }, []);
-
-  void bioRefreshTick;
-  const androidMobile = isAndroidMobile();
-  const storedBioRecord = getStoredOwnerBiometric();
-  const isBioActiveOnDevice = androidMobile && isOwnerBiometricReadyOnDevice(settings.ownerBiometricEnabled);
-  const isPendingBioTrial = androidMobile && Boolean(getPendingOwnerBiometric()) && !isBioActiveOnDevice;
-
-  const handleSetupAndTrialFingerprint = async () => {
-    if (accessRole !== 'owner' || !androidMobile || bioBusy) return;
-    setBioBusy(true);
-    setBioStatusMsg(null);
-    try {
-      const res = isPendingBioTrial
-        ? await completePendingOwnerFingerprintTrial()
-        : await setupAndTrialOwnerFingerprint();
-      if (res.verified) {
-        onUpdateSettings({
-          ownerBiometricEnabled: true,
-          settingsUpdatedAt: Date.now(),
-        });
-        playSuccessChime();
-        setBioRefreshTick((t) => t + 1);
-        setBioStatusMsg({ ok: true, text: 'Thumb / Fingerprint Verified & Enabled!' });
-      } else if (res.pendingTrial) {
-        playSuccessChime();
-        setBioRefreshTick((t) => t + 1);
-        setBioStatusMsg({ ok: true, text: res.message });
-      } else {
-        playAlertTone();
-        setBioStatusMsg({ ok: false, text: res.message });
-      }
-    } finally {
-      setBioBusy(false);
-    }
-  };
-
-  const handleRetestFingerprint = async () => {
-    if (accessRole !== 'owner' || bioBusy) return;
-    setBioBusy(true);
-    setBioStatusMsg(null);
-    try {
-      const res = await verifyOwnerFingerprint();
-      if (res.verified) {
-        playSuccessChime();
-        setBioStatusMsg({ ok: true, text: 'Trial passed! Fingerprint verified cleanly.' });
-      } else {
-        playAlertTone();
-        setBioStatusMsg({ ok: false, text: res.message });
-      }
-    } finally {
-      setBioBusy(false);
-    }
-  };
-
-  const handleDisableFingerprint = () => {
-    if (accessRole !== 'owner') return;
-    disableOwnerFingerprint();
-    onUpdateSettings({
-      ownerBiometricEnabled: false,
-      settingsUpdatedAt: Date.now(),
-    });
-    setBioRefreshTick((t) => t + 1);
-    setBioStatusMsg({ ok: true, text: 'Fingerprint login disabled on this device.' });
-  };
 
   const handleSaveAndTest = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -837,107 +746,6 @@ export const GoogleSheetsSettingsView: React.FC<GoogleSheetsSettingsViewProps> =
           </button>
         </div>
       </div>
-
-      {/* Biometric Security (Owner Only — Strictly Android Mobile Devices ONLY) */}
-      {accessRole === 'owner' && androidMobile && (
-        <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-5 sm:p-6 space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-            <div className="flex items-start gap-3">
-              <div className="h-10 w-10 rounded-xl bg-[#0D0D0D] text-white flex items-center justify-center shrink-0">
-                <Fingerprint className="h-5 w-5 text-amber-300" />
-              </div>
-              <div>
-                <h3 className="font-display text-base font-bold text-[#0D0D0D]">
-                  Biometric Security (Owner Only)
-                </h3>
-                <p className="text-xs text-neutral-600 mt-0.5">
-                  Enroll &amp; run a mandatory live fingerprint/thumb trial on this phone or laptop (supports in-display, rear, side sensors, Touch ID &amp; Windows Hello).
-                </p>
-              </div>
-            </div>
-            <span
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border self-start sm:self-center shrink-0 ${
-                isBioActiveOnDevice
-                  ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                  : 'bg-neutral-100 border-gray-200 text-neutral-700'
-              }`}
-            >
-              <ShieldCheck className="h-3.5 w-3.5" />
-              {isBioActiveOnDevice ? 'Enrolled & Active ✓' : 'Not Enrolled on Device'}
-            </span>
-          </div>
-
-          <div className="p-3.5 rounded-xl bg-[#F8F9FA] border border-gray-200 text-xs text-neutral-700 space-y-1">
-            <p className="font-semibold text-[#0D0D0D]">
-              Device Sensor Status:{' '}
-              <span className="font-bold">
-                {bioPlatformAvailable === null
-                  ? 'Checking hardware support...'
-                  : bioPlatformAvailable
-                    ? 'Platform Biometric Sensor Ready'
-                    : 'No built-in platform fingerprint sensor detected on this browser'}
-              </span>
-            </p>
-            {storedBioRecord?.enrolledAt && (
-              <p className="text-[11px] text-neutral-500">
-                Enrolled on: {formatDateTimeIST(storedBioRecord.enrolledAt)}
-              </p>
-            )}
-          </div>
-
-          <div className="flex flex-wrap gap-2.5">
-            <button
-              type="button"
-              disabled={bioBusy}
-              onClick={handleSetupAndTrialFingerprint}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold bg-[#0D0D0D] text-white hover:bg-neutral-800 disabled:opacity-50 cursor-pointer"
-            >
-              <Fingerprint className="h-4 w-4 text-white" />
-              {bioBusy
-                ? 'Waiting for Biometric Scan...'
-                : isBioActiveOnDevice
-                  ? 'Re-Verify / Reset Thumb'
-                  : isPendingBioTrial
-                    ? 'Confirm Thumb Scan ✓'
-                    : 'Verify & Enable Thumb (Fingerprint)'}
-            </button>
-
-            {isBioActiveOnDevice && (
-              <>
-                <button
-                  type="button"
-                  disabled={bioBusy}
-                  onClick={handleRetestFingerprint}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-bold bg-emerald-50 text-emerald-900 border border-emerald-300 hover:bg-emerald-100 disabled:opacity-50 cursor-pointer"
-                >
-                  <Check className="h-3.5 w-3.5" />
-                  Test Enrolled Thumb
-                </button>
-                <button
-                  type="button"
-                  disabled={bioBusy}
-                  onClick={handleDisableFingerprint}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-bold bg-rose-50 text-rose-800 border border-rose-200 hover:bg-rose-100 disabled:opacity-50 cursor-pointer"
-                >
-                  Disable Thumb Login
-                </button>
-              </>
-            )}
-          </div>
-
-          {bioStatusMsg && (
-            <div
-              className={`p-3 rounded-xl border text-xs font-bold ${
-                bioStatusMsg.ok
-                  ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
-                  : 'bg-rose-50 border-rose-200 text-rose-900'
-              }`}
-            >
-              {bioStatusMsg.text}
-            </div>
-          )}
-        </div>
-      )}
 
       {feedback && (
         <div
