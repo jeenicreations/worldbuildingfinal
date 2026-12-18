@@ -884,7 +884,7 @@ export const GoogleSheetsSettingsView: React.FC<GoogleSheetsSettingsViewProps> =
                 ? 'Waiting for Biometric Scan...'
                 : isBioActiveOnDevice
                   ? 'Re-Verify / Reset Thumb'
-                  : 'Verify & Enable Thumb (Fingerprint) Login'}
+                  : 'Enable Thumb / Fingerprint Now'}
             </button>
 
             {isBioActiveOnDevice && (

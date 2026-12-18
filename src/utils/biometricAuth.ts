@@ -7,6 +7,15 @@ interface StoredBiometricRecord {
   enrolledAt: string;
 }
 
+export function isInsideIframe(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return window.self !== window.top;
+  } catch {
+    return true;
+  }
+}
+
 export function isBiometricSecureOrigin(): boolean {
   if (typeof window === 'undefined') return false;
   if (window.isSecureContext) return true;
@@ -23,15 +32,34 @@ function bufferToBase64Url(buf: ArrayBuffer): string {
   return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
-function base64UrlToUint8Array(base64url: string): Uint8Array<ArrayBuffer> {
-  const padded = base64url.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((base64url.length + 3) % 4);
-  const raw = atob(padded);
-  const buffer = new ArrayBuffer(raw.length);
+export function base64urlToBuffer(base64url: string): Uint8Array<ArrayBuffer> {
+  const base64 = base64url.replace(/-/g, '+').replace(/_/g, '/');
+  const padded = base64 + '='.repeat((4 - (base64.length % 4)) % 4);
+  const binary = atob(padded);
+  const buffer = new ArrayBuffer(binary.length);
   const bytes = new Uint8Array(buffer);
-  for (let i = 0; i < raw.length; i += 1) {
-    bytes[i] = raw.charCodeAt(i);
+  for (let i = 0; i < binary.length; i += 1) {
+    bytes[i] = binary.charCodeAt(i);
   }
   return bytes;
+}
+
+function randomBytes(length: number): Uint8Array<ArrayBuffer> {
+  const buffer = new ArrayBuffer(length);
+  const arr = new Uint8Array(buffer);
+  crypto.getRandomValues(arr);
+  return arr;
+}
+
+function formatWebAuthnError(err: unknown): string {
+  if (err instanceof Error) {
+    const base = `${err.name}: ${err.message}`;
+    if (isInsideIframe() || !window.isSecureContext) {
+      return `${base} — Open your live Vercel link directly in Chrome/Safari to enable Fingerprint.`;
+    }
+    return base;
+  }
+  return String(err || 'UnknownError: Biometric operation failed.');
 }
 
 export function isWebAuthnSupported(): boolean {
@@ -82,121 +110,154 @@ export function isOwnerBiometricReadyOnDevice(_cloudEnabledFlag?: boolean): bool
   }
 }
 
-function randomChallenge(): Uint8Array<ArrayBuffer> {
-  const buffer = new ArrayBuffer(32);
-  const arr = new Uint8Array(buffer);
-  crypto.getRandomValues(arr);
-  return arr;
-}
-
 /**
- * Two-step mandatory WebAuthn enrollment + immediate live verification trial:
- * 1) navigator.credentials.create (platform authenticator: front/rear/side fingerprint, Touch ID, Windows Hello)
- * 2) Immediate navigator.credentials.get trial verification
- * Stores credential in localStorage ONLY after live trial returns verified: true.
+ * Two-step mandatory WebAuthn enrollment + live verification trial:
+ * 1) navigator.credentials.create() with dynamic rp.id = window.location.hostname
+ * 2) navigator.credentials.get() trial using base64urlToBuffer(credentialId)
  */
 export async function setupAndTrialOwnerFingerprint(): Promise<{
   ok: boolean;
   verified: boolean;
   message: string;
 }> {
-  if (!isBiometricSecureOrigin() || !isWebAuthnSupported()) {
+  if (!window.isSecureContext && !isBiometricSecureOrigin()) {
     return {
       ok: false,
       verified: false,
-      message: 'Biometric requires HTTPS (Vercel) and a supported mobile/laptop browser.',
+      message: 'SecurityError: Open your live Vercel link directly in Chrome/Safari to enable Fingerprint.',
     };
   }
 
-  try {
-    const userIdBuf = new ArrayBuffer(16);
-    const userIdView = new Uint8Array(userIdBuf);
-    const labelBytes = new TextEncoder().encode('wb_owner_bio');
-    userIdView.set(labelBytes.slice(0, 16));
+  if (isInsideIframe()) {
+    return {
+      ok: false,
+      verified: false,
+      message: 'NotAllowedError: Embedded iframe detected. Open your live Vercel link directly in Chrome/Safari to enable Fingerprint.',
+    };
+  }
 
-    const created = (await navigator.credentials.create({
+  if (!isWebAuthnSupported()) {
+    return {
+      ok: false,
+      verified: false,
+      message: 'NotSupportedError: WebAuthn PublicKeyCredential is not supported in this browser.',
+    };
+  }
+
+  const rpId = window.location.hostname;
+  const challenge = randomBytes(32);
+  const userId = randomBytes(16);
+
+  let created: PublicKeyCredential | null = null;
+  try {
+    created = (await navigator.credentials.create({
       publicKey: {
-        challenge: randomChallenge(),
+        challenge,
         rp: {
           name: 'WORLDBUILDING PAYMENTS',
+          id: rpId,
         },
         user: {
-          id: userIdView,
+          id: userId,
           name: 'owner@worldbuilding',
           displayName: 'WORLDBUILDING Owner',
         },
         pubKeyCredParams: [
-          { type: 'public-key', alg: -7 },
-          { type: 'public-key', alg: -257 },
+          { alg: -7, type: 'public-key' },
+          { alg: -257, type: 'public-key' },
         ],
         authenticatorSelection: {
           authenticatorAttachment: 'platform',
-          residentKey: 'preferred',
           userVerification: 'required',
+          residentKey: 'preferred',
         },
         timeout: 60000,
         attestation: 'none',
       },
     })) as PublicKeyCredential | null;
+  } catch (err) {
+    return {
+      ok: false,
+      verified: false,
+      message: formatWebAuthnError(err),
+    };
+  }
 
-    if (!created || !created.rawId) {
-      return {
-        ok: false,
-        verified: false,
-        message: 'Fingerprint registration cancelled before completion.',
-      };
-    }
+  if (!created || !created.rawId) {
+    return {
+      ok: false,
+      verified: false,
+      message: 'AbortError: Fingerprint registration returned no credential.',
+    };
+  }
 
-    const credIdBase64Url = bufferToBase64Url(created.rawId);
+  const credIdBase64Url = bufferToBase64Url(created.rawId);
 
-    // Step 1 Trial Verification: immediately run navigator.credentials.get
-    const assertion = (await navigator.credentials.get({
+  let assertion: PublicKeyCredential | null = null;
+  try {
+    assertion = (await navigator.credentials.get({
       publicKey: {
-        challenge: randomChallenge(),
+        challenge: randomBytes(32),
+        rpId,
         allowCredentials: [
           {
             type: 'public-key',
-            id: base64UrlToUint8Array(credIdBase64Url),
+            id: base64urlToBuffer(credIdBase64Url),
           },
         ],
         userVerification: 'required',
         timeout: 60000,
       },
     })) as PublicKeyCredential | null;
-
-    if (!assertion) {
+  } catch (err) {
+    // Fallback check: some platform authenticators require resident/discoverable lookup without allowCredentials
+    if (err instanceof Error && (err.name === 'NotFoundError' || err.name === 'InvalidStateError')) {
+      try {
+        assertion = (await navigator.credentials.get({
+          publicKey: {
+            challenge: randomBytes(32),
+            rpId,
+            userVerification: 'required',
+            timeout: 60000,
+          },
+        })) as PublicKeyCredential | null;
+      } catch (fallbackErr) {
+        return {
+          ok: false,
+          verified: false,
+          message: formatWebAuthnError(fallbackErr),
+        };
+      }
+    } else {
       return {
         ok: false,
         verified: false,
-        message: 'Fingerprint trial verification failed or was cancelled.',
+        message: formatWebAuthnError(err),
       };
     }
-
-    // Step 2 Accept & Bind locally ONLY after live trial succeeds
-    const record: StoredBiometricRecord = {
-      credentialId: credIdBase64Url,
-      enrolledAt: new Date().toISOString(),
-    };
-    localStorage.setItem(BIOMETRIC_CRED_KEY, JSON.stringify(record));
-    localStorage.setItem(BIOMETRIC_ENABLED_KEY, '1');
-    localStorage.setItem(OWNER_THUMB_ENABLED_KEY, 'true');
-
-    return {
-      ok: true,
-      verified: true,
-      message: 'Thumb / Fingerprint Verified & Enabled!',
-    };
-  } catch (err) {
-    const platformAvail = await isPlatformAuthenticatorAvailable().catch(() => false);
-    const msg = !platformAvail
-      ? 'No built-in Fingerprint / Biometric sensor detected on this browser or device.'
-      : err instanceof Error
-        ? err.name === 'NotAllowedError'
-          ? 'Fingerprint verification cancelled or timed out. Please try again.'
-          : err.message
-        : 'Biometric setup failed.';
-    return { ok: false, verified: false, message: msg };
   }
+
+  if (!assertion) {
+    return {
+      ok: false,
+      verified: false,
+      message: 'AbortError: Fingerprint trial verification returned empty assertion.',
+    };
+  }
+
+  const record: StoredBiometricRecord = {
+    credentialId: credIdBase64Url,
+    enrolledAt: new Date().toISOString(),
+  };
+  localStorage.setItem(BIOMETRIC_CRED_KEY, JSON.stringify(record));
+  localStorage.setItem(BIOMETRIC_ENABLED_KEY, '1');
+  localStorage.setItem(OWNER_THUMB_ENABLED_KEY, 'true');
+
+  return {
+    ok: true,
+    verified: true,
+    message: 'Thumb / Fingerprint Verified & Enabled!',
+  };
 }
 
 export async function verifyOwnerFingerprint(): Promise<{
@@ -204,11 +265,27 @@ export async function verifyOwnerFingerprint(): Promise<{
   verified: boolean;
   message: string;
 }> {
+  if (!window.isSecureContext && !isBiometricSecureOrigin()) {
+    return {
+      ok: false,
+      verified: false,
+      message: 'SecurityError: Open your live Vercel link directly in Chrome/Safari to enable Fingerprint.',
+    };
+  }
+
+  if (isInsideIframe()) {
+    return {
+      ok: false,
+      verified: false,
+      message: 'NotAllowedError: Open your live Vercel link directly in Chrome/Safari to enable Fingerprint.',
+    };
+  }
+
   if (!isWebAuthnSupported()) {
     return {
       ok: false,
       verified: false,
-      message: 'Biometric WebAuthn is unavailable in this browser.',
+      message: 'NotSupportedError: Biometric WebAuthn is unavailable in this browser.',
     };
   }
 
@@ -217,47 +294,69 @@ export async function verifyOwnerFingerprint(): Promise<{
     return {
       ok: false,
       verified: false,
-      message: 'Fingerprint is not enrolled on this device yet.',
+      message: 'First log in with your Owner password to verify and link your thumb on this device.',
     };
   }
 
+  const rpId = window.location.hostname;
+
+  let assertion: PublicKeyCredential | null = null;
   try {
-    const assertion = (await navigator.credentials.get({
+    assertion = (await navigator.credentials.get({
       publicKey: {
-        challenge: randomChallenge(),
+        challenge: randomBytes(32),
+        rpId,
         allowCredentials: [
           {
             type: 'public-key',
-            id: base64UrlToUint8Array(stored.credentialId),
+            id: base64urlToBuffer(stored.credentialId),
           },
         ],
         userVerification: 'required',
         timeout: 60000,
       },
     })) as PublicKeyCredential | null;
-
-    if (!assertion) {
+  } catch (err) {
+    // Fallback verification without allowCredentials if device expects discoverable credential lookup
+    if (err instanceof Error && (err.name === 'NotFoundError' || err.name === 'InvalidStateError')) {
+      try {
+        assertion = (await navigator.credentials.get({
+          publicKey: {
+            challenge: randomBytes(32),
+            rpId,
+            userVerification: 'required',
+            timeout: 60000,
+          },
+        })) as PublicKeyCredential | null;
+      } catch (fallbackErr) {
+        return {
+          ok: false,
+          verified: false,
+          message: formatWebAuthnError(fallbackErr),
+        };
+      }
+    } else {
       return {
         ok: false,
         verified: false,
-        message: 'Fingerprint verification failed or was cancelled.',
+        message: formatWebAuthnError(err),
       };
     }
-
-    return {
-      ok: true,
-      verified: true,
-      message: 'Fingerprint verified ✓',
-    };
-  } catch (err) {
-    const msg =
-      err instanceof Error
-        ? err.name === 'NotAllowedError'
-          ? 'Fingerprint scan cancelled or did not match. Please try again.'
-          : err.message
-        : 'Fingerprint verification failed.';
-    return { ok: false, verified: false, message: msg };
   }
+
+  if (!assertion) {
+    return {
+      ok: false,
+      verified: false,
+      message: 'AbortError: Fingerprint verification returned empty assertion.',
+    };
+  }
+
+  return {
+    ok: true,
+    verified: true,
+    message: 'Thumb / Fingerprint Verified!',
+  };
 }
 
 export function disableOwnerFingerprint(): void {

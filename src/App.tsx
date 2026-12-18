@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AlertTriangle,
   ArrowLeft,
   Award,
   Cake,
@@ -63,6 +64,7 @@ import {
 } from './utils/format';
 import { downloadDailyPdfReport } from './utils/pdfReport';
 import {
+  isInsideIframe,
   isOwnerBiometricReadyOnDevice,
   setupAndTrialOwnerFingerprint,
 } from './utils/biometricAuth';
@@ -214,7 +216,7 @@ export default function App() {
   const [ownerLunchBanner, setOwnerLunchBanner] = useState(false);
   const [thumbBusy, setThumbBusy] = useState(false);
   const [thumbError, setThumbError] = useState('');
-  const [thumbToast, setThumbToast] = useState<string | null>(null);
+  const [thumbToast, setThumbToast] = useState<{ ok: boolean; text: string } | null>(null);
   const [thumbEnrolledTick, setThumbEnrolledTick] = useState(0);
 
   const navigateToSection = useCallback((next: NavSection) => {
@@ -785,6 +787,8 @@ export default function App() {
   const ownerThumbLinkedOnDevice = isOwnerBiometricReadyOnDevice(
     store.settings.ownerBiometricEnabled
   );
+  const biometricBlockedByContext =
+    typeof window !== 'undefined' && (!window.isSecureContext || isInsideIframe());
 
   const handleImmediateOwnerThumbVerify = async () => {
     if (thumbBusy) return;
@@ -799,12 +803,19 @@ export default function App() {
         });
         playSuccessChime();
         setThumbEnrolledTick((t) => t + 1);
-        setThumbToast('Thumb / Fingerprint Verified & Enabled!');
-        window.setTimeout(() => setThumbToast(null), 6000);
+        setThumbToast({ ok: true, text: 'Thumb / Fingerprint Verified & Enabled!' });
+        window.setTimeout(() => setThumbToast(null), 8000);
       } else {
         playAlertTone();
         setThumbError(res.message);
+        setThumbToast({ ok: false, text: res.message });
       }
+    } catch (err) {
+      const exactMsg =
+        err instanceof Error ? `${err.name}: ${err.message}` : String(err || 'Biometric failed');
+      playAlertTone();
+      setThumbError(exactMsg);
+      setThumbToast({ ok: false, text: exactMsg });
     } finally {
       setThumbBusy(false);
     }
@@ -879,11 +890,16 @@ export default function App() {
                 <Fingerprint className="h-4 w-4 text-white shrink-0" />
                 {thumbBusy
                   ? 'Scanning Thumb / Fingerprint...'
-                  : 'Verify & Enable Thumb (Fingerprint) Login'}
+                  : 'Enable Thumb / Fingerprint Now'}
               </button>
             </div>
+            {biometricBlockedByContext && !thumbError && (
+              <p className="mt-3 text-xs font-semibold text-amber-900 bg-amber-50 border border-amber-200 rounded-xl px-3.5 py-2">
+                Open your live Vercel link directly in Chrome/Safari to enable Fingerprint.
+              </p>
+            )}
             {thumbError && (
-              <p className="mt-3 text-xs font-bold text-rose-800 bg-rose-50 border border-rose-200 rounded-xl px-3.5 py-2">
+              <p className="mt-3 text-xs font-bold text-rose-800 bg-rose-50 border border-rose-200 rounded-xl px-3.5 py-2 break-words">
                 {thumbError}
               </p>
             )}
@@ -1456,11 +1472,21 @@ export default function App() {
         />
       )}
 
-      {/* Green Confirmation Toast for Thumb / Fingerprint Enrollment */}
+      {/* Toast Notification for Thumb / Fingerprint Enrollment & Exact WebAuthn Errors */}
       {thumbToast && (
-        <div className="fixed bottom-20 sm:bottom-4 left-4 right-4 sm:left-auto sm:right-4 z-50 flex items-center gap-2.5 px-4 py-3 rounded-2xl bg-emerald-600 text-white border border-emerald-500 shadow-xl text-xs sm:text-sm font-bold max-w-md">
-          <CheckCircle2 className="h-5 w-5 text-white shrink-0" />
-          <span>{thumbToast}</span>
+        <div
+          className={`fixed bottom-20 sm:bottom-4 left-4 right-4 sm:left-auto sm:right-4 z-50 flex items-center gap-2.5 px-4 py-3 rounded-2xl text-white border shadow-xl text-xs sm:text-sm font-bold max-w-md ${
+            thumbToast.ok
+              ? 'bg-emerald-600 border-emerald-500'
+              : 'bg-rose-700 border-rose-600'
+          }`}
+        >
+          {thumbToast.ok ? (
+            <CheckCircle2 className="h-5 w-5 text-white shrink-0" />
+          ) : (
+            <AlertTriangle className="h-5 w-5 text-white shrink-0" />
+          )}
+          <span className="break-words">{thumbToast.text}</span>
           <button
             type="button"
             onClick={() => setThumbToast(null)}

@@ -13,6 +13,7 @@ import {
 import { AccessRole, OldEmployeeRecord, StaffProfile } from '../types';
 import {
   isBiometricSecureOrigin,
+  isInsideIframe,
   isOwnerBiometricReadyOnDevice,
   isWebAuthnSupported,
   verifyOwnerFingerprint,
@@ -184,6 +185,8 @@ export const AdminAccessGate: React.FC<AdminAccessGateProps> = ({
   }, [stopCamera]);
 
   const ownerFingerprintReady = isOwnerBiometricReadyOnDevice(ownerBiometricEnabled);
+  const nonSecureOrIframe =
+    typeof window !== 'undefined' && (!window.isSecureContext || isInsideIframe());
 
   const handleOwnerFingerprintUnlock = async () => {
     unlockAudioContext();
@@ -192,10 +195,18 @@ export const AdminAccessGate: React.FC<AdminAccessGateProps> = ({
     setError('');
     setBioHintMessage('');
 
+    if (nonSecureOrIframe) {
+      playAlertTone();
+      setBioHintMessage(
+        'Open your live Vercel link directly in Chrome/Safari to enable Fingerprint.'
+      );
+      return;
+    }
+
     if (!isBiometricSecureOrigin() || !isWebAuthnSupported()) {
       playAlertTone();
       setBioHintMessage(
-        'Biometric requires HTTPS (Vercel) and a supported mobile/laptop browser.'
+        'Open your live Vercel link directly in Chrome/Safari to enable Fingerprint.'
       );
       return;
     }
@@ -408,8 +419,12 @@ export const AdminAccessGate: React.FC<AdminAccessGateProps> = ({
             </button>
 
             {bioHintMessage ? (
-              <p className="text-xs font-semibold text-amber-900 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 text-center">
+              <p className="text-xs font-semibold text-rose-800 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2 text-center break-words">
                 {bioHintMessage}
+              </p>
+            ) : nonSecureOrIframe ? (
+              <p className="text-xs font-semibold text-amber-900 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 text-center">
+                Open your live Vercel link directly in Chrome/Safari to enable Fingerprint.
               </p>
             ) : (
               <p className="text-[11px] font-medium text-neutral-500 text-center">
@@ -425,6 +440,25 @@ export const AdminAccessGate: React.FC<AdminAccessGateProps> = ({
           </div>
         </form>
       </div>
+
+      {/* Diagnostic Toast for WebAuthn Errors on Login Screen */}
+      {bioHintMessage && (
+        <div
+          role="alert"
+          className="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-4 z-50 flex items-center gap-2.5 px-4 py-3 rounded-2xl bg-rose-700 text-white border border-rose-600 shadow-xl text-xs sm:text-sm font-bold max-w-md"
+        >
+          <AlertTriangle className="h-5 w-5 text-white shrink-0" />
+          <span className="break-words">{bioHintMessage}</span>
+          <button
+            type="button"
+            onClick={() => setBioHintMessage('')}
+            aria-label="Close alert"
+            className="ml-auto p-1 rounded-lg text-white/80 hover:text-white cursor-pointer shrink-0"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      )}
 
       {/* Full-Screen Manager Face-Scan Modal (IDs #5 & #17 ONLY) */}
       {faceScanOpen && (
