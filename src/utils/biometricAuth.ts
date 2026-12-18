@@ -1,4 +1,5 @@
 const BIOMETRIC_CRED_KEY = 'wb_owner_biometric_cred_v1';
+const BIOMETRIC_PENDING_CRED_KEY = 'wb_owner_biometric_pending_cred_v1';
 const BIOMETRIC_ENABLED_KEY = 'wb_owner_biometric_enabled_v1';
 const OWNER_THUMB_ENABLED_KEY = 'ownerThumbEnabled';
 
@@ -14,6 +15,12 @@ export function isInsideIframe(): boolean {
   } catch {
     return true;
   }
+}
+
+export function isInAppBrowser(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  const ua = navigator.userAgent || '';
+  return /WhatsApp|FBAN|FBAV|Instagram|Line\/|Twitter|; wv\)/i.test(ua);
 }
 
 export function isBiometricSecureOrigin(): boolean {
@@ -57,6 +64,9 @@ function formatWebAuthnError(err: unknown): string {
     if (isInsideIframe() || !window.isSecureContext) {
       return `${base} — Open your live Vercel link directly in Chrome/Safari to enable Fingerprint.`;
     }
+    if (isInAppBrowser()) {
+      return `${base} — In-app browser detected. Open in Chrome (Android) or Safari (iOS).`;
+    }
     return base;
   }
   return String(err || 'UnknownError: Biometric operation failed.');
@@ -97,6 +107,30 @@ export function getStoredOwnerBiometric(): StoredBiometricRecord | null {
   }
 }
 
+export function getPendingOwnerBiometric(): StoredBiometricRecord | null {
+  try {
+    const raw = localStorage.getItem(BIOMETRIC_PENDING_CRED_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<StoredBiometricRecord>;
+    if (parsed && typeof parsed.credentialId === 'string' && parsed.credentialId.length > 0) {
+      return {
+        credentialId: parsed.credentialId,
+        enrolledAt: typeof parsed.enrolledAt === 'string' ? parsed.enrolledAt : '',
+      };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function finalizeOwnerCredential(record: StoredBiometricRecord): void {
+  localStorage.setItem(BIOMETRIC_CRED_KEY, JSON.stringify(record));
+  localStorage.setItem(BIOMETRIC_ENABLED_KEY, '1');
+  localStorage.setItem(OWNER_THUMB_ENABLED_KEY, 'true');
+  localStorage.removeItem(BIOMETRIC_PENDING_CRED_KEY);
+}
+
 export function isOwnerBiometricReadyOnDevice(_cloudEnabledFlag?: boolean): boolean {
   if (!isBiometricSecureOrigin() || !isWebAuthnSupported()) return false;
   const cred = getStoredOwnerBiometric();
@@ -110,14 +144,57 @@ export function isOwnerBiometricReadyOnDevice(_cloudEnabledFlag?: boolean): bool
   }
 }
 
+async function runGetAssertionWithFallback(
+  credentialId: string,
+  rpId: string
+): Promise<{ assertion: PublicKeyCredential | null; error?: unknown }> {
+  try {
+    const assertion = (await navigator.credentials.get({
+      publicKey: {
+        challenge: randomBytes(32),
+        rpId,
+        allowCredentials: [
+          {
+            type: 'public-key',
+            id: base64urlToBuffer(credentialId),
+          },
+        ],
+        userVerification: 'required',
+        timeout: 60000,
+      },
+    })) as PublicKeyCredential | null;
+    return { assertion };
+  } catch (err) {
+    if (err instanceof Error && (err.name === 'NotFoundError' || err.name === 'InvalidStateError')) {
+      try {
+        const assertion = (await navigator.credentials.get({
+          publicKey: {
+            challenge: randomBytes(32),
+            rpId,
+            userVerification: 'required',
+            timeout: 60000,
+          },
+        })) as PublicKeyCredential | null;
+        return { assertion };
+      } catch (fallbackErr) {
+        return { assertion: null, error: fallbackErr };
+      }
+    }
+    return { assertion: null, error: err };
+  }
+}
+
 /**
- * Two-step mandatory WebAuthn enrollment + live verification trial:
- * 1) navigator.credentials.create() with dynamic rp.id = window.location.hostname
- * 2) navigator.credentials.get() trial using base64urlToBuffer(credentialId)
+ * Step 1 (+ optional immediate Step 2):
+ * Calls navigator.credentials.create() with dynamic rp.id = window.location.hostname.
+ * Immediately attempts navigator.credentials.get() trial; if browser blocks a 2nd prompt
+ * in the same click gesture (common on iOS Safari / Android Chrome), saves pending credential
+ * and returns pendingTrial: true so Step 2 runs cleanly on a fresh user tap!
  */
 export async function setupAndTrialOwnerFingerprint(): Promise<{
   ok: boolean;
   verified: boolean;
+  pendingTrial?: boolean;
   message: string;
 }> {
   if (!window.isSecureContext && !isBiometricSecureOrigin()) {
@@ -191,53 +268,82 @@ export async function setupAndTrialOwnerFingerprint(): Promise<{
     };
   }
 
-  const credIdBase64Url = bufferToBase64Url(created.rawId);
+  const pendingRecord: StoredBiometricRecord = {
+    credentialId: bufferToBase64Url(created.rawId),
+    enrolledAt: new Date().toISOString(),
+  };
+  localStorage.setItem(BIOMETRIC_PENDING_CRED_KEY, JSON.stringify(pendingRecord));
 
-  let assertion: PublicKeyCredential | null = null;
-  try {
-    assertion = (await navigator.credentials.get({
-      publicKey: {
-        challenge: randomBytes(32),
-        rpId,
-        allowCredentials: [
-          {
-            type: 'public-key',
-            id: base64urlToBuffer(credIdBase64Url),
-          },
-        ],
-        userVerification: 'required',
-        timeout: 60000,
-      },
-    })) as PublicKeyCredential | null;
-  } catch (err) {
-    // Fallback check: some platform authenticators require resident/discoverable lookup without allowCredentials
-    if (err instanceof Error && (err.name === 'NotFoundError' || err.name === 'InvalidStateError')) {
-      try {
-        assertion = (await navigator.credentials.get({
-          publicKey: {
-            challenge: randomBytes(32),
-            rpId,
-            userVerification: 'required',
-            timeout: 60000,
-          },
-        })) as PublicKeyCredential | null;
-      } catch (fallbackErr) {
-        return {
-          ok: false,
-          verified: false,
-          message: formatWebAuthnError(fallbackErr),
-        };
-      }
-    } else {
+  // Try immediate trial verification right away
+  const trialRes = await runGetAssertionWithFallback(pendingRecord.credentialId, rpId);
+  if (trialRes.error) {
+    if (trialRes.error instanceof Error && trialRes.error.name === 'NotAllowedError') {
       return {
-        ok: false,
+        ok: true,
         verified: false,
-        message: formatWebAuthnError(err),
+        pendingTrial: true,
+        message: 'Thumb registered! Tap "Confirm Thumb Scan ✓" below to complete verification.',
       };
     }
+    return {
+      ok: false,
+      verified: false,
+      message: formatWebAuthnError(trialRes.error),
+    };
   }
 
-  if (!assertion) {
+  if (!trialRes.assertion) {
+    return {
+      ok: true,
+      verified: false,
+      pendingTrial: true,
+      message: 'Thumb registered! Tap "Confirm Thumb Scan ✓" below to complete verification.',
+    };
+  }
+
+  finalizeOwnerCredential(pendingRecord);
+  return {
+    ok: true,
+    verified: true,
+    pendingTrial: false,
+    message: 'Thumb / Fingerprint Verified & Enabled!',
+  };
+}
+
+/**
+ * Fresh-user-gesture Step 2 trial completion for mobile Safari / Android Chrome
+ * when browser requires separate tap between create() and get().
+ */
+export async function completePendingOwnerFingerprintTrial(): Promise<{
+  ok: boolean;
+  verified: boolean;
+  pendingTrial?: boolean;
+  message: string;
+}> {
+  if (!window.isSecureContext && !isBiometricSecureOrigin()) {
+    return {
+      ok: false,
+      verified: false,
+      message: 'SecurityError: Open your live Vercel link directly in Chrome/Safari to enable Fingerprint.',
+    };
+  }
+
+  const pending = getPendingOwnerBiometric();
+  if (!pending) {
+    return setupAndTrialOwnerFingerprint();
+  }
+
+  const rpId = window.location.hostname;
+  const trialRes = await runGetAssertionWithFallback(pending.credentialId, rpId);
+  if (trialRes.error) {
+    return {
+      ok: false,
+      verified: false,
+      message: formatWebAuthnError(trialRes.error),
+    };
+  }
+
+  if (!trialRes.assertion) {
     return {
       ok: false,
       verified: false,
@@ -245,14 +351,7 @@ export async function setupAndTrialOwnerFingerprint(): Promise<{
     };
   }
 
-  const record: StoredBiometricRecord = {
-    credentialId: credIdBase64Url,
-    enrolledAt: new Date().toISOString(),
-  };
-  localStorage.setItem(BIOMETRIC_CRED_KEY, JSON.stringify(record));
-  localStorage.setItem(BIOMETRIC_ENABLED_KEY, '1');
-  localStorage.setItem(OWNER_THUMB_ENABLED_KEY, 'true');
-
+  finalizeOwnerCredential(pending);
   return {
     ok: true,
     verified: true,
@@ -299,52 +398,16 @@ export async function verifyOwnerFingerprint(): Promise<{
   }
 
   const rpId = window.location.hostname;
-
-  let assertion: PublicKeyCredential | null = null;
-  try {
-    assertion = (await navigator.credentials.get({
-      publicKey: {
-        challenge: randomBytes(32),
-        rpId,
-        allowCredentials: [
-          {
-            type: 'public-key',
-            id: base64urlToBuffer(stored.credentialId),
-          },
-        ],
-        userVerification: 'required',
-        timeout: 60000,
-      },
-    })) as PublicKeyCredential | null;
-  } catch (err) {
-    // Fallback verification without allowCredentials if device expects discoverable credential lookup
-    if (err instanceof Error && (err.name === 'NotFoundError' || err.name === 'InvalidStateError')) {
-      try {
-        assertion = (await navigator.credentials.get({
-          publicKey: {
-            challenge: randomBytes(32),
-            rpId,
-            userVerification: 'required',
-            timeout: 60000,
-          },
-        })) as PublicKeyCredential | null;
-      } catch (fallbackErr) {
-        return {
-          ok: false,
-          verified: false,
-          message: formatWebAuthnError(fallbackErr),
-        };
-      }
-    } else {
-      return {
-        ok: false,
-        verified: false,
-        message: formatWebAuthnError(err),
-      };
-    }
+  const res = await runGetAssertionWithFallback(stored.credentialId, rpId);
+  if (res.error) {
+    return {
+      ok: false,
+      verified: false,
+      message: formatWebAuthnError(res.error),
+    };
   }
 
-  if (!assertion) {
+  if (!res.assertion) {
     return {
       ok: false,
       verified: false,
@@ -362,6 +425,7 @@ export async function verifyOwnerFingerprint(): Promise<{
 export function disableOwnerFingerprint(): void {
   try {
     localStorage.removeItem(BIOMETRIC_CRED_KEY);
+    localStorage.removeItem(BIOMETRIC_PENDING_CRED_KEY);
     localStorage.removeItem(BIOMETRIC_ENABLED_KEY);
     localStorage.removeItem(OWNER_THUMB_ENABLED_KEY);
   } catch {

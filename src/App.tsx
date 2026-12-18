@@ -64,6 +64,8 @@ import {
 } from './utils/format';
 import { downloadDailyPdfReport } from './utils/pdfReport';
 import {
+  completePendingOwnerFingerprintTrial,
+  getPendingOwnerBiometric,
   isInsideIframe,
   isOwnerBiometricReadyOnDevice,
   setupAndTrialOwnerFingerprint,
@@ -787,6 +789,7 @@ export default function App() {
   const ownerThumbLinkedOnDevice = isOwnerBiometricReadyOnDevice(
     store.settings.ownerBiometricEnabled
   );
+  const pendingThumbTrial = Boolean(getPendingOwnerBiometric()) && !ownerThumbLinkedOnDevice;
   const biometricBlockedByContext =
     typeof window !== 'undefined' && (!window.isSecureContext || isInsideIframe());
 
@@ -795,7 +798,9 @@ export default function App() {
     setThumbBusy(true);
     setThumbError('');
     try {
-      const res = await setupAndTrialOwnerFingerprint();
+      const res = pendingThumbTrial
+        ? await completePendingOwnerFingerprintTrial()
+        : await setupAndTrialOwnerFingerprint();
       if (res.verified) {
         updateSettings({
           ownerBiometricEnabled: true,
@@ -805,6 +810,10 @@ export default function App() {
         setThumbEnrolledTick((t) => t + 1);
         setThumbToast({ ok: true, text: 'Thumb / Fingerprint Verified & Enabled!' });
         window.setTimeout(() => setThumbToast(null), 8000);
+      } else if (res.pendingTrial) {
+        playSuccessChime();
+        setThumbEnrolledTick((t) => t + 1);
+        setThumbToast({ ok: true, text: res.message });
       } else {
         playAlertTone();
         setThumbError(res.message);
@@ -890,7 +899,9 @@ export default function App() {
                 <Fingerprint className="h-4 w-4 text-white shrink-0" />
                 {thumbBusy
                   ? 'Scanning Thumb / Fingerprint...'
-                  : 'Enable Thumb / Fingerprint Now'}
+                  : pendingThumbTrial
+                    ? 'Confirm Thumb Scan ✓'
+                    : 'Enable Thumb / Fingerprint Now'}
               </button>
             </div>
             {biometricBlockedByContext && !thumbError && (

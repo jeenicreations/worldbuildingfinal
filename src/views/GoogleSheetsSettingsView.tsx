@@ -17,7 +17,9 @@ import { isOwnerAccessPassword } from '../components/AdminAccessGate';
 import { AccessRole, AppSettings, DbSyncStatus, SyncStatus } from '../types';
 import { fetchBackendHealth } from '../utils/backendApi';
 import {
+  completePendingOwnerFingerprintTrial,
   disableOwnerFingerprint,
+  getPendingOwnerBiometric,
   getStoredOwnerBiometric,
   isOwnerBiometricReadyOnDevice,
   isPlatformAuthenticatorAvailable,
@@ -128,13 +130,16 @@ export const GoogleSheetsSettingsView: React.FC<GoogleSheetsSettingsViewProps> =
   void bioRefreshTick;
   const storedBioRecord = getStoredOwnerBiometric();
   const isBioActiveOnDevice = isOwnerBiometricReadyOnDevice(settings.ownerBiometricEnabled);
+  const isPendingBioTrial = Boolean(getPendingOwnerBiometric()) && !isBioActiveOnDevice;
 
   const handleSetupAndTrialFingerprint = async () => {
     if (accessRole !== 'owner' || bioBusy) return;
     setBioBusy(true);
     setBioStatusMsg(null);
     try {
-      const res = await setupAndTrialOwnerFingerprint();
+      const res = isPendingBioTrial
+        ? await completePendingOwnerFingerprintTrial()
+        : await setupAndTrialOwnerFingerprint();
       if (res.verified) {
         onUpdateSettings({
           ownerBiometricEnabled: true,
@@ -143,6 +148,10 @@ export const GoogleSheetsSettingsView: React.FC<GoogleSheetsSettingsViewProps> =
         playSuccessChime();
         setBioRefreshTick((t) => t + 1);
         setBioStatusMsg({ ok: true, text: 'Thumb / Fingerprint Verified & Enabled!' });
+      } else if (res.pendingTrial) {
+        playSuccessChime();
+        setBioRefreshTick((t) => t + 1);
+        setBioStatusMsg({ ok: true, text: res.message });
       } else {
         playAlertTone();
         setBioStatusMsg({ ok: false, text: res.message });
@@ -884,7 +893,9 @@ export const GoogleSheetsSettingsView: React.FC<GoogleSheetsSettingsViewProps> =
                 ? 'Waiting for Biometric Scan...'
                 : isBioActiveOnDevice
                   ? 'Re-Verify / Reset Thumb'
-                  : 'Enable Thumb / Fingerprint Now'}
+                  : isPendingBioTrial
+                    ? 'Confirm Thumb Scan ✓'
+                    : 'Enable Thumb / Fingerprint Now'}
             </button>
 
             {isBioActiveOnDevice && (
