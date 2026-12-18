@@ -230,6 +230,14 @@ export const AppShell: React.FC<AppShellProps> = ({
               <span className="w-4 h-0.5 bg-[#0D0D0D] rounded-full block" />
             </button>
 
+            <div className="h-9 w-12 sm:h-10 sm:w-14 rounded-xl bg-black border border-neutral-800 overflow-hidden shrink-0 shadow-xs">
+              <img
+                src="/worldbuilding-logo.jpg"
+                alt="WORLDBUILDING"
+                className="w-full h-full object-cover"
+              />
+            </div>
+
             <div className="min-w-0">
               <h1 className="font-display text-sm sm:text-lg font-extrabold tracking-tight text-[#0D0D0D] uppercase truncate">
                 WORLDBUILDING PAYMENTS
@@ -378,13 +386,22 @@ export const AppShell: React.FC<AppShellProps> = ({
             onClick={() => setDrawerOpen(false)}
           />
           <aside className="relative z-10 w-88 max-w-[90vw] h-full bg-white border-r border-gray-200 shadow-2xl flex flex-col">
-            <div className="px-5 py-4 border-b border-gray-200 flex items-center justify-between">
-              <div>
-                <div className="font-display text-sm font-extrabold text-[#0D0D0D] uppercase tracking-tight">
-                  WORLDBUILDING PAYMENTS
+            <div className="px-5 py-4 border-b border-gray-200 flex items-center justify-between gap-2.5">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="h-9 w-12 rounded-xl bg-black border border-neutral-800 overflow-hidden shrink-0">
+                  <img
+                    src="/worldbuilding-logo.jpg"
+                    alt="WORLDBUILDING"
+                    className="w-full h-full object-cover"
+                  />
                 </div>
-                <div className="text-[11px] font-semibold text-neutral-500 uppercase tracking-wider">
-                  Modules &amp; Role Columns
+                <div className="min-w-0">
+                  <div className="font-display text-sm font-extrabold text-[#0D0D0D] uppercase tracking-tight truncate">
+                    WORLDBUILDING PAYMENTS
+                  </div>
+                  <div className="text-[11px] font-semibold text-neutral-500 uppercase tracking-wider truncate">
+                    Modules &amp; Role Columns
+                  </div>
                 </div>
               </div>
               <button

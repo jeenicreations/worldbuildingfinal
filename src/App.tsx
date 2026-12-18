@@ -12,7 +12,6 @@ import {
   LogOut,
   MapPin,
   ShieldAlert,
-  Smartphone,
   Video,
   X,
 } from 'lucide-react';
@@ -594,9 +593,13 @@ export default function App() {
     return (
       <div className="min-h-screen bg-[#F8F9FA] flex items-center justify-center p-4 text-[#0D0D0D]">
         <div className="bg-white rounded-3xl w-full max-w-md border border-gray-200 shadow-xl overflow-hidden">
-          <div className="px-6 py-6 bg-[#F8F9FA] border-b border-gray-200 text-center space-y-2">
-            <div className="h-12 w-12 mx-auto rounded-full bg-[#0D0D0D] text-white flex items-center justify-center">
-              <Smartphone className="h-5 w-5 text-[#D4AF37]" />
+          <div className="px-6 py-5 bg-white border-b border-gray-200 text-center space-y-2.5">
+            <div className="w-44 h-16 mx-auto rounded-2xl bg-black border border-neutral-800 overflow-hidden shadow-sm">
+              <img
+                src="/worldbuilding-logo.jpg"
+                alt="WORLDBUILDING"
+                className="w-full h-full object-cover"
+              />
             </div>
             <h1 className="font-display text-lg font-extrabold tracking-tight uppercase">
               WORLDBUILDING — STAFF ATTENDANCE APK

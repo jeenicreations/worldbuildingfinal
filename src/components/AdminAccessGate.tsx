@@ -5,7 +5,6 @@ import {
   KeyRound,
   RefreshCw,
   ScanFace,
-  ShieldCheck,
   Sparkles,
   X,
 } from 'lucide-react';
@@ -262,10 +261,14 @@ export const AdminAccessGate: React.FC<AdminAccessGateProps> = ({
   return (
     <div className="min-h-screen bg-[#F8F9FA] flex items-center justify-center p-2.5 sm:p-4 text-[#0D0D0D]">
       <div className="bg-white rounded-3xl w-full max-w-md overflow-hidden border border-gray-200 shadow-xl">
-        {/* Top CRED Clean White & Black Header */}
-        <div className="px-4 py-3 sm:px-6 sm:py-4 bg-white border-b border-gray-200 text-center space-y-1.5">
-          <div className="h-10 w-10 sm:h-12 sm:w-12 mx-auto rounded-2xl bg-[#0D0D0D] text-white flex items-center justify-center shadow-sm">
-            <ShieldCheck className="h-5 w-5 sm:h-6 sm:w-6 text-amber-300" />
+        {/* Top CRED Clean White & Black Header with WORLDBUILDING Brand Image */}
+        <div className="px-4 py-3.5 sm:px-6 sm:py-4 bg-white border-b border-gray-200 text-center space-y-2">
+          <div className="w-48 h-16 mx-auto rounded-2xl bg-black border border-neutral-800 overflow-hidden shadow-sm flex items-center justify-center">
+            <img
+              src="/worldbuilding-logo.jpg"
+              alt="WORLDBUILDING"
+              className="w-full h-full object-cover"
+            />
           </div>
           <div>
             <h1 className="font-display text-sm sm:text-xl font-extrabold text-[#0D0D0D] tracking-tight">

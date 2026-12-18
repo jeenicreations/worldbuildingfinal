@@ -1,9 +1,15 @@
-const CACHE_NAME = 'wb-payments-pwa-v5';
+const CACHE_NAME = 'wb-payments-pwa-v6';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(['/manifest.json', '/icon.svg']).catch(() => {}))
+    caches
+      .open(CACHE_NAME)
+      .then((cache) =>
+        cache
+          .addAll(['/manifest.json', '/icon-192.png', '/icon-512.png', '/worldbuilding-logo.jpg'])
+          .catch(() => {})
+      )
   );
 });
 
