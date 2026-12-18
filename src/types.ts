@@ -208,6 +208,7 @@ export interface AppSettings {
   branch2Lng?: number | null;
   branch2RadiusMeters?: number;
   branch2Name?: string;
+  branch2Address?: string;
   settingsUpdatedAt?: number;
 }
 

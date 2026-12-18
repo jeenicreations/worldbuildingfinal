@@ -10,6 +10,7 @@ import {
   Search,
   UserCheck,
 } from 'lucide-react';
+import { DownloadAppButton } from '../components/DownloadAppButton';
 import { EmployeeBadge } from '../components/EmployeeBadge';
 import { StaffProfile } from '../types';
 import { buildEmployeePortalUrl } from '../utils/empLink';
@@ -212,6 +213,8 @@ export const OwnStaffAttendanceView: React.FC<OwnStaffAttendanceViewProps> = ({
                   <ExternalLink className="h-3.5 w-3.5" />
                   Open
                 </a>
+
+                <DownloadAppButton compact />
               </div>
             </div>
           </div>

@@ -20,6 +20,7 @@ import {
   X,
   ZoomIn,
 } from 'lucide-react';
+import { DownloadAppButton } from '../components/DownloadAppButton';
 import { EmployeeBadge } from '../components/EmployeeBadge';
 import { CameraCaptureMode, LiveCameraModal } from '../components/LiveCameraModal';
 import { PaySlipModal } from '../components/PaySlipModal';
@@ -31,6 +32,7 @@ import {
   DbSyncStatus,
   EarningsEmployee,
   EditorProfile,
+  OldEmployeeRecord,
   SalaryPayout,
   StaffLiveRadarStatus,
   StaffProfile,
@@ -43,7 +45,7 @@ import {
   getTodayIST2026,
   MONTHS_2026,
 } from '../utils/calendar2026';
-import { formatEmployeeDisplayName, formatINR } from '../utils/format';
+import { formatEmployeeDisplayName, formatINR, isEditorStaff } from '../utils/format';
 import {
   getCurrentPositionPromise,
   isOfficeGeofenceConfigured,
@@ -55,7 +57,7 @@ import {
   speakMotuPatluVoice,
 } from '../utils/motuPatluVoice';
 import { PaySlipData } from '../utils/payslip';
-import { isSoundEnabled, playAlertTone, setSoundEnabled } from '../utils/sound';
+import { isSoundEnabled, playAlertTone, playSuccessChime, setSoundEnabled } from '../utils/sound';
 
 export interface SpotlightEarner {
   name: string;
@@ -72,6 +74,7 @@ interface EmployeePortalViewProps {
   dailyVideos: Record<string, Record<string, number>>;
   dailyAttendance: Record<string, Record<string, AttendanceRecord>>;
   salaryPayouts: SalaryPayout[];
+  oldEmployees: OldEmployeeRecord[];
   staffLiveRadar: Record<string, StaffLiveRadarStatus>;
   settings: AppSettings;
   yesterdayTopPerformer: SpotlightEarner | null;
@@ -120,6 +123,7 @@ export const EmployeePortalView: React.FC<EmployeePortalViewProps> = ({
   dailyVideos,
   dailyAttendance,
   salaryPayouts,
+  oldEmployees,
   staffLiveRadar,
   settings,
   yesterdayTopPerformer,
@@ -167,6 +171,14 @@ export const EmployeePortalView: React.FC<EmployeePortalViewProps> = ({
     () => MONTHS_2026.find((m) => m.key === selectedMonthKey) || currentMonthMeta,
     [selectedMonthKey, currentMonthMeta]
   );
+
+  const isResignedLocked = useMemo(() => {
+    if (!staff) return false;
+    return (
+      staff.status === 'resigned' ||
+      oldEmployees.some((o) => o.staffId === staff.id)
+    );
+  }, [staff, oldEmployees]);
 
   // Automated Birthday Wishes (IST Day & Month match)
   const isBirthdayToday = useMemo(() => {
@@ -263,10 +275,10 @@ export const EmployeePortalView: React.FC<EmployeePortalViewProps> = ({
   }, [staff, settings, onRecordGpsPing]);
 
   useEffect(() => {
-    if (staff) {
+    if (staff && !isResignedLocked) {
       void refreshLiveGpsDistance();
     }
-  }, [staff, refreshLiveGpsDistance]);
+  }, [staff, isResignedLocked, refreshLiveGpsDistance]);
 
   const linkedEarningsEmp = useMemo(() => {
     if (!staff) return undefined;
@@ -280,8 +292,7 @@ export const EmployeePortalView: React.FC<EmployeePortalViewProps> = ({
 
   const isEditorRole = useMemo(() => {
     if (!staff) return false;
-    const roleMatches = (staff.jobRole || '').toLowerCase().includes('editor');
-    return roleMatches || Boolean(linkedEditor && !linkedEarningsEmp);
+    return isEditorStaff(staff) || Boolean(linkedEditor && !linkedEarningsEmp);
   }, [staff, linkedEditor, linkedEarningsEmp]);
 
   const todayRecord = staff ? dailyAttendance[String(staff.id)]?.[todayIst] : undefined;
@@ -290,9 +301,9 @@ export const EmployeePortalView: React.FC<EmployeePortalViewProps> = ({
   );
   const myRadar = staff ? staffLiveRadar[String(staff.id)] : undefined;
 
-  // Auto-launch full-screen Front Camera when ?empId=... opens (if HR face exists & today attendance still pending)
+  // Auto-launch full-screen Front Camera when ?emp=... opens (blocked if Resigned)
   useEffect(() => {
-    if (!staff || autoLaunchedCameraRef.current) return;
+    if (!staff || isResignedLocked || autoLaunchedCameraRef.current) return;
     if (!staff.facePhoto) return;
     const completedBoth = Boolean(todayRecord?.checkInPhoto && todayRecord?.checkOutPhoto);
     if (completedBoth) {
@@ -516,6 +527,27 @@ export const EmployeePortalView: React.FC<EmployeePortalViewProps> = ({
     );
   }
 
+  if (staff && isResignedLocked) {
+    return (
+      <div className="min-h-screen bg-[#F8FAFC] flex items-center justify-center p-4 text-[#0F172A]">
+        <div className="glass-card rounded-3xl max-w-md w-full p-6 text-center space-y-4 border border-rose-300 bg-rose-50/40">
+          <div className="h-14 w-14 mx-auto rounded-2xl bg-rose-100 border border-rose-200 text-rose-700 flex items-center justify-center">
+            <ShieldAlert className="h-7 w-7" />
+          </div>
+          <h1 className="font-display text-lg sm:text-xl font-extrabold text-rose-950">
+            Access Revoked
+          </h1>
+          <p className="text-sm font-bold text-rose-900 leading-relaxed">
+            Access Revoked: This account is inactive (Resigned / Archived).
+          </p>
+          <p className="text-xs text-slate-600">
+            Live camera attendance, face-matching, and portal records are disabled for archived accounts.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-[#F8FAFC] text-[#0F172A] pb-12">
       {/* Clean Light Mode Top Bar */}
@@ -531,6 +563,7 @@ export const EmployeePortalView: React.FC<EmployeePortalViewProps> = ({
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            <DownloadAppButton compact />
             <button
               type="button"
               onClick={() => {
@@ -1105,6 +1138,12 @@ export const EmployeePortalView: React.FC<EmployeePortalViewProps> = ({
             onCheckInCapture(staff.id, todayIst, photoDataUrl, capturedAt, 'Manual Snap', gps);
           } else {
             onCheckOutCapture(staff.id, todayIst, photoDataUrl, capturedAt, 'Manual Snap', gps);
+          }
+          if (isEditorStaff(staff)) {
+            playSuccessChime();
+            setVoiceAnnouncement(null);
+            setDropMessage(`OK, thanks ${staff.fullName}! Your attendance is marked.`);
+            return;
           }
           setDropMessage(
             `Congratulations! Your attendance is dropped. Thanks, ${staff.fullName}!`

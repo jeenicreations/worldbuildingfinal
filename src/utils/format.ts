@@ -33,3 +33,9 @@ export function formatEmployeeDisplayName(fullName: string, nickname?: string): 
   }
   return f;
 }
+
+export function isEditorStaff(staff?: { nickname?: string; jobRole?: string } | null): boolean {
+  if (!staff) return false;
+  const hay = `${staff.nickname || ''} ${staff.jobRole || ''}`.toLowerCase();
+  return hay.includes('editor') || hay.includes('editing');
+}

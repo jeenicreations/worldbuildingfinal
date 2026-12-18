@@ -176,6 +176,7 @@ async function readFullStoreFromMongo() {
       branch2Lng: meta?.settings?.branch2Lng ?? null,
       branch2RadiusMeters: meta?.settings?.branch2RadiusMeters ?? 100,
       branch2Name: meta?.settings?.branch2Name || '',
+      branch2Address: meta?.settings?.branch2Address || '',
       settingsUpdatedAt: meta?.settings?.settingsUpdatedAt || 0,
     },
   };

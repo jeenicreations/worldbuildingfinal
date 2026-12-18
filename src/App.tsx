@@ -24,6 +24,7 @@ import {
   StaffProfile,
 } from './types';
 import {
+  getCurrentWeekBoundsIST,
   getISTHourMinute,
   getTodayIST2026,
   getYesterdayIST2026,
@@ -93,7 +94,6 @@ export default function App() {
   });
 
   const [accessRole, setAccessRole] = useState<AccessRole | null>(() => getSavedAccessRole());
-  const isUnlocked = accessRole !== null;
 
   const {
     store,
@@ -143,7 +143,7 @@ export default function App() {
     updateSettings,
     exportJsonBackup,
     importJsonBackup,
-  } = useAppStore(isUnlocked || portalEmpId !== null);
+  } = useAppStore(true);
 
   const [activeSection, setActiveSection] = useState<NavSection>('daily-earnings');
   const [selectedDate, setSelectedDate] = useState<string>(() => getTodayIST2026());
@@ -152,6 +152,12 @@ export default function App() {
 
   const todayIst = getTodayIST2026();
   const yesterdayIst = getYesterdayIST2026();
+  const managerWeek = useMemo(() => getCurrentWeekBoundsIST(todayIst), [todayIst]);
+  const effectiveSelectedDate =
+    accessRole === 'manager' &&
+    (selectedDate < managerWeek.weekStartIso || selectedDate > managerWeek.weekEndIso)
+      ? todayIst
+      : selectedDate;
 
   const yesterdayTopPerformer = useMemo<SpotlightEarner | null>(() => {
     let bestName = '';
@@ -404,6 +410,7 @@ export default function App() {
         dailyVideos={store.dailyVideos || {}}
         dailyAttendance={store.dailyAttendance}
         salaryPayouts={store.salaryPayouts}
+        oldEmployees={store.oldEmployees}
         staffLiveRadar={store.staffLiveRadar || {}}
         settings={store.settings}
         yesterdayTopPerformer={yesterdayTopPerformer}
@@ -420,7 +427,13 @@ export default function App() {
   }
 
   if (!accessRole) {
-    return <AdminAccessGate onUnlock={(role) => setAccessRole(role)} />;
+    return (
+      <AdminAccessGate
+        staffProfiles={store.staffProfiles}
+        oldEmployees={store.oldEmployees}
+        onUnlock={(role) => setAccessRole(role)}
+      />
+    );
   }
 
   const handleLockOut = () => {
@@ -508,7 +521,7 @@ export default function App() {
       recentlyDeletedCount={store.recentlyDeleted.length}
       oldEmployeesCount={store.oldEmployees.length}
       onSyncNow={() => syncNow(false)}
-      onDownloadTodayPdf={() => handleDownloadPdf(selectedDate)}
+      onDownloadTodayPdf={() => handleDownloadPdf(effectiveSelectedDate)}
     >
       {/* Spotlight Banners, Birthday Wishes & 12:30-1:00 PM Lunch Break Banners */}
       {(yesterdayTopPerformer ||
@@ -568,7 +581,7 @@ export default function App() {
 
       {effectiveSection === 'daily-earnings' && (
         <DailyEarningsView
-          selectedDate={selectedDate}
+          selectedDate={effectiveSelectedDate}
           onSelectDate={setSelectedDate}
           earningsRoster={store.earningsRoster}
           staffById={staffById}
@@ -621,7 +634,7 @@ export default function App() {
 
       {effectiveSection === 'daily-incentives' && (
         <DailyIncentivesView
-          selectedDate={selectedDate}
+          selectedDate={effectiveSelectedDate}
           onSelectDate={setSelectedDate}
           earningsRoster={store.earningsRoster}
           staffById={staffById}
@@ -647,12 +660,13 @@ export default function App() {
 
       {effectiveSection === 'editors-videos' && (
         <EditorsVideosView
-          selectedDate={selectedDate}
+          selectedDate={effectiveSelectedDate}
           onSelectDate={setSelectedDate}
           editorsRoster={store.editorsRoster || []}
           staffById={staffById}
           staffProfiles={store.staffProfiles}
           dailyVideos={store.dailyVideos || {}}
+          accessRole={accessRole}
           onAddEditor={addEditorProfile}
           onLinkStaffId={linkEditorToStaff}
           onSetDailyVideos={setDailyVideoCount}
@@ -692,12 +706,14 @@ export default function App() {
 
       {effectiveSection === 'staff-attendance' && (
         <StaffAttendanceView
-          selectedDate={selectedDate}
+          selectedDate={effectiveSelectedDate}
           onSelectDate={setSelectedDate}
           attendanceRoster={store.attendanceRoster}
           staffProfiles={store.staffProfiles}
           staffById={staffById}
           dailyAttendance={store.dailyAttendance}
+          oldEmployees={store.oldEmployees}
+          accessRole={accessRole}
           settings={store.settings}
           yesterdayTopPerformer={yesterdayTopPerformer}
           onAddStaffToAttendance={addStaffToAttendance}
@@ -765,6 +781,7 @@ export default function App() {
         <StaffPersonalDetailsView
           staffProfiles={store.staffProfiles}
           nextAutoId={store.idSequenceCounter + 1}
+          onOpenProfileClick={(staff) => openStaffProfileById(staff.id)}
           onAddNewClick={() => {
             setEditingStaff(null);
             setStaffFormOpen(true);
@@ -933,6 +950,26 @@ export default function App() {
           setEditingStaff(staff);
           setStaffFormOpen(true);
         }}
+        onMoveToOld={(staff) =>
+          setResignPrompt({
+            target: { type: 'staff', staffId: staff.id },
+            label: `ID #${staff.id} — ${formatEmployeeDisplayName(staff.fullName, staff.nickname)}`,
+            hasLinked:
+              store.earningsRoster.some((e) => e.staffId === staff.id && e.status === 'active') ||
+              store.attendanceRoster.some((a) => a.staffId === staff.id && a.status === 'active'),
+          })
+        }
+        onDelete={(staff) =>
+          askPasswordToMoveToTrash(
+            'Delete Staff Profile?',
+            `Enter Admin Password to move ID #${staff.id} (${formatEmployeeDisplayName(
+              staff.fullName,
+              staff.nickname
+            )}) to Recently Deleted. ID #${staff.id} remains permanently reserved.`,
+            () => deleteStaffProfile(staff.id)
+          )
+        }
+        onViewStatement={openStatementForStaff}
       />
 
       <TakeSalaryModal
@@ -942,7 +979,7 @@ export default function App() {
         staffById={staffById}
         salaryPayouts={store.salaryPayouts}
         getBalanceForEmployee={getBalanceForEmployee}
-        defaultDate={selectedDate}
+        defaultDate={effectiveSelectedDate}
         onClose={() => {
           setTakeSalaryOpen(false);
           setTakeSalaryEmp(null);

@@ -82,7 +82,7 @@ export const PasswordModal: React.FC<PasswordModalProps> = ({
 
           <div>
             <label className="block text-xs font-bold text-slate-800 uppercase tracking-wider mb-1.5">
-              Admin No (108) or Security Password
+              Owner Password (nbk / 369) or Security Password
             </label>
             <input
               type="password"
@@ -92,7 +92,7 @@ export const PasswordModal: React.FC<PasswordModalProps> = ({
                 setPassword(e.target.value);
                 if (error) setError('');
               }}
-              placeholder="Enter 108 or admin password..."
+              placeholder="Enter owner or security password..."
               className="glass-input w-full px-3.5 py-2.5 rounded-xl text-sm tabular-nums"
             />
             {error && (

@@ -17,6 +17,8 @@ interface DateNav2026Props {
   loggedDates: Set<string>;
   dotColorClass?: string;
   accentLabel?: string;
+  restrictWeekStart?: string;
+  restrictWeekEnd?: string;
   onDownloadPdf?: (isoDate: string) => void;
 }
 
@@ -26,8 +28,15 @@ export const DateNav2026: React.FC<DateNav2026Props> = ({
   loggedDates,
   dotColorClass = 'bg-emerald-400',
   accentLabel = 'Logged',
+  restrictWeekStart,
+  restrictWeekEnd,
   onDownloadPdf,
 }) => {
+  const isRestrictedWeek = Boolean(restrictWeekStart && restrictWeekEnd);
+  const isDateAllowed = (iso: string) => {
+    if (!isRestrictedWeek) return true;
+    return iso >= restrictWeekStart! && iso <= restrictWeekEnd!;
+  };
   const dayInfo = getDayInfo2026(selectedDate);
   const monthMeta = getMonthMetaFromIso(selectedDate);
   const monthDays = DAYS_BY_MONTH[monthMeta.index];
@@ -77,6 +86,11 @@ export const DateNav2026: React.FC<DateNav2026Props> = ({
             </div>
             <p className="text-xs text-slate-600 mt-0.5">
               2026 Calendar Engine (365 Days) • {monthMeta.fullName} 2026 has {monthMeta.daysCount} Days
+              {isRestrictedWeek && (
+                <span className="ml-2 font-bold text-sky-700">
+                  (Current Week Only: {restrictWeekStart} to {restrictWeekEnd})
+                </span>
+              )}
             </p>
           </div>
         </div>
@@ -86,24 +100,29 @@ export const DateNav2026: React.FC<DateNav2026Props> = ({
           <button
             type="button"
             onClick={() => onSelectDate(getAdjacentDay2026(selectedDate, -1))}
-            disabled={selectedDate === '2026-01-01'}
+            disabled={
+              selectedDate === '2026-01-01' ||
+              !isDateAllowed(getAdjacentDay2026(selectedDate, -1))
+            }
             className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
           >
             <ChevronLeft className="h-3.5 w-3.5" />
             Prev Day
           </button>
 
-          <button
-            type="button"
-            onClick={() => onSelectDate(yesterdayIst)}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all cursor-pointer ${
-              selectedDate === yesterdayIst
-                ? 'bg-violet-600 text-white border-violet-600 shadow-xs'
-                : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
-            }`}
-          >
-            Yesterday
-          </button>
+          {isDateAllowed(yesterdayIst) && (
+            <button
+              type="button"
+              onClick={() => onSelectDate(yesterdayIst)}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all cursor-pointer ${
+                selectedDate === yesterdayIst
+                  ? 'bg-violet-600 text-white border-violet-600 shadow-xs'
+                  : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+              }`}
+            >
+              Yesterday
+            </button>
+          )}
 
           <button
             type="button"
@@ -120,7 +139,10 @@ export const DateNav2026: React.FC<DateNav2026Props> = ({
           <button
             type="button"
             onClick={() => onSelectDate(getAdjacentDay2026(selectedDate, 1))}
-            disabled={selectedDate === '2026-12-31'}
+            disabled={
+              selectedDate === '2026-12-31' ||
+              !isDateAllowed(getAdjacentDay2026(selectedDate, 1))
+            }
             className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
           >
             Next Day
@@ -146,15 +168,21 @@ export const DateNav2026: React.FC<DateNav2026Props> = ({
         {MONTHS_2026.map((m) => {
           const isActive = m.index === monthMeta.index;
           const hasLogsInMonth = Array.from(loggedDates).some((d) => d.startsWith(m.key));
+          const monthAllowed =
+            !isRestrictedWeek ||
+            (m.key >= restrictWeekStart!.slice(0, 7) && m.key <= restrictWeekEnd!.slice(0, 7));
           return (
             <button
               key={m.key}
               type="button"
+              disabled={!monthAllowed}
               onClick={() => handleSelectMonth(m.index)}
-              className={`relative flex flex-col items-center justify-center py-1.5 px-1 rounded-xl border text-center transition-all cursor-pointer ${
-                isActive
-                  ? 'bg-slate-900 text-white border-slate-900 shadow-xs'
-                  : 'bg-slate-50 text-slate-800 border-slate-200 hover:bg-slate-100'
+              className={`relative flex flex-col items-center justify-center py-1.5 px-1 rounded-xl border text-center transition-all ${
+                !monthAllowed
+                  ? 'opacity-35 cursor-not-allowed bg-slate-100 text-slate-400 border-slate-200'
+                  : isActive
+                  ? 'bg-slate-900 text-white border-slate-900 shadow-xs cursor-pointer'
+                  : 'bg-slate-50 text-slate-800 border-slate-200 hover:bg-slate-100 cursor-pointer'
               }`}
             >
               <span className="text-xs font-bold leading-tight">{m.shortName}</span>
@@ -191,21 +219,25 @@ export const DateNav2026: React.FC<DateNav2026Props> = ({
             const isToday = d.isoDate === todayIst;
             const hasLogged = loggedDates.has(d.isoDate);
             const isSunday = d.weekdayIndex === 0;
+            const allowed = isDateAllowed(d.isoDate);
 
             return (
               <button
                 key={d.isoDate}
                 ref={isSelected ? activeDayRef : undefined}
                 type="button"
+                disabled={!allowed}
                 onClick={() => onSelectDate(d.isoDate)}
-                className={`shrink-0 w-12 py-2 rounded-xl border flex flex-col items-center justify-center gap-0.5 transition-all cursor-pointer ${
-                  isSelected
-                    ? 'bg-slate-900 text-white border-slate-900 shadow-sm'
+                className={`shrink-0 w-12 py-2 rounded-xl border flex flex-col items-center justify-center gap-0.5 transition-all ${
+                  !allowed
+                    ? 'opacity-30 cursor-not-allowed bg-slate-100 text-slate-400 border-slate-200'
+                    : isSelected
+                    ? 'bg-slate-900 text-white border-slate-900 shadow-sm cursor-pointer'
                     : isToday
-                    ? 'bg-emerald-50 text-emerald-900 border-emerald-300 hover:bg-emerald-100'
+                    ? 'bg-emerald-50 text-emerald-900 border-emerald-300 hover:bg-emerald-100 cursor-pointer'
                     : isSunday
-                    ? 'bg-rose-50/70 text-[#0F172A] border-rose-200 hover:bg-rose-100/70'
-                    : 'bg-slate-50 text-[#0F172A] border-slate-200 hover:bg-slate-100'
+                    ? 'bg-rose-50/70 text-[#0F172A] border-rose-200 hover:bg-rose-100/70 cursor-pointer'
+                    : 'bg-slate-50 text-[#0F172A] border-slate-200 hover:bg-slate-100 cursor-pointer'
                 }`}
               >
                 <span

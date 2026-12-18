@@ -157,6 +157,7 @@ export function buildFirestoreCollectionDocs(
     branch2Lng: store.settings.branch2Lng ?? null,
     branch2RadiusMeters: store.settings.branch2RadiusMeters ?? 100,
     branch2Name: store.settings.branch2Name || '',
+    branch2Address: store.settings.branch2Address || '',
     settingsUpdatedAt: store.settings.settingsUpdatedAt || 0,
     updatedAt: Date.now(),
   });
@@ -365,6 +366,7 @@ function reconstructStoreFromRawMaps(
               branch2RadiusMeters:
                 typeof mainMeta.branch2RadiusMeters === 'number' ? mainMeta.branch2RadiusMeters : 100,
               branch2Name: String(mainMeta.branch2Name || ''),
+              branch2Address: String(mainMeta.branch2Address || ''),
               settingsUpdatedAt:
                 typeof mainMeta.settingsUpdatedAt === 'number' ? mainMeta.settingsUpdatedAt : 0,
             },

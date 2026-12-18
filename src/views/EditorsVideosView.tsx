@@ -12,8 +12,8 @@ import {
 import { DateNav2026 } from '../components/DateNav2026';
 import { EmployeeBadge } from '../components/EmployeeBadge';
 import { isVisibleInMonth } from '../store/useAppStore';
-import { EditorProfile, StaffProfile } from '../types';
-import { getDayInfo2026, getMonthMetaFromIso } from '../utils/calendar2026';
+import { AccessRole, EditorProfile, StaffProfile } from '../types';
+import { getCurrentWeekBoundsIST, getDayInfo2026, getMonthMetaFromIso, getTodayIST2026 } from '../utils/calendar2026';
 import { formatEmployeeDisplayName } from '../utils/format';
 
 interface EditorsVideosViewProps {
@@ -23,6 +23,7 @@ interface EditorsVideosViewProps {
   staffById: Map<number, StaffProfile>;
   staffProfiles: StaffProfile[];
   dailyVideos: Record<string, Record<string, number>>;
+  accessRole?: AccessRole;
   onAddEditor: (input: {
     fullName: string;
     nickname: string;
@@ -46,6 +47,7 @@ export const EditorsVideosView: React.FC<EditorsVideosViewProps> = ({
   staffById,
   staffProfiles,
   dailyVideos,
+  accessRole = 'owner',
   onAddEditor,
   onLinkStaffId,
   onSetDailyVideos,
@@ -70,6 +72,9 @@ export const EditorsVideosView: React.FC<EditorsVideosViewProps> = ({
   const monthMeta = getMonthMetaFromIso(selectedDate);
   const dayInfo = getDayInfo2026(selectedDate);
   const selectedMonthKey = monthMeta.key;
+  const hideMonthlyAndYearly = accessRole === 'manager';
+  const todayIst = getTodayIST2026();
+  const weekBounds = useMemo(() => getCurrentWeekBoundsIST(todayIst), [todayIst]);
 
   const loggedDates = useMemo(() => {
     const set = new Set<string>();
@@ -100,16 +105,25 @@ export const EditorsVideosView: React.FC<EditorsVideosViewProps> = ({
     let dateTotal = 0;
     let monthTotal = 0;
     let total2026 = 0;
+    let weekTotal = 0;
     for (const ed of editorsRoster) {
       const vMap = dailyVideos[ed.id] || {};
       for (const [dt, cnt] of Object.entries(vMap)) {
         total2026 += cnt;
         if (dt.startsWith(selectedMonthKey)) monthTotal += cnt;
         if (dt === selectedDate) dateTotal += cnt;
+        if (dt >= weekBounds.weekStartIso && dt <= weekBounds.weekEndIso) weekTotal += cnt;
       }
     }
-    return { dateTotal, monthTotal, total2026 };
-  }, [editorsRoster, dailyVideos, selectedMonthKey, selectedDate]);
+    return { dateTotal, monthTotal, total2026, weekTotal };
+  }, [
+    editorsRoster,
+    dailyVideos,
+    selectedMonthKey,
+    selectedDate,
+    weekBounds.weekStartIso,
+    weekBounds.weekEndIso,
+  ]);
 
   const parsedAddStaffId = staffIdInput.trim() ? Number(staffIdInput.trim()) : null;
   const matchedAddStaff =
@@ -184,8 +198,8 @@ export const EditorsVideosView: React.FC<EditorsVideosViewProps> = ({
 
   return (
     <div className="space-y-5">
-      {/* Top 3 Summary Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      {/* Top Summary Cards */}
+      <div className={`grid grid-cols-1 ${hideMonthlyAndYearly ? 'sm:grid-cols-2 max-w-2xl' : 'sm:grid-cols-3'} gap-4`}>
         <div className="glass-accent-sky rounded-2xl p-4">
           <div className="text-[11px] font-bold uppercase tracking-wider text-sky-800 flex items-center gap-1.5">
             <Video className="h-3.5 w-3.5" /> Videos Done on Selected Date
@@ -196,25 +210,39 @@ export const EditorsVideosView: React.FC<EditorsVideosViewProps> = ({
           <div className="text-xs text-slate-600 mt-0.5">{dayInfo.readableDate}</div>
         </div>
 
-        <div className="glass-accent-cyan rounded-2xl p-4">
-          <div className="text-[11px] font-bold uppercase tracking-wider text-cyan-800">
-            {monthMeta.shortName} 2026 Total Videos
+        {hideMonthlyAndYearly ? (
+          <div className="glass-accent-emerald rounded-2xl p-4">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-800">
+              Current Week Videos (Mon–Sun)
+            </div>
+            <div className="font-display text-2xl font-extrabold text-emerald-950 tabular-nums mt-1">
+              {summary.weekTotal}
+            </div>
+            <div className="text-xs text-slate-600 mt-0.5">{weekBounds.label}</div>
           </div>
-          <div className="font-display text-2xl font-extrabold text-cyan-950 tabular-nums mt-1">
-            {summary.monthTotal}
-          </div>
-          <div className="text-xs text-slate-600 mt-0.5">{monthMeta.fullName} Total</div>
-        </div>
+        ) : (
+          <>
+            <div className="glass-accent-cyan rounded-2xl p-4">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-cyan-800">
+                {monthMeta.shortName} 2026 Total Videos
+              </div>
+              <div className="font-display text-2xl font-extrabold text-cyan-950 tabular-nums mt-1">
+                {summary.monthTotal}
+              </div>
+              <div className="text-xs text-slate-600 mt-0.5">{monthMeta.fullName} Total</div>
+            </div>
 
-        <div className="glass-accent-emerald rounded-2xl p-4">
-          <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-800">
-            2026 Grand Total Videos
-          </div>
-          <div className="font-display text-2xl font-extrabold text-emerald-950 tabular-nums mt-1">
-            {summary.total2026}
-          </div>
-          <div className="text-xs text-slate-600 mt-0.5">All editors across 2026</div>
-        </div>
+            <div className="glass-accent-emerald rounded-2xl p-4">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-800">
+                2026 Grand Total Videos
+              </div>
+              <div className="font-display text-2xl font-extrabold text-emerald-950 tabular-nums mt-1">
+                {summary.total2026}
+              </div>
+              <div className="text-xs text-slate-600 mt-0.5">All editors across 2026</div>
+            </div>
+          </>
+        )}
       </div>
 
       {/* 2026 Calendar Navigator */}
@@ -224,6 +252,8 @@ export const EditorsVideosView: React.FC<EditorsVideosViewProps> = ({
         loggedDates={loggedDates}
         dotColorClass="bg-sky-500"
         accentLabel="Videos Logged"
+        restrictWeekStart={hideMonthlyAndYearly ? weekBounds.weekStartIso : undefined}
+        restrictWeekEnd={hideMonthlyAndYearly ? weekBounds.weekEndIso : undefined}
         onDownloadPdf={onDownloadPdf}
       />
 

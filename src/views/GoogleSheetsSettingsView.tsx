@@ -11,7 +11,7 @@ import {
   RefreshCw,
   Upload,
 } from 'lucide-react';
-import { OWNER_ACCESS_CODE } from '../components/AdminAccessGate';
+import { isOwnerAccessPassword } from '../components/AdminAccessGate';
 import { AppSettings, DbSyncStatus, SyncStatus } from '../types';
 import { fetchBackendHealth } from '../utils/backendApi';
 import { formatDateTimeIST } from '../utils/calendar2026';
@@ -79,6 +79,9 @@ export const GoogleSheetsSettingsView: React.FC<GoogleSheetsSettingsViewProps> =
   // Branch 2 (Secondary Office)
   const [branch2Name, setBranch2Name] = useState(
     settings.branch2Name || DEFAULT_BRANCH2_NAME
+  );
+  const [branch2Address, setBranch2Address] = useState(
+    settings.branch2Address || ''
   );
   const [branch2Lat, setBranch2Lat] = useState(
     settings.branch2Lat != null ? String(settings.branch2Lat) : ''
@@ -271,7 +274,7 @@ export const GoogleSheetsSettingsView: React.FC<GoogleSheetsSettingsViewProps> =
                 Dual-Branch GPS Geofencing Settings (Owner Password Locked)
               </h3>
               <p className="text-xs text-slate-600">
-                Staff can drop Face-Match attendance when physically inside Branch 1 OR Branch 2. Changes require Owner Password (<code className="font-bold">nbk</code>) to save.
+                Staff can drop Face-Match attendance when physically inside Branch 1 OR Branch 2. Changes require Owner Password (<code className="font-bold">nbk</code> / <code className="font-bold">369</code>) to save.
               </p>
             </div>
           </div>
@@ -455,6 +458,19 @@ export const GoogleSheetsSettingsView: React.FC<GoogleSheetsSettingsViewProps> =
               />
             </div>
           </div>
+
+          <div>
+            <label className="block text-[11px] font-bold uppercase text-slate-600 mb-1">
+              Branch 2 Street Address &amp; Landmark (Placeholder)
+            </label>
+            <input
+              type="text"
+              value={branch2Address}
+              onChange={(e) => setBranch2Address(e.target.value)}
+              placeholder="Paste Branch 2 full street address, landmark, city, PIN here and click Save Dual-Branch GPS Settings..."
+              className="glass-input w-full px-3 py-2 rounded-xl text-xs"
+            />
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -531,13 +547,13 @@ export const GoogleSheetsSettingsView: React.FC<GoogleSheetsSettingsViewProps> =
                 Owner Password Required to Save GPS
               </h4>
               <p className="text-xs text-slate-600 mt-1">
-                Enter Owner Password to commit these Dual-Branch GPS changes to Cloud Sync.
+                Enter Owner Password (<code className="font-bold">nbk</code> or <code className="font-bold">369</code>) to commit these Dual-Branch GPS changes to Cloud Sync.
               </p>
             </div>
             <form
               onSubmit={(e) => {
                 e.preventDefault();
-                if (gpsPasswordInput.trim() !== OWNER_ACCESS_CODE) {
+                if (!isOwnerAccessPassword(gpsPasswordInput)) {
                   playAlertTone();
                   setGpsPasswordError('Incorrect Owner Password. GPS settings not saved.');
                   return;
@@ -574,6 +590,7 @@ export const GoogleSheetsSettingsView: React.FC<GoogleSheetsSettingsViewProps> =
                     officeLng: p1Lng,
                     officeRadiusMeters: r1,
                     branch2Name: branch2Name.trim() || DEFAULT_BRANCH2_NAME,
+                    branch2Address: branch2Address.trim(),
                     branch2Lat: p2Lat,
                     branch2Lng: p2Lng,
                     branch2RadiusMeters: r2,

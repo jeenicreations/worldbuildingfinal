@@ -333,8 +333,8 @@ export const AppShell: React.FC<AppShellProps> = ({
               type="button"
               onClick={onLockOut}
               title={`Current Role: ${
-                accessRole === 'owner' ? 'Owner Full Access' : 'Manager (Daily Only)'
-              } — Click to Lock / Switch Password`}
+                accessRole === 'owner' ? 'Owner Full Access' : 'Manager (Current Week Only)'
+              } — Click to Lock / Switch Access`}
               className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-xs font-bold border cursor-pointer ${
                 accessRole === 'owner'
                   ? 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100'

@@ -4,7 +4,7 @@ import { DateNav2026 } from '../components/DateNav2026';
 import { EmployeeBadge } from '../components/EmployeeBadge';
 import { isVisibleInMonth } from '../store/useAppStore';
 import { AccessRole, EarningsEmployee, StaffProfile } from '../types';
-import { getDayInfo2026, getMonthMetaFromIso } from '../utils/calendar2026';
+import { getCurrentWeekBoundsIST, getDayInfo2026, getMonthMetaFromIso, getTodayIST2026 } from '../utils/calendar2026';
 import { formatINR } from '../utils/format';
 
 interface DailyIncentivesViewProps {
@@ -39,6 +39,8 @@ export const DailyIncentivesView: React.FC<DailyIncentivesViewProps> = ({
   const dayInfo = getDayInfo2026(selectedDate);
   const selectedMonthKey = monthMeta.key;
   const hideMonthlyAndYearly = accessRole === 'manager';
+  const todayIst = getTodayIST2026();
+  const weekBounds = useMemo(() => getCurrentWeekBoundsIST(todayIst), [todayIst]);
 
   const loggedDates = useMemo(() => {
     const set = new Set<string>();
@@ -68,21 +70,30 @@ export const DailyIncentivesView: React.FC<DailyIncentivesViewProps> = ({
     let dateTotal = 0;
     let monthTotal = 0;
     let total2026 = 0;
+    let weekTotal = 0;
     for (const emp of earningsRoster) {
       const iMap = dailyIncentives[emp.id] || {};
       for (const [dt, amt] of Object.entries(iMap)) {
         total2026 += amt;
         if (dt.startsWith(selectedMonthKey)) monthTotal += amt;
         if (dt === selectedDate) dateTotal += amt;
+        if (dt >= weekBounds.weekStartIso && dt <= weekBounds.weekEndIso) weekTotal += amt;
       }
     }
-    return { dateTotal, monthTotal, total2026 };
-  }, [earningsRoster, dailyIncentives, selectedMonthKey, selectedDate]);
+    return { dateTotal, monthTotal, total2026, weekTotal };
+  }, [
+    earningsRoster,
+    dailyIncentives,
+    selectedMonthKey,
+    selectedDate,
+    weekBounds.weekStartIso,
+    weekBounds.weekEndIso,
+  ]);
 
   return (
     <div className="space-y-5">
       {/* Header & Summary Cards */}
-      <div className={`grid grid-cols-1 ${hideMonthlyAndYearly ? 'sm:grid-cols-1 max-w-md' : 'sm:grid-cols-3'} gap-4`}>
+      <div className={`grid grid-cols-1 ${hideMonthlyAndYearly ? 'sm:grid-cols-2 max-w-2xl' : 'sm:grid-cols-3'} gap-4`}>
         <div className="glass-accent-cyan rounded-2xl p-4">
           <div className="text-[11px] font-bold uppercase tracking-wider text-sky-800 flex items-center gap-1.5">
             <Gift className="h-3.5 w-3.5" /> Selected Date Incentives
@@ -93,7 +104,17 @@ export const DailyIncentivesView: React.FC<DailyIncentivesViewProps> = ({
           <div className="text-xs text-slate-600 mt-0.5">{dayInfo.readableDate}</div>
         </div>
 
-        {!hideMonthlyAndYearly && (
+        {hideMonthlyAndYearly ? (
+          <div className="glass-accent-emerald rounded-2xl p-4">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-800">
+              Current Week Incentives (Mon–Sun)
+            </div>
+            <div className="font-display text-2xl font-extrabold text-emerald-950 tabular-nums mt-1">
+              {formatINR(summary.weekTotal)}
+            </div>
+            <div className="text-xs text-slate-600 mt-0.5">{weekBounds.label}</div>
+          </div>
+        ) : (
           <>
             <div className="glass-accent-violet rounded-2xl p-4">
               <div className="text-[11px] font-bold uppercase tracking-wider text-violet-800">
@@ -125,6 +146,8 @@ export const DailyIncentivesView: React.FC<DailyIncentivesViewProps> = ({
         loggedDates={loggedDates}
         dotColorClass="bg-sky-500"
         accentLabel="Incentive Logged"
+        restrictWeekStart={hideMonthlyAndYearly ? weekBounds.weekStartIso : undefined}
+        restrictWeekEnd={hideMonthlyAndYearly ? weekBounds.weekEndIso : undefined}
         onDownloadPdf={onDownloadPdf}
       />
 

@@ -126,6 +126,33 @@ export function getYesterdayIST2026(): string {
   return getAdjacentDay2026(getTodayIST2026(), -1);
 }
 
+/**
+ * Returns the Monday-Sunday ISO bounds of the current active week in IST.
+ * Automatically advances every Monday so previous weeks drop out of Manager view.
+ */
+export function getCurrentWeekBoundsIST(refIsoDate?: string): {
+  weekStartIso: string;
+  weekEndIso: string;
+  label: string;
+} {
+  const target = refIsoDate && DAYS_BY_ISO[refIsoDate] ? refIsoDate : getTodayIST2026();
+  const idx = ALL_2026_DAYS.findIndex((d) => d.isoDate === target);
+  if (idx === -1) {
+    return { weekStartIso: target, weekEndIso: target, label: formatReadableDate(target) };
+  }
+  const info = ALL_2026_DAYS[idx];
+  const mondayOffset = info.weekdayIndex === 0 ? -6 : 1 - info.weekdayIndex;
+  const startIdx = Math.max(0, idx + mondayOffset);
+  const endIdx = Math.min(ALL_2026_DAYS.length - 1, idx + mondayOffset + 6);
+  const weekStartIso = ALL_2026_DAYS[startIdx].isoDate;
+  const weekEndIso = ALL_2026_DAYS[endIdx].isoDate;
+  return {
+    weekStartIso,
+    weekEndIso,
+    label: `${formatReadableDate(weekStartIso).replace(' 2026', '')} – ${formatReadableDate(weekEndIso)}`,
+  };
+}
+
 export function getDayInfo2026(isoDate: string): Day2026Info {
   return DAYS_BY_ISO[isoDate] || DAYS_BY_ISO['2026-12-13'];
 }

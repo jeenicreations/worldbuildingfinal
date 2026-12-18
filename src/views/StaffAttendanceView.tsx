@@ -24,25 +24,29 @@ import { EmployeeBadge } from '../components/EmployeeBadge';
 import { CameraCaptureMode, LiveCameraModal } from '../components/LiveCameraModal';
 import { isVisibleInMonth } from '../store/useAppStore';
 import {
+  AccessRole,
   AppSettings,
   AttendanceCaptureMethod,
   AttendanceGpsPing,
   AttendanceRecord,
   AttendanceRosterEntry,
+  OldEmployeeRecord,
   StaffProfile,
 } from '../types';
 import {
   DAYS_BY_MONTH,
+  getCurrentWeekBoundsIST,
   getDayInfo2026,
   getMonthMetaFromIso,
   getTodayIST2026,
 } from '../utils/calendar2026';
-import { formatEmployeeDisplayName } from '../utils/format';
+import { formatEmployeeDisplayName, isEditorStaff } from '../utils/format';
 import {
   MotuPatluAnnouncement,
   buildMotuPatluAttendanceAnnouncement,
   speakMotuPatluVoice,
 } from '../utils/motuPatluVoice';
+import { playSuccessChime } from '../utils/sound';
 
 interface StaffAttendanceViewProps {
   selectedDate: string;
@@ -51,7 +55,9 @@ interface StaffAttendanceViewProps {
   staffProfiles: StaffProfile[];
   staffById: Map<number, StaffProfile>;
   dailyAttendance: Record<string, Record<string, AttendanceRecord>>;
+  oldEmployees?: OldEmployeeRecord[];
   settings: AppSettings;
+  accessRole?: AccessRole;
   yesterdayTopPerformer?: { name: string; amount: number } | null;
   onAddStaffToAttendance: (staffId: number) => { ok: boolean; error?: string };
   onCheckInCapture: (
@@ -95,7 +101,9 @@ export const StaffAttendanceView: React.FC<StaffAttendanceViewProps> = ({
   staffProfiles,
   staffById,
   dailyAttendance,
+  oldEmployees = [],
   settings,
+  accessRole = 'owner',
   yesterdayTopPerformer,
   onAddStaffToAttendance,
   onCheckInCapture,
@@ -126,6 +134,9 @@ export const StaffAttendanceView: React.FC<StaffAttendanceViewProps> = ({
   const dayInfo = getDayInfo2026(selectedDate);
   const selectedMonthKey = monthMeta.key;
   const todayIst = getTodayIST2026();
+  const weekBounds = useMemo(() => getCurrentWeekBoundsIST(todayIst), [todayIst]);
+  const isResignedArchived = (sp: StaffProfile) =>
+    sp.status === 'resigned' || oldEmployees.some((o) => o.staffId === sp.id);
 
   const loggedDates = useMemo(() => {
     const set = new Set<string>();
@@ -281,6 +292,8 @@ export const StaffAttendanceView: React.FC<StaffAttendanceViewProps> = ({
         loggedDates={loggedDates}
         dotColorClass="bg-emerald-500"
         accentLabel="Present (Camera)"
+        restrictWeekStart={accessRole === 'manager' ? weekBounds.weekStartIso : undefined}
+        restrictWeekEnd={accessRole === 'manager' ? weekBounds.weekEndIso : undefined}
         onDownloadPdf={onDownloadPdf}
       />
 
@@ -349,7 +362,7 @@ export const StaffAttendanceView: React.FC<StaffAttendanceViewProps> = ({
             readableDate={dayInfo.readableDate}
             enrolledRosterStaff={visibleRoster
               .map(({ staff }) => staff)
-              .filter((s): s is StaffProfile => Boolean(s && s.status === 'active'))}
+              .filter((s): s is StaffProfile => Boolean(s && !isResignedArchived(s)))}
             dailyAttendance={dailyAttendance}
             onCheckInCapture={onCheckInCapture}
             onCheckOutCapture={onCheckOutCapture}
@@ -546,33 +559,41 @@ export const StaffAttendanceView: React.FC<StaffAttendanceViewProps> = ({
                       </div>
                     )}
 
-                    {/* Right: Strict Live Camera Buttons ONLY */}
+                    {/* Right: Strict Live Camera Buttons ONLY (Disabled for Resigned / Old Employees) */}
                     <div className="flex flex-wrap items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setCameraTarget({ staff, mode: 'check-in' })}
-                        className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
-                          record?.checkInPhoto
-                            ? 'bg-emerald-600 text-white border-emerald-600 hover:bg-emerald-700'
-                            : 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100'
-                        }`}
-                      >
-                        <Camera className="h-3.5 w-3.5" />
-                        {record?.checkInPhoto ? 'Re-Capture Check-In' : 'Open Check-In Camera'}
-                      </button>
+                      {isResignedArchived(staff) ? (
+                        <span className="px-3 py-1.5 rounded-xl text-xs font-bold bg-rose-50 text-rose-800 border border-rose-200">
+                          Resigned / Inactive (Camera Locked)
+                        </span>
+                      ) : (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => setCameraTarget({ staff, mode: 'check-in' })}
+                            className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                              record?.checkInPhoto
+                                ? 'bg-emerald-600 text-white border-emerald-600 hover:bg-emerald-700'
+                                : 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100'
+                            }`}
+                          >
+                            <Camera className="h-3.5 w-3.5" />
+                            {record?.checkInPhoto ? 'Re-Capture Check-In' : 'Open Check-In Camera'}
+                          </button>
 
-                      <button
-                        type="button"
-                        onClick={() => setCameraTarget({ staff, mode: 'check-out' })}
-                        className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
-                          record?.checkOutPhoto
-                            ? 'bg-sky-600 text-white border-sky-600 hover:bg-sky-700'
-                            : 'bg-sky-50 text-sky-800 border-sky-200 hover:bg-sky-100'
-                        }`}
-                      >
-                        <Camera className="h-3.5 w-3.5" />
-                        {record?.checkOutPhoto ? 'Re-Capture Check-Out' : 'Open Check-Out Camera'}
-                      </button>
+                          <button
+                            type="button"
+                            onClick={() => setCameraTarget({ staff, mode: 'check-out' })}
+                            className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                              record?.checkOutPhoto
+                                ? 'bg-sky-600 text-white border-sky-600 hover:bg-sky-700'
+                                : 'bg-sky-50 text-sky-800 border-sky-200 hover:bg-sky-100'
+                            }`}
+                          >
+                            <Camera className="h-3.5 w-3.5" />
+                            {record?.checkOutPhoto ? 'Re-Capture Check-Out' : 'Open Check-Out Camera'}
+                          </button>
+                        </>
+                      )}
 
                       {isPresentToday && (
                         <button
@@ -669,6 +690,12 @@ export const StaffAttendanceView: React.FC<StaffAttendanceViewProps> = ({
               'Manual Snap',
               gps
             );
+          }
+          if (isEditorStaff(cameraTarget.staff)) {
+            playSuccessChime();
+            setVoiceAnnouncement(null);
+            setDropMessage(`OK, thanks ${empName}! Your attendance is marked.`);
+            return;
           }
           setDropMessage(`Congratulations! Your attendance is dropped. Thanks, ${empName}!`);
           const ann = buildMotuPatluAttendanceAnnouncement({

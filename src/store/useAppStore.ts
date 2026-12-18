@@ -55,10 +55,9 @@ import {
 
 export const STORAGE_KEY = 'wb_payments_2026_v2';
 const LEGACY_STORAGE_KEY = 'wb_payments_2026_v1';
-export const ADMIN_ACCESS_NO = '108';
-export const OWNER_ACCESS_PASSWORD = 'nbk';
+export const OWNER_ACCESS_CODES = ['nbk', '369'] as const;
 export const ADMIN_DELETE_PASSWORD = '7989736006';
-export const ADMIN_DELETE_CODES = [OWNER_ACCESS_PASSWORD, ADMIN_ACCESS_NO, ADMIN_DELETE_PASSWORD];
+export const ADMIN_DELETE_CODES = ['nbk', '369', ADMIN_DELETE_PASSWORD];
 
 const DEFAULT_STORE: AppDataStore = {
   version: 2,
@@ -92,6 +91,7 @@ const DEFAULT_STORE: AppDataStore = {
     branch2Lng: null,
     branch2RadiusMeters: DEFAULT_OFFICE_RADIUS_METERS,
     branch2Name: DEFAULT_BRANCH2_NAME,
+    branch2Address: '',
     settingsUpdatedAt: 1,
   },
 };
@@ -175,6 +175,7 @@ function loadInitialStore(): AppDataStore {
             ? parsed.settings.branch2RadiusMeters
             : DEFAULT_OFFICE_RADIUS_METERS,
         branch2Name: parsed.settings?.branch2Name || DEFAULT_BRANCH2_NAME,
+        branch2Address: parsed.settings?.branch2Address || '',
         settingsUpdatedAt:
           typeof parsed.settings?.settingsUpdatedAt === 'number' && parsed.settings.settingsUpdatedAt > 0
             ? parsed.settings.settingsUpdatedAt
@@ -242,6 +243,7 @@ function getDomainFingerprint(s: AppDataStore): string {
     officeLng: s.settings.officeLng ?? null,
     officeRadiusMeters: s.settings.officeRadiusMeters ?? 100,
     officeLocationName: s.settings.officeLocationName || '',
+    branch2Address: s.settings.branch2Address || '',
   });
 }
 
@@ -2275,7 +2277,8 @@ export function useAppStore(isUnlocked = true) {
       'branch2Lat' in partial ||
       'branch2Lng' in partial ||
       'branch2RadiusMeters' in partial ||
-      'branch2Name' in partial;
+      'branch2Name' in partial ||
+      'branch2Address' in partial;
     setStore((prev) => ({
       ...prev,
       settings: {
@@ -2345,6 +2348,7 @@ export function useAppStore(isUnlocked = true) {
               ? parsed.settings.branch2RadiusMeters
               : 100,
           branch2Name: parsed.settings?.branch2Name || DEFAULT_BRANCH2_NAME,
+          branch2Address: parsed.settings?.branch2Address || '',
           settingsUpdatedAt: Date.now(),
         },
       });

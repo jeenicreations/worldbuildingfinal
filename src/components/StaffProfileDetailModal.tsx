@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import {
   Briefcase,
+  CalendarDays,
   Check,
   Copy,
   CreditCard,
@@ -17,7 +18,9 @@ import {
   Shield,
   ShieldCheck,
   Smartphone,
+  Trash2,
   User,
+  UserMinus,
   X,
   ZoomIn,
 } from 'lucide-react';
@@ -26,17 +29,25 @@ import { calculateAgeFromDOB, formatReadableDate } from '../utils/calendar2026';
 import { hexToSoftBg } from '../utils/colors';
 import { buildEmployeePortalUrl } from '../utils/empLink';
 import { formatAadhaar, formatEmployeeDisplayName, getInitials } from '../utils/format';
+import { playTapSound } from '../utils/sound';
+import { DownloadAppButton } from './DownloadAppButton';
 
 interface StaffProfileDetailModalProps {
   staff: StaffProfile | null;
   onClose: () => void;
   onEdit: (staff: StaffProfile) => void;
+  onMoveToOld?: (staff: StaffProfile) => void;
+  onDelete?: (staff: StaffProfile) => void;
+  onViewStatement?: (staff: StaffProfile) => void;
 }
 
 export const StaffProfileDetailModal: React.FC<StaffProfileDetailModalProps> = ({
   staff,
   onClose,
   onEdit,
+  onMoveToOld,
+  onDelete,
+  onViewStatement,
 }) => {
   const [zoomDoc, setZoomDoc] = useState<{ src: string; title: string } | null>(null);
   const [linkCopied, setLinkCopied] = useState(false);
@@ -92,10 +103,25 @@ export const StaffProfileDetailModal: React.FC<StaffProfileDetailModalProps> = (
               </span>
             )}
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {onViewStatement && (
+              <button
+                type="button"
+                onClick={() => {
+                  playTapSound();
+                  onClose();
+                  onViewStatement(staff);
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-indigo-50 text-indigo-800 border border-indigo-200 hover:bg-indigo-100 cursor-pointer"
+              >
+                <CalendarDays className="h-3.5 w-3.5" />
+                Statement
+              </button>
+            )}
             <button
               type="button"
               onClick={() => {
+                playTapSound();
                 onClose();
                 onEdit(staff);
               }}
@@ -104,6 +130,34 @@ export const StaffProfileDetailModal: React.FC<StaffProfileDetailModalProps> = (
               <Pencil className="h-3.5 w-3.5" />
               Edit Profile
             </button>
+            {onMoveToOld && staff.status !== 'resigned' && (
+              <button
+                type="button"
+                onClick={() => {
+                  playTapSound();
+                  onClose();
+                  onMoveToOld(staff);
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 cursor-pointer"
+              >
+                <UserMinus className="h-3.5 w-3.5" />
+                Move to Old
+              </button>
+            )}
+            {onDelete && (
+              <button
+                type="button"
+                onClick={() => {
+                  playTapSound();
+                  onClose();
+                  onDelete(staff);
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 cursor-pointer"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                Delete
+              </button>
+            )}
             <button
               type="button"
               onClick={onClose}
@@ -190,7 +244,7 @@ export const StaffProfileDetailModal: React.FC<StaffProfileDetailModalProps> = (
               <div className="text-[11px] font-mono text-slate-600 truncate">
                 Personal Portal: {personalPortalUrl}
               </div>
-              <div className="flex items-center gap-1.5 shrink-0">
+              <div className="flex flex-wrap items-center gap-1.5 shrink-0">
                 <button
                   type="button"
                   onClick={() => void handleCopyPersonalLink()}
@@ -206,6 +260,7 @@ export const StaffProfileDetailModal: React.FC<StaffProfileDetailModalProps> = (
                 >
                   <Share2 className="h-3 w-3" /> Share
                 </button>
+                <DownloadAppButton compact />
               </div>
             </div>
           </div>
