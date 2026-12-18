@@ -100,20 +100,11 @@ export async function setupAndTrialOwnerFingerprint(): Promise<{
   verified: boolean;
   message: string;
 }> {
-  if (!isWebAuthnSupported()) {
+  if (!isBiometricSecureOrigin() || !isWebAuthnSupported()) {
     return {
       ok: false,
       verified: false,
-      message: 'Biometric WebAuthn is unavailable in this browser. Open via HTTPS (Vercel) on Chrome/Safari/Edge.',
-    };
-  }
-
-  const platformAvail = await isPlatformAuthenticatorAvailable();
-  if (!platformAvail) {
-    return {
-      ok: false,
-      verified: false,
-      message: 'No built-in Fingerprint / Biometric sensor detected on this browser or device.',
+      message: 'Biometric requires HTTPS (Vercel) and a supported mobile/laptop browser.',
     };
   }
 
@@ -166,7 +157,6 @@ export async function setupAndTrialOwnerFingerprint(): Promise<{
           {
             type: 'public-key',
             id: base64UrlToUint8Array(credIdBase64Url),
-            transports: ['internal'],
           },
         ],
         userVerification: 'required',
@@ -197,8 +187,10 @@ export async function setupAndTrialOwnerFingerprint(): Promise<{
       message: 'Thumb / Fingerprint Verified & Enabled!',
     };
   } catch (err) {
-    const msg =
-      err instanceof Error
+    const platformAvail = await isPlatformAuthenticatorAvailable().catch(() => false);
+    const msg = !platformAvail
+      ? 'No built-in Fingerprint / Biometric sensor detected on this browser or device.'
+      : err instanceof Error
         ? err.name === 'NotAllowedError'
           ? 'Fingerprint verification cancelled or timed out. Please try again.'
           : err.message
@@ -237,7 +229,6 @@ export async function verifyOwnerFingerprint(): Promise<{
           {
             type: 'public-key',
             id: base64UrlToUint8Array(stored.credentialId),
-            transports: ['internal'],
           },
         ],
         userVerification: 'required',

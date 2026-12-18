@@ -10,6 +10,7 @@ import {
   Database,
   FileDown,
   FileSpreadsheet,
+  Fingerprint,
   Gift,
   Home,
   IdCard,
@@ -57,6 +58,8 @@ interface AppShellProps {
   unreadMessagesCount?: number;
   onSyncNow: () => void;
   onDownloadTodayPdf?: () => void;
+  thumbLinked?: boolean;
+  onOpenThumbSetup?: () => void;
   children: React.ReactNode;
 }
 
@@ -184,6 +187,8 @@ export const AppShell: React.FC<AppShellProps> = ({
   unreadMessagesCount = 0,
   onSyncNow,
   onDownloadTodayPdf,
+  thumbLinked = false,
+  onOpenThumbSetup,
   children,
 }) => {
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -267,6 +272,28 @@ export const AppShell: React.FC<AppShellProps> = ({
             <div className="hidden sm:block">
               <DownloadAppButton compact label="MOD APK" />
             </div>
+
+            {accessRole === 'owner' && onOpenThumbSetup && (
+              <button
+                type="button"
+                onClick={onOpenThumbSetup}
+                title={
+                  thumbLinked
+                    ? 'Thumb / Fingerprint Verified & Enabled — Manage in Settings'
+                    : 'Verify & Enable Thumb (Fingerprint) Login'
+                }
+                className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-xs font-extrabold border cursor-pointer shrink-0 transition-all ${
+                  thumbLinked
+                    ? 'bg-emerald-50 text-emerald-800 border-emerald-300 hover:bg-emerald-100'
+                    : 'bg-[#0D0D0D] text-white border-[#0D0D0D] hover:bg-neutral-800'
+                }`}
+              >
+                <Fingerprint className="h-3.5 w-3.5 shrink-0" />
+                <span className="hidden sm:inline">
+                  {thumbLinked ? 'Thumb ✓' : 'Enable Thumb'}
+                </span>
+              </button>
+            )}
 
             {firebaseStatus === 'synced' || syncStatus === 'synced' ? (
               <button

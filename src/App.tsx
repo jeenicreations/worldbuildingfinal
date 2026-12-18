@@ -843,42 +843,69 @@ export default function App() {
       unreadMessagesCount={unreadMessagesCount}
       onSyncNow={() => syncNow(false)}
       onDownloadTodayPdf={() => handleDownloadPdf(effectiveSelectedDate)}
+      thumbLinked={ownerThumbLinkedOnDevice}
+      onOpenThumbSetup={() => {
+        if (!ownerThumbLinkedOnDevice) {
+          void handleImmediateOwnerThumbVerify();
+        } else {
+          navigateToSection('sheets-settings');
+        }
+      }}
     >
-      {/* Immediate Owner Thumb / Fingerprint Enrollment Card (shown right after Owner Login until verified on this device) */}
-      {accessRole === 'owner' && !ownerThumbLinkedOnDevice && (
-        <div className="mb-4 rounded-3xl bg-white border-2 border-[#0D0D0D] p-4 sm:p-5 shadow-md">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="flex items-start gap-3.5">
-              <div className="h-11 w-11 rounded-2xl bg-[#0D0D0D] text-white flex items-center justify-center shrink-0 shadow-xs">
-                <Fingerprint className="h-6 w-6 text-white" />
+      {/* Always-Visible Owner Thumb / Fingerprint Card right at top of Owner Workspace */}
+      {accessRole === 'owner' && (
+        !ownerThumbLinkedOnDevice ? (
+          <div className="mb-4 rounded-3xl bg-white border-2 border-[#0D0D0D] p-4 sm:p-5 shadow-md">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="flex items-start gap-3.5">
+                <div className="h-11 w-11 rounded-2xl bg-[#0D0D0D] text-white flex items-center justify-center shrink-0 shadow-xs">
+                  <Fingerprint className="h-6 w-6 text-white" />
+                </div>
+                <div>
+                  <h2 className="font-display text-sm sm:text-base font-extrabold text-[#0D0D0D]">
+                    Enable Thumb / Fingerprint Login on This Device
+                  </h2>
+                  <p className="text-xs text-neutral-600 mt-0.5">
+                    Scan your thumb once to unlock the Owner Dashboard directly next time (supports front/in-display, rear, side sensors, Touch ID &amp; Windows Hello).
+                  </p>
+                </div>
               </div>
-              <div>
-                <h2 className="font-display text-sm sm:text-base font-extrabold text-[#0D0D0D]">
-                  Enable Thumb / Fingerprint Login on This Device
-                </h2>
-                <p className="text-xs text-neutral-600 mt-0.5">
-                  Scan your thumb once to unlock the Owner Dashboard directly next time (supports front/in-display, rear, side sensors, Touch ID &amp; Windows Hello).
-                </p>
+              <button
+                type="button"
+                onClick={handleImmediateOwnerThumbVerify}
+                disabled={thumbBusy}
+                className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-2xl text-xs sm:text-sm font-display font-bold bg-[#0D0D0D] text-white hover:bg-neutral-800 active:scale-[0.99] shadow-sm cursor-pointer transition-all shrink-0 disabled:opacity-60"
+              >
+                <Fingerprint className="h-4 w-4 text-white shrink-0" />
+                {thumbBusy
+                  ? 'Scanning Thumb / Fingerprint...'
+                  : 'Verify & Enable Thumb (Fingerprint) Login'}
+              </button>
+            </div>
+            {thumbError && (
+              <p className="mt-3 text-xs font-bold text-rose-800 bg-rose-50 border border-rose-200 rounded-xl px-3.5 py-2">
+                {thumbError}
+              </p>
+            )}
+          </div>
+        ) : (
+          <div className="mb-4 rounded-2xl bg-white border border-emerald-300 px-4 py-2.5 shadow-xs flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5 text-xs font-bold text-emerald-900">
+              <div className="h-7 w-7 rounded-xl bg-[#0D0D0D] text-white flex items-center justify-center shrink-0">
+                <Fingerprint className="h-4 w-4 text-white" />
               </div>
+              <span>Thumb / Fingerprint Verified &amp; Enabled!</span>
             </div>
             <button
               type="button"
               onClick={handleImmediateOwnerThumbVerify}
               disabled={thumbBusy}
-              className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-2xl text-xs sm:text-sm font-display font-bold bg-[#0D0D0D] text-white hover:bg-neutral-800 active:scale-[0.99] shadow-sm cursor-pointer transition-all shrink-0 disabled:opacity-60"
+              className="px-3 py-1.5 rounded-xl text-[11px] font-bold bg-[#0D0D0D] text-white hover:bg-neutral-800 cursor-pointer disabled:opacity-60"
             >
-              <Fingerprint className="h-4 w-4 text-white shrink-0" />
-              {thumbBusy
-                ? 'Scanning Thumb / Fingerprint...'
-                : 'Verify & Enable Thumb (Fingerprint) Login'}
+              {thumbBusy ? 'Scanning...' : 'Re-Verify / Reset Thumb'}
             </button>
           </div>
-          {thumbError && (
-            <p className="mt-3 text-xs font-bold text-rose-800 bg-rose-50 border border-rose-200 rounded-xl px-3.5 py-2">
-              {thumbError}
-            </p>
-          )}
-        </div>
+        )
       )}
 
       {/* Today's Summary Hero Card & Money Matters Horizontal Strip (HOME / Daily Earnings) */}

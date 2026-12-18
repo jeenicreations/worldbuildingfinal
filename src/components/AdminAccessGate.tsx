@@ -311,25 +311,25 @@ export const AdminAccessGate: React.FC<AdminAccessGateProps> = ({
   };
 
   return (
-    <div className="min-h-screen bg-[#F8F9FA] flex items-center justify-center p-3 sm:p-4 text-[#0D0D0D]">
+    <div className="min-h-screen bg-[#F8F9FA] flex items-center justify-center p-2.5 sm:p-4 text-[#0D0D0D]">
       <div className="bg-white rounded-3xl w-full max-w-md overflow-hidden border border-gray-200 shadow-xl">
         {/* Top CRED Clean White & Black Header */}
-        <div className="px-5 py-4 sm:px-6 sm:py-5 bg-white border-b border-gray-200 text-center space-y-2">
-          <div className="h-12 w-12 mx-auto rounded-2xl bg-[#0D0D0D] text-white flex items-center justify-center shadow-sm">
-            <ShieldCheck className="h-6 w-6 text-amber-300" />
+        <div className="px-4 py-3 sm:px-6 sm:py-4 bg-white border-b border-gray-200 text-center space-y-1.5">
+          <div className="h-10 w-10 sm:h-12 sm:w-12 mx-auto rounded-2xl bg-[#0D0D0D] text-white flex items-center justify-center shadow-sm">
+            <ShieldCheck className="h-5 w-5 sm:h-6 sm:w-6 text-amber-300" />
           </div>
           <div>
-            <h1 className="font-display text-base sm:text-xl font-extrabold text-[#0D0D0D] tracking-tight">
+            <h1 className="font-display text-sm sm:text-xl font-extrabold text-[#0D0D0D] tracking-tight">
               WORLDBUILDING PAYMENTS — ACCESS GATE
             </h1>
-            <p className="text-[10px] sm:text-[11px] font-semibold tracking-wider text-neutral-600 uppercase mt-1">
+            <p className="text-[10px] sm:text-[11px] font-semibold tracking-wider text-neutral-600 uppercase mt-0.5 line-clamp-2">
               EMPLOYEE DAILY EARNINGS, INCENTIVES, EDITORS VIDEO &amp; LEAD LOG, DUAL-BRANCH GPS FACE-MATCH ATTENDANCE &amp; HR RECORDS
             </p>
           </div>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-5 sm:p-6 space-y-3.5">
-          <div className="p-2.5 rounded-xl bg-[#F8F9FA] border border-gray-200 flex items-center gap-2 text-xs text-neutral-700">
+        <form onSubmit={handleSubmit} className="p-4 sm:p-6 space-y-2.5 sm:space-y-3.5">
+          <div className="p-2 rounded-xl bg-[#F8F9FA] border border-gray-200 flex items-center gap-2 text-[11px] sm:text-xs text-neutral-700">
             <Sparkles className="h-4 w-4 text-amber-600 shrink-0" />
             <span>
               Protected Access: Enter password, scan Manager face (#5 &amp; #17), or use{' '}

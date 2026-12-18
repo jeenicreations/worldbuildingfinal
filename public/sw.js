@@ -1,4 +1,4 @@
-const CACHE_NAME = 'wb-payments-pwa-v1';
+const CACHE_NAME = 'wb-payments-pwa-v3';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
@@ -24,6 +24,13 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith('/api/')) return;
+
+  if (event.request.mode === 'navigate') {
+    event.respondWith(
+      fetch(event.request, { cache: 'no-store' }).catch(() => caches.match(event.request))
+    );
+    return;
+  }
 
   event.respondWith(
     fetch(event.request).catch(() => caches.match(event.request))
