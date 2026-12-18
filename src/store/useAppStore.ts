@@ -99,6 +99,7 @@ const DEFAULT_STORE: AppDataStore = {
     branch2RadiusMeters: DEFAULT_OFFICE_RADIUS_METERS,
     branch2Name: DEFAULT_BRANCH2_NAME,
     branch2Address: '',
+    ownerBiometricEnabled: false,
     settingsUpdatedAt: 1,
   },
 };
@@ -189,6 +190,7 @@ function loadInitialStore(): AppDataStore {
             : DEFAULT_OFFICE_RADIUS_METERS,
         branch2Name: parsed.settings?.branch2Name || DEFAULT_BRANCH2_NAME,
         branch2Address: parsed.settings?.branch2Address || '',
+        ownerBiometricEnabled: Boolean(parsed.settings?.ownerBiometricEnabled),
         settingsUpdatedAt:
           typeof parsed.settings?.settingsUpdatedAt === 'number' && parsed.settings.settingsUpdatedAt > 0
             ? parsed.settings.settingsUpdatedAt
@@ -2766,6 +2768,7 @@ export function useAppStore(isUnlocked = true) {
               : 100,
           branch2Name: parsed.settings?.branch2Name || DEFAULT_BRANCH2_NAME,
           branch2Address: parsed.settings?.branch2Address || '',
+          ownerBiometricEnabled: Boolean(parsed.settings?.ownerBiometricEnabled),
           settingsUpdatedAt: Date.now(),
         },
       });

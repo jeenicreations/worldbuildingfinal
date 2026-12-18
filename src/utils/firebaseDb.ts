@@ -162,6 +162,7 @@ export function buildFirestoreCollectionDocs(
     branch2RadiusMeters: store.settings.branch2RadiusMeters ?? 100,
     branch2Name: store.settings.branch2Name || '',
     branch2Address: store.settings.branch2Address || '',
+    ownerBiometricEnabled: Boolean(store.settings.ownerBiometricEnabled),
     settingsUpdatedAt: store.settings.settingsUpdatedAt || 0,
     updatedAt: Date.now(),
   });
@@ -410,6 +411,7 @@ function reconstructStoreFromRawMaps(
                 typeof mainMeta.branch2RadiusMeters === 'number' ? mainMeta.branch2RadiusMeters : 100,
               branch2Name: String(mainMeta.branch2Name || ''),
               branch2Address: String(mainMeta.branch2Address || ''),
+              ownerBiometricEnabled: Boolean(mainMeta.ownerBiometricEnabled),
               settingsUpdatedAt:
                 typeof mainMeta.settingsUpdatedAt === 'number' ? mainMeta.settingsUpdatedAt : 0,
             },

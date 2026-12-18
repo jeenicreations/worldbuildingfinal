@@ -690,6 +690,7 @@ export default function App() {
       <AdminAccessGate
         staffProfiles={store.staffProfiles}
         oldEmployees={store.oldEmployees}
+        ownerBiometricEnabled={store.settings.ownerBiometricEnabled}
         onUnlock={(role) => setAccessRole(role)}
       />
     );
@@ -1332,6 +1333,7 @@ export default function App() {
 
       {effectiveSection === 'sheets-settings' && (
         <GoogleSheetsSettingsView
+          accessRole={accessRole}
           settings={store.settings}
           syncStatus={syncStatus}
           firebaseStatus={firebaseStatus}

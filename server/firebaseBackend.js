@@ -247,6 +247,7 @@ export async function readFullStoreFromFirebaseBackend() {
           typeof mainMeta.branch2RadiusMeters === 'number' ? mainMeta.branch2RadiusMeters : 100,
         branch2Name: mainMeta.branch2Name || '',
         branch2Address: mainMeta.branch2Address || '',
+        ownerBiometricEnabled: Boolean(mainMeta.ownerBiometricEnabled),
         settingsUpdatedAt: Number(mainMeta.settingsUpdatedAt || 0),
       },
     },
@@ -278,6 +279,7 @@ function buildTargetCollectionMap(body) {
     branch2RadiusMeters: body.settings?.branch2RadiusMeters ?? 100,
     branch2Name: body.settings?.branch2Name || '',
     branch2Address: body.settings?.branch2Address || '',
+    ownerBiometricEnabled: Boolean(body.settings?.ownerBiometricEnabled),
     settingsUpdatedAt: Number(body.settings?.settingsUpdatedAt || 0),
     updatedAt: Date.now(),
   });
