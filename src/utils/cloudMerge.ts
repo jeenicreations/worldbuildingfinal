@@ -2,6 +2,7 @@ import type {
   AppDataStore,
   AttendanceRecord,
   AttendanceStatus,
+  EditorDailyVideoDetail,
   RecentlyDeletedItem,
   StaffLiveRadarStatus,
 } from '../types';
@@ -20,11 +21,18 @@ export function normalizeDailyAttendanceMap(
         cleanDates[isoDate] = { status: mapped, updatedAt: 1 };
       } else if (val && typeof val === 'object' && 'status' in val) {
         const rec = val as Omit<AttendanceRecord, 'status'> & { status: string };
-        const hasPhoto = Boolean(rec.checkInPhoto || rec.checkOutPhoto);
+        const hasProof = Boolean(
+          rec.checkInPhoto ||
+            rec.checkOutPhoto ||
+            rec.checkInMethod === 'Owner Direct' ||
+            rec.checkOutMethod === 'Owner Direct'
+        );
         const rawStatus = String(rec.status);
         const mappedStatus: AttendanceStatus =
-          rawStatus === 'Present' || (rawStatus === 'Half Day' && hasPhoto)
-            ? 'Present'
+          rawStatus === 'Present' && (hasProof || rawStatus === 'Present')
+            ? hasProof
+              ? 'Present'
+              : 'Absent'
             : 'Absent';
         cleanDates[isoDate] = {
           ...rec,
@@ -173,6 +181,39 @@ function mergeAttendanceGrid(
   return merged;
 }
 
+function mergeVideoDetailsGrid(
+  localGrid: Record<string, Record<string, EditorDailyVideoDetail>>,
+  remoteGrid: Record<string, Record<string, EditorDailyVideoDetail>>,
+  tombstones: Record<string, number>
+): Record<string, Record<string, EditorDailyVideoDetail>> {
+  const merged: Record<string, Record<string, EditorDailyVideoDetail>> = {};
+  const allEditors = new Set([...Object.keys(localGrid), ...Object.keys(remoteGrid)]);
+
+  for (const editorId of allEditors) {
+    const lMap = localGrid[editorId] || {};
+    const rMap = remoteGrid[editorId] || {};
+    const allDates = new Set([...Object.keys(lMap), ...Object.keys(rMap)]);
+
+    for (const isoDate of allDates) {
+      const lRec = lMap[isoDate];
+      const rRec = rMap[isoDate];
+      const tLocal = lRec ? lRec.updatedAt || 1 : 0;
+      const tRemote = rRec ? rRec.updatedAt || 1 : 0;
+      const tTomb = tombstones[`video:${editorId}:${isoDate}`] || 0;
+
+      const bestTs = Math.max(tLocal, tRemote);
+      if (bestTs === 0 || tTomb >= bestTs) continue;
+
+      const chosen = tRemote > tLocal ? rRec : lRec;
+      if (chosen) {
+        if (!merged[editorId]) merged[editorId] = {};
+        merged[editorId][isoDate] = { ...chosen, updatedAt: bestTs };
+      }
+    }
+  }
+  return merged;
+}
+
 function mergeRecentlyDeleted(
   localList: RecentlyDeletedItem[],
   remoteList: RecentlyDeletedItem[],
@@ -303,6 +344,14 @@ export function mergeStoresByUpdatedAt(
     tombstones
   );
 
+  const videoDetailsMerged = mergeVideoDetailsGrid(
+    local.dailyVideoDetails || {},
+    remote.dailyVideoDetails && typeof remote.dailyVideoDetails === 'object'
+      ? remote.dailyVideoDetails
+      : {},
+    tombstones
+  );
+
   const dailyAttendance = mergeAttendanceGrid(
     local.dailyAttendance,
     normalizeDailyAttendanceMap(remote.dailyAttendance),
@@ -328,6 +377,7 @@ export function mergeStoresByUpdatedAt(
     editorsRoster,
     dailyVideos: videosMerged.values,
     dailyVideosUpdatedAt: videosMerged.timestamps,
+    dailyVideoDetails: videoDetailsMerged,
     attendanceRoster,
     dailyAttendance,
     staffLiveRadar,

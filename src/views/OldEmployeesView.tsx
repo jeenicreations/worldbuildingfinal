@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Archive, CalendarDays, UserMinus } from 'lucide-react';
+import { Archive, CalendarDays, Trash2, UserMinus } from 'lucide-react';
 import { EmployeeBadge } from '../components/EmployeeBadge';
 import {
   AttendanceRecord,
@@ -28,6 +28,7 @@ interface OldEmployeesViewProps {
   onMoveEarningsEmpToOld: (employeeId: string, resignedDate: string) => void;
   onOpenStaffProfile: (staffId: number) => void;
   onOpenStatementForArchive: (record: OldEmployeeRecord) => void;
+  onDeleteArchiveRecord?: (record: OldEmployeeRecord) => void;
 }
 
 export const OldEmployeesView: React.FC<OldEmployeesViewProps> = ({
@@ -45,6 +46,7 @@ export const OldEmployeesView: React.FC<OldEmployeesViewProps> = ({
   onMoveEarningsEmpToOld,
   onOpenStaffProfile,
   onOpenStatementForArchive,
+  onDeleteArchiveRecord,
 }) => {
   const [transferMode, setTransferMode] = useState<'id' | 'unlinked'>('id');
   const [staffIdInput, setStaffIdInput] = useState('');
@@ -481,7 +483,7 @@ export const OldEmployeesView: React.FC<OldEmployeesViewProps> = ({
                   </div>
                 )}
 
-                <div className="pt-1 flex justify-end">
+                <div className="pt-1 flex flex-wrap items-center justify-end gap-2">
                   <button
                     type="button"
                     onClick={() => onOpenStatementForArchive(rec)}
@@ -490,6 +492,16 @@ export const OldEmployeesView: React.FC<OldEmployeesViewProps> = ({
                     <CalendarDays className="h-3.5 w-3.5" />
                     View 2026 Date Statement
                   </button>
+                  {onDeleteArchiveRecord && (
+                    <button
+                      type="button"
+                      onClick={() => onDeleteArchiveRecord(rec)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-rose-50 text-rose-800 border border-rose-200 hover:bg-rose-100 cursor-pointer"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      Delete
+                    </button>
+                  )}
                 </div>
               </div>
             );

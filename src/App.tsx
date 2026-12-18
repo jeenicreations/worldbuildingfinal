@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Award, Cake, Coffee, FileCheck2, Gift, LogOut, ShieldAlert, X } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowLeft, Award, Cake, Coffee, FileCheck2, Gift, LogOut, ShieldAlert, X } from 'lucide-react';
 import {
   AdminAccessGate,
   clearSavedAccessRole,
@@ -124,7 +124,9 @@ export default function App() {
     deleteDailyIncentive,
     deleteEarningsEmployee,
     resignEmployee,
+    deleteOldEmployee,
     addStaffToAttendance,
+    populateAllStaffToAttendance,
     checkInStaffAttendance,
     checkOutStaffAttendance,
     recordStaffGpsPing,
@@ -134,6 +136,7 @@ export default function App() {
     addEditorProfile,
     linkEditorToStaff,
     setDailyVideoCount,
+    setEditorDailyVideoBreakdown,
     deleteDailyVideoCount,
     deleteEditorProfile,
     addSalaryPayout,
@@ -146,9 +149,60 @@ export default function App() {
   } = useAppStore(true);
 
   const [activeSection, setActiveSection] = useState<NavSection>('daily-earnings');
+  const [sectionHistory, setSectionHistory] = useState<NavSection[]>([]);
+  const activeSectionRef = useRef<NavSection>(activeSection);
+  activeSectionRef.current = activeSection;
   const [selectedDate, setSelectedDate] = useState<string>(() => getTodayIST2026());
   const [pdfToast, setPdfToast] = useState<string | null>(null);
   const [ownerLunchBanner, setOwnerLunchBanner] = useState(false);
+
+  const navigateToSection = useCallback((next: NavSection) => {
+    const prev = activeSectionRef.current;
+    if (prev === next) return;
+    activeSectionRef.current = next;
+    setSectionHistory((hist) => [...hist, prev]);
+    setActiveSection(next);
+    try {
+      window.history.pushState({ wbSection: next }, '');
+    } catch {
+      // ignore history errors
+    }
+  }, []);
+
+  const handleGoBack = useCallback(() => {
+    if (sectionHistory.length > 0) {
+      const prev = sectionHistory[sectionHistory.length - 1];
+      activeSectionRef.current = prev;
+      setSectionHistory((hist) => hist.slice(0, -1));
+      setActiveSection(prev);
+      return;
+    }
+    activeSectionRef.current = 'daily-earnings';
+    setActiveSection('daily-earnings');
+  }, [sectionHistory]);
+
+  useEffect(() => {
+    try {
+      if (!window.history.state?.wbSection) {
+        window.history.replaceState({ wbSection: activeSection }, '');
+      }
+    } catch {
+      // ignore
+    }
+    const onPopState = (e: PopStateEvent) => {
+      const target = e.state?.wbSection as NavSection | undefined;
+      if (target) {
+        setActiveSection(target);
+        setSectionHistory((hist) => (hist.length > 0 ? hist.slice(0, -1) : hist));
+      } else {
+        setActiveSection('daily-earnings');
+        setSectionHistory([]);
+      }
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const todayIst = getTodayIST2026();
   const yesterdayIst = getYesterdayIST2026();
@@ -325,10 +379,20 @@ export default function App() {
     });
   };
 
+  const askPasswordToRestoreItem = (item: RecentlyDeletedItem) => {
+    setPasswordPrompt({
+      title: 'Restore Deleted Record?',
+      description: `Enter Password to restore "${item.label}" (${item.category}) back to its original section.`,
+      confirmLabel: 'Verify & Restore',
+      dangerPermanent: false,
+      onVerified: () => restoreDeletedItem(item.deleteId),
+    });
+  };
+
   const askPasswordToDeleteForever = (item: RecentlyDeletedItem) => {
     setPasswordPrompt({
       title: 'Delete Forever (Irreversible)',
-      description: `Enter Admin Password a second time to permanently erase "${item.label}" from Recently Deleted. This cannot be undone.`,
+      description: `Enter Password to permanently erase "${item.label}" from Recently Deleted. This cannot be undone.`,
       confirmLabel: 'Delete Forever',
       dangerPermanent: true,
       onVerified: () => permanentlyDeleteItem(item.deleteId),
@@ -408,6 +472,7 @@ export default function App() {
         dailyEarnings={store.dailyEarnings}
         dailyIncentives={store.dailyIncentives}
         dailyVideos={store.dailyVideos || {}}
+        dailyVideoDetails={store.dailyVideoDetails || {}}
         dailyAttendance={store.dailyAttendance}
         salaryPayouts={store.salaryPayouts}
         oldEmployees={store.oldEmployees}
@@ -422,6 +487,7 @@ export default function App() {
         onCheckOutCapture={checkOutStaffAttendance}
         onRecordGpsPing={recordStaffGpsPing}
         onToggleBreak={toggleStaffBreakStatus}
+        onSaveEditorVideoBreakdown={setEditorDailyVideoBreakdown}
       />
     );
   }
@@ -440,9 +506,10 @@ export default function App() {
     clearSavedAccessRole();
     setAccessRole(null);
     setActiveSection('daily-earnings');
+    setSectionHistory([]);
   };
 
-  // Tier 3: Secret Recovery Vault Access (`ABHI1439999@TAMBi`)
+  // Tier 3: Secret Recovery Vault Access
   // Strictly renders ONLY Recently Deleted & Permanent Vault with zero other menus/dashboards.
   if (accessRole === 'vault') {
     return (
@@ -450,6 +517,15 @@ export default function App() {
         <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-rose-200 px-4 sm:px-6 py-3.5">
           <div className="max-w-5xl mx-auto flex items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
+              <button
+                type="button"
+                onClick={handleLockOut}
+                aria-label="Go Back"
+                className="inline-flex items-center gap-1 px-2.5 sm:px-3 h-9 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-xs font-extrabold text-[#0F172A] shrink-0 cursor-pointer"
+              >
+                <ArrowLeft className="h-4 w-4" />
+                <span>Back</span>
+              </button>
               <div className="h-9 w-9 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 flex items-center justify-center shrink-0">
                 <ShieldAlert className="h-5 w-5" />
               </div>
@@ -458,7 +534,7 @@ export default function App() {
                   RECENTLY DELETED &amp; PERMANENT RECOVERY VAULT
                 </h1>
                 <p className="text-[11px] font-semibold text-rose-800 uppercase tracking-wider truncate">
-                  WORLDBUILDING PAYMENTS &bull; SECRET VAULT ACCESS ({store.recentlyDeleted.length} ITEMS)
+                  WORLDBUILDING PAYMENTS &bull; RECOVERY VAULT ({store.recentlyDeleted.length} ITEMS)
                 </p>
               </div>
             </div>
@@ -477,16 +553,16 @@ export default function App() {
         <main className="max-w-5xl mx-auto px-4 sm:px-6 py-6">
           <RecentlyDeletedView
             items={store.recentlyDeleted}
-            onRestore={restoreDeletedItem}
+            onRestore={askPasswordToRestoreItem}
             onDeleteForever={askPasswordToDeleteForever}
           />
         </main>
 
         <PasswordModal
           isOpen={Boolean(passwordPrompt)}
-          title={passwordPrompt?.title || 'Enter Admin Password'}
+          title={passwordPrompt?.title || 'Password Verification'}
           description={
-            passwordPrompt?.description || 'Enter Admin Password to permanently delete.'
+            passwordPrompt?.description || 'Enter Password to confirm.'
           }
           confirmLabel={passwordPrompt?.confirmLabel}
           dangerPermanent={passwordPrompt?.dangerPermanent}
@@ -508,7 +584,9 @@ export default function App() {
   return (
     <AppShell
       activeSection={effectiveSection}
-      onSelectSection={setActiveSection}
+      onSelectSection={navigateToSection}
+      canGoBack={sectionHistory.length > 0 || effectiveSection !== 'daily-earnings'}
+      onBack={handleGoBack}
       accessRole={accessRole}
       onLockOut={handleLockOut}
       syncStatus={syncStatus}
@@ -666,6 +744,7 @@ export default function App() {
           staffById={staffById}
           staffProfiles={store.staffProfiles}
           dailyVideos={store.dailyVideos || {}}
+          dailyVideoDetails={store.dailyVideoDetails || {}}
           accessRole={accessRole}
           onAddEditor={addEditorProfile}
           onLinkStaffId={linkEditorToStaff}
@@ -717,6 +796,7 @@ export default function App() {
           settings={store.settings}
           yesterdayTopPerformer={yesterdayTopPerformer}
           onAddStaffToAttendance={addStaffToAttendance}
+          onPopulateAllStaffToAttendance={populateAllStaffToAttendance}
           onCheckInCapture={checkInStaffAttendance}
           onCheckOutCapture={checkOutStaffAttendance}
           onDeleteAttendanceMark={(staffId, isoDate) => {
@@ -773,7 +853,7 @@ export default function App() {
           settings={store.settings}
           onToggleBreak={toggleStaffBreakStatus}
           onOpenStaffProfile={openStaffProfileById}
-          onNavigateToSettings={() => setActiveSection('sheets-settings')}
+          onNavigateToSettings={() => navigateToSection('sheets-settings')}
         />
       )}
 
@@ -859,13 +939,23 @@ export default function App() {
           }
           onOpenStaffProfile={openStaffProfileById}
           onOpenStatementForArchive={openStatementForArchive}
+          onDeleteArchiveRecord={(rec) =>
+            askPasswordToMoveToTrash(
+              'Delete Old Employee Archive Record?',
+              `Enter Password to move ${rec.staffId ? `ID #${rec.staffId} ` : ''}(${formatEmployeeDisplayName(
+                rec.fullName,
+                rec.nickname
+              )}) to Recently Deleted.`,
+              () => deleteOldEmployee(rec.archiveId)
+            )
+          }
         />
       )}
 
       {effectiveSection === 'recently-deleted' && (
         <RecentlyDeletedView
           items={store.recentlyDeleted}
-          onRestore={restoreDeletedItem}
+          onRestore={askPasswordToRestoreItem}
           onDeleteForever={askPasswordToDeleteForever}
         />
       )}

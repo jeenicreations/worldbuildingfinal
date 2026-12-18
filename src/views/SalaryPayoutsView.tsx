@@ -15,7 +15,7 @@ import {
   formatReadableDate,
   getTodayIST2026,
 } from '../utils/calendar2026';
-import { formatEmployeeDisplayName, formatINR } from '../utils/format';
+import { formatEmployeeDisplayName, formatINR, isAttendanceRecordPresent } from '../utils/format';
 import { PaySlipData } from '../utils/payslip';
 
 interface SalaryPayoutsViewProps {
@@ -69,7 +69,7 @@ export const SalaryPayoutsView: React.FC<SalaryPayoutsViewProps> = ({
       const attMap = dailyAttendance[String(emp.staffId)] || {};
       for (const [dt, rec] of Object.entries(attMap)) {
         if (!dt.startsWith(monthKey)) continue;
-        if (rec.status === 'Present' && (rec.checkInPhoto || rec.checkOutPhoto)) {
+        if (isAttendanceRecordPresent(rec)) {
           presentDays += 1;
         }
         if (rec.checkInTimestamp && rec.checkOutTimestamp) {

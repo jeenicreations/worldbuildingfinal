@@ -1,6 +1,6 @@
 export type AccessRole = 'owner' | 'manager' | 'vault';
 export type AttendanceStatus = 'Present' | 'Absent';
-export type AttendanceCaptureMethod = 'Manual Snap' | 'Auto Face Kiosk';
+export type AttendanceCaptureMethod = 'Manual Snap' | 'Auto Face Kiosk' | 'Owner Direct';
 
 export type GuardianRelation = 'Father' | 'Mother' | 'Brother' | 'Husband' | 'Others';
 
@@ -113,6 +113,23 @@ export interface EarningsEmployee {
   updatedAt?: number;
 }
 
+export type SpecialUnder20VideoType =
+  | ''
+  | 'Death Video'
+  | 'Marriage Video'
+  | 'Invitation Video'
+  | 'Other';
+
+export interface EditorDailyVideoDetail {
+  visual: number;
+  strong: number;
+  modelVisual: number;
+  total: number;
+  specialType?: SpecialUnder20VideoType;
+  specialNote?: string;
+  updatedAt?: number;
+}
+
 export interface EditorProfile {
   id: string; // Stable key e.g. 'ed_1'
   fullName: string;
@@ -181,7 +198,8 @@ export type RecentlyDeletedCategory =
   | 'Salary Payout'
   | 'Earnings Employee'
   | 'Staff Profile'
-  | 'Attendance Roster Entry';
+  | 'Attendance Roster Entry'
+  | 'Old Employee';
 
 export interface RecentlyDeletedItem {
   deleteId: string;
@@ -223,6 +241,7 @@ export interface AppDataStore {
   editorsRoster: EditorProfile[];
   dailyVideos: Record<string, Record<string, number>>;
   dailyVideosUpdatedAt?: Record<string, Record<string, number>>;
+  dailyVideoDetails?: Record<string, Record<string, EditorDailyVideoDetail>>;
   attendanceRoster: AttendanceRosterEntry[];
   dailyAttendance: Record<string, Record<string, AttendanceRecord>>;
   staffLiveRadar?: Record<string, StaffLiveRadarStatus>;

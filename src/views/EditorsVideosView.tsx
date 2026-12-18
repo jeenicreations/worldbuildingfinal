@@ -12,7 +12,7 @@ import {
 import { DateNav2026 } from '../components/DateNav2026';
 import { EmployeeBadge } from '../components/EmployeeBadge';
 import { isVisibleInMonth } from '../store/useAppStore';
-import { AccessRole, EditorProfile, StaffProfile } from '../types';
+import { AccessRole, EditorDailyVideoDetail, EditorProfile, StaffProfile } from '../types';
 import { getCurrentWeekBoundsIST, getDayInfo2026, getMonthMetaFromIso, getTodayIST2026 } from '../utils/calendar2026';
 import { formatEmployeeDisplayName } from '../utils/format';
 
@@ -23,6 +23,7 @@ interface EditorsVideosViewProps {
   staffById: Map<number, StaffProfile>;
   staffProfiles: StaffProfile[];
   dailyVideos: Record<string, Record<string, number>>;
+  dailyVideoDetails?: Record<string, Record<string, EditorDailyVideoDetail>>;
   accessRole?: AccessRole;
   onAddEditor: (input: {
     fullName: string;
@@ -47,6 +48,7 @@ export const EditorsVideosView: React.FC<EditorsVideosViewProps> = ({
   staffById,
   staffProfiles,
   dailyVideos,
+  dailyVideoDetails = {},
   accessRole = 'owner',
   onAddEditor,
   onLinkStaffId,
@@ -308,6 +310,7 @@ export const EditorsVideosView: React.FC<EditorsVideosViewProps> = ({
               const linkedStaff = ed.staffId !== null ? staffById.get(ed.staffId) || null : null;
               const effectiveColor = linkedStaff?.colorHex || ed.colorHex;
               const vMap = dailyVideos[ed.id] || {};
+              const detail = dailyVideoDetails[ed.id]?.[selectedDate];
               const dateVal = vMap[selectedDate] || 0;
               const monthTotal = Object.entries(vMap)
                 .filter(([dt]) => dt.startsWith(selectedMonthKey))
@@ -388,6 +391,28 @@ export const EditorsVideosView: React.FC<EditorsVideosViewProps> = ({
                       </span>
                     </div>
                   </div>
+
+                  {detail && (
+                    <div className="mt-2.5 flex flex-wrap items-center gap-2 text-[11px]">
+                      <span className="px-2 py-0.5 rounded-lg bg-violet-50 text-violet-900 border border-violet-200 font-bold tabular-nums">
+                        Visual: {detail.visual}
+                      </span>
+                      <span className="px-2 py-0.5 rounded-lg bg-sky-50 text-sky-900 border border-sky-200 font-bold tabular-nums">
+                        Strong: {detail.strong}
+                      </span>
+                      <span className="px-2 py-0.5 rounded-lg bg-emerald-50 text-emerald-900 border border-emerald-200 font-bold tabular-nums">
+                        Model+Visual: {detail.modelVisual}
+                      </span>
+                      {detail.specialType && dateVal < 20 && (
+                        <span className="px-2 py-0.5 rounded-lg bg-amber-50 text-amber-900 border border-amber-300 font-bold">
+                          Under 20 Reason:{' '}
+                          {detail.specialType === 'Other' && detail.specialNote
+                            ? `Other (${detail.specialNote})`
+                            : detail.specialType}
+                        </span>
+                      )}
+                    </div>
+                  )}
 
                   {/* Row Actions */}
                   <div className="mt-3 pt-2.5 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">

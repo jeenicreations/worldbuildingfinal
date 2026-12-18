@@ -183,6 +183,13 @@ export async function readFullStoreFromFirebaseBackend() {
   const earnings = readNumericGrid(COLLECTIONS.dailyEarnings);
   const incentives = readNumericGrid(COLLECTIONS.dailyIncentives);
   const videos = readNumericGrid(COLLECTIONS.dailyVideos);
+  const dailyVideoDetails = {};
+  for (const [docId, data] of raw.get(COLLECTIONS.dailyVideos)?.entries() || []) {
+    const entityId = data.entityId || docId;
+    if (data.details && typeof data.details === 'object') {
+      dailyVideoDetails[entityId] = data.details;
+    }
+  }
 
   const dailyAttendance = {};
   for (const data of raw.get(COLLECTIONS.dailyAttendance)?.values() || []) {
@@ -209,6 +216,7 @@ export async function readFullStoreFromFirebaseBackend() {
       editorsRoster,
       dailyVideos: videos.values,
       dailyVideosUpdatedAt: videos.timestamps,
+      dailyVideoDetails,
       attendanceRoster,
       dailyAttendance,
       staffLiveRadar: radarDoc.map && typeof radarDoc.map === 'object' ? radarDoc.map : {},
@@ -297,7 +305,21 @@ function buildTargetCollectionMap(body) {
   };
   putGrid(COLLECTIONS.dailyEarnings, body.dailyEarnings, body.dailyEarningsUpdatedAt);
   putGrid(COLLECTIONS.dailyIncentives, body.dailyIncentives, body.dailyIncentivesUpdatedAt);
-  putGrid(COLLECTIONS.dailyVideos, body.dailyVideos, body.dailyVideosUpdatedAt);
+  const videoIds = new Set([
+    ...Object.keys(body.dailyVideos || {}),
+    ...Object.keys(body.dailyVideoDetails || {}),
+  ]);
+  for (const entityId of videoIds) {
+    const dates = body.dailyVideos?.[entityId] || {};
+    const details = body.dailyVideoDetails?.[entityId] || {};
+    if (Object.keys(dates).length === 0 && Object.keys(details).length === 0) continue;
+    put(COLLECTIONS.dailyVideos, entityId, {
+      entityId,
+      dates,
+      updatedAt: body.dailyVideosUpdatedAt?.[entityId] || {},
+      ...(Object.keys(details).length > 0 ? { details } : {}),
+    });
+  }
 
   for (const ed of body.editorsRoster || []) {
     put(COLLECTIONS.editorsRoster, ed.id, ed);

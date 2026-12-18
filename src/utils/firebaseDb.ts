@@ -14,6 +14,7 @@ import {
   AttendanceRecord,
   AttendanceRosterEntry,
   EarningsEmployee,
+  EditorDailyVideoDetail,
   EditorProfile,
   OldEmployeeRecord,
   RecentlyDeletedItem,
@@ -115,6 +116,7 @@ interface NumericGridDoc {
   entityId: string;
   dates: Record<string, number>;
   updatedAt: Record<string, number>;
+  details?: Record<string, EditorDailyVideoDetail>;
 }
 
 interface AttendanceFirestoreDoc extends AttendanceRecord {
@@ -201,7 +203,21 @@ export function buildFirestoreCollectionDocs(
     store.dailyIncentives,
     store.dailyIncentivesUpdatedAt
   );
-  writeNumericGrid(COLLECTIONS.dailyVideos, store.dailyVideos || {}, store.dailyVideosUpdatedAt);
+  const videoEntityIds = new Set([
+    ...Object.keys(store.dailyVideos || {}),
+    ...Object.keys(store.dailyVideoDetails || {}),
+  ]);
+  for (const entityId of videoEntityIds) {
+    const dates = store.dailyVideos?.[entityId] || {};
+    const details = store.dailyVideoDetails?.[entityId] || {};
+    if (Object.keys(dates).length === 0 && Object.keys(details).length === 0) continue;
+    put(COLLECTIONS.dailyVideos, entityId, {
+      entityId,
+      dates,
+      updatedAt: store.dailyVideosUpdatedAt?.[entityId] || {},
+      ...(Object.keys(details).length > 0 ? { details } : {}),
+    });
+  }
 
   for (const ed of store.editorsRoster || []) {
     put(COLLECTIONS.editorsRoster, ed.id, ed as unknown as Record<string, unknown>);
@@ -293,6 +309,14 @@ function reconstructStoreFromRawMaps(
   const earnings = readNumericGrid(COLLECTIONS.dailyEarnings);
   const incentives = readNumericGrid(COLLECTIONS.dailyIncentives);
   const videos = readNumericGrid(COLLECTIONS.dailyVideos);
+  const dailyVideoDetails: Record<string, Record<string, EditorDailyVideoDetail>> = {};
+  for (const [docId, docData] of rawCollections.get(COLLECTIONS.dailyVideos)?.entries() || []) {
+    const typed = docData as unknown as NumericGridDoc;
+    const entityId = typed.entityId || docId;
+    if (typed.details && typeof typed.details === 'object') {
+      dailyVideoDetails[entityId] = typed.details;
+    }
+  }
 
   const dailyAttendance: Record<string, Record<string, AttendanceRecord>> = {};
   for (const [, rawDoc] of rawCollections.get(COLLECTIONS.dailyAttendance)?.entries() || []) {
@@ -335,6 +359,7 @@ function reconstructStoreFromRawMaps(
       editorsRoster,
       dailyVideos: videos.values,
       dailyVideosUpdatedAt: videos.timestamps,
+      dailyVideoDetails,
       attendanceRoster,
       dailyAttendance,
       staffLiveRadar:

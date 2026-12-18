@@ -235,7 +235,7 @@ function setupAllTabs(ss) {
     },
     {
       name: "Editors Videos 2026",
-      headers: ["Staff ID", "Editor Name (Nickname)", "Phone Number", "Month", "ISO Date", "Readable Date", "Videos Done", "Month Total Videos", "2026 Total Videos", "Last Updated"]
+      headers: ["Staff ID", "Editor Name (Nickname)", "Phone Number", "Month", "ISO Date", "Readable Date", "Visual Videos", "Strong Videos", "Model + Visual Videos", "Total Videos Done", "Special / Under-20 Video Type", "Month Total Videos", "2026 Total Videos", "Last Updated"]
     },
     {
       name: "Staff Attendance 2026",

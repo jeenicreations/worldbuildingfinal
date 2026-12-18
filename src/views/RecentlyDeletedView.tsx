@@ -6,7 +6,7 @@ import { formatINR } from '../utils/format';
 
 interface RecentlyDeletedViewProps {
   items: RecentlyDeletedItem[];
-  onRestore: (deleteId: string) => void;
+  onRestore: (item: RecentlyDeletedItem) => void;
   onDeleteForever: (item: RecentlyDeletedItem) => void;
 }
 
@@ -26,10 +26,9 @@ export const RecentlyDeletedView: React.FC<RecentlyDeletedViewProps> = ({
             RECENTLY DELETED (RECOVERY VAULT)
           </h2>
           <p className="text-sm text-slate-600 mt-1">
-            Every password-deleted record (including Staff Personal Details &amp; Staff Attendance) is safely
-            held here. Click <strong>Restore</strong> to put it back on its exact original date and
-            recalculate all totals, or <strong>Delete Forever</strong> (requires admin password a second
-            time).
+            Every password-deleted record (including Staff Personal Details, Old Employees &amp; Staff
+            Attendance) is safely held here. Click <strong>Restore</strong> (password-verified) to put
+            it back on its exact original date and recalculate all totals, or <strong>Delete Forever</strong>.
           </p>
         </div>
       </div>
@@ -78,7 +77,7 @@ export const RecentlyDeletedView: React.FC<RecentlyDeletedViewProps> = ({
               <div className="flex items-center gap-2 shrink-0">
                 <button
                   type="button"
-                  onClick={() => onRestore(item.deleteId)}
+                  onClick={() => onRestore(item)}
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700 cursor-pointer"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />

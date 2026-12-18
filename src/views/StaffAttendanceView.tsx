@@ -1,13 +1,16 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   CalendarDays,
   Camera,
+  CheckCircle2,
   Clock,
+  Play,
   Plus,
   ScanFace,
   Search,
   Sparkles,
   Trash2,
+  UserCheck,
   UserMinus,
   Volume2,
   X,
@@ -40,7 +43,7 @@ import {
   getMonthMetaFromIso,
   getTodayIST2026,
 } from '../utils/calendar2026';
-import { formatEmployeeDisplayName, isEditorStaff } from '../utils/format';
+import { formatEmployeeDisplayName, isAttendanceRecordPresent, isEditorStaff } from '../utils/format';
 import {
   MotuPatluAnnouncement,
   buildMotuPatluAttendanceAnnouncement,
@@ -60,6 +63,7 @@ interface StaffAttendanceViewProps {
   accessRole?: AccessRole;
   yesterdayTopPerformer?: { name: string; amount: number } | null;
   onAddStaffToAttendance: (staffId: number) => { ok: boolean; error?: string };
+  onPopulateAllStaffToAttendance?: () => number;
   onCheckInCapture: (
     staffId: number,
     isoDate: string,
@@ -91,7 +95,7 @@ interface ZoomPhotoState {
 }
 
 function hasLiveCameraProof(rec?: AttendanceRecord): boolean {
-  return Boolean(rec && (rec.checkInPhoto || rec.checkOutPhoto) && rec.status === 'Present');
+  return isAttendanceRecordPresent(rec);
 }
 
 export const StaffAttendanceView: React.FC<StaffAttendanceViewProps> = ({
@@ -106,6 +110,7 @@ export const StaffAttendanceView: React.FC<StaffAttendanceViewProps> = ({
   accessRole = 'owner',
   yesterdayTopPerformer,
   onAddStaffToAttendance,
+  onPopulateAllStaffToAttendance,
   onCheckInCapture,
   onCheckOutCapture,
   onDeleteAttendanceMark,
@@ -129,6 +134,7 @@ export const StaffAttendanceView: React.FC<StaffAttendanceViewProps> = ({
   const [zoomPhoto, setZoomPhoto] = useState<ZoomPhotoState | null>(null);
   const [dropMessage, setDropMessage] = useState('');
   const [voiceAnnouncement, setVoiceAnnouncement] = useState<MotuPatluAnnouncement | null>(null);
+  const rosterContainerRef = useRef<HTMLDivElement | null>(null);
 
   const monthMeta = getMonthMetaFromIso(selectedDate);
   const dayInfo = getDayInfo2026(selectedDate);
@@ -241,34 +247,62 @@ export const StaffAttendanceView: React.FC<StaffAttendanceViewProps> = ({
         </div>
       </div>
 
-      {/* Dual Camera Mode Switcher Pill */}
-      <div className="glass-card rounded-2xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-center gap-2 p-1 rounded-xl glass-subcard w-full sm:w-fit">
-          <button
-            type="button"
-            onClick={() => setCameraModeTab('manual')}
-            className={`flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all cursor-pointer ${
-              cameraModeTab === 'manual'
-                ? 'bg-amber-600 text-white shadow-xs'
-                : 'text-slate-700 hover:bg-slate-200/70'
-            }`}
-          >
-            <Camera className="h-4 w-4" />
-            Manual Snap Mode
-          </button>
+      {/* Dual Camera Mode Switcher Pill + Owner Direct Start Button */}
+      <div className="glass-card rounded-2xl p-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-2 p-1 rounded-xl glass-subcard w-full sm:w-fit">
+            <button
+              type="button"
+              onClick={() => setCameraModeTab('manual')}
+              className={`flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all cursor-pointer ${
+                cameraModeTab === 'manual'
+                  ? 'bg-amber-600 text-white shadow-xs'
+                  : 'text-slate-700 hover:bg-slate-200/70'
+              }`}
+            >
+              <Camera className="h-4 w-4" />
+              Manual Snap Mode
+            </button>
 
-          <button
-            type="button"
-            onClick={() => setCameraModeTab('kiosk')}
-            className={`flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all cursor-pointer ${
-              cameraModeTab === 'kiosk'
-                ? 'bg-sky-700 text-white shadow-xs'
-                : 'text-slate-700 hover:bg-slate-200/70'
-            }`}
-          >
-            <ScanFace className="h-4 w-4" />
-            Auto Face-Scan Kiosk (CC Camera)
-          </button>
+            <button
+              type="button"
+              onClick={() => setCameraModeTab('kiosk')}
+              className={`flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all cursor-pointer ${
+                cameraModeTab === 'kiosk'
+                  ? 'bg-sky-700 text-white shadow-xs'
+                  : 'text-slate-700 hover:bg-slate-200/70'
+              }`}
+            >
+              <ScanFace className="h-4 w-4" />
+              Scan (CC Camera)
+            </button>
+          </div>
+
+          {accessRole === 'owner' && (
+            <button
+              type="button"
+              onClick={() => {
+                setCameraModeTab('manual');
+                const loadedCount = onPopulateAllStaffToAttendance
+                  ? onPopulateAllStaffToAttendance()
+                  : counts.total;
+                playSuccessChime();
+                setDropMessage(
+                  `Owner Attendance Ready — ${loadedCount} active staff profile(s) & live attendance roster loaded ✓`
+                );
+                window.setTimeout(() => {
+                  rosterContainerRef.current?.scrollIntoView({
+                    behavior: 'smooth',
+                    block: 'start',
+                  });
+                }, 60);
+              }}
+              className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 text-white text-xs sm:text-sm font-extrabold hover:bg-emerald-700 shadow-xs cursor-pointer"
+            >
+              <Play className="h-4 w-4 fill-current" />
+              Start (Load Staff &amp; Attendance)
+            </button>
+          )}
         </div>
 
         <button
@@ -384,7 +418,7 @@ export const StaffAttendanceView: React.FC<StaffAttendanceViewProps> = ({
           </div>
 
       {/* Attendance List */}
-      <div className="glass-card rounded-2xl overflow-hidden">
+      <div ref={rosterContainerRef} className="glass-card rounded-2xl overflow-hidden">
         {visibleRoster.length === 0 ? (
           <div className="p-12 text-center">
             <p className="text-[#0F172A] font-semibold">
@@ -467,13 +501,26 @@ export const StaffAttendanceView: React.FC<StaffAttendanceViewProps> = ({
                         <span className="px-2 py-0.5 rounded-md bg-rose-50 text-rose-800 border border-rose-200 font-semibold tabular-nums">
                           Absent: {mAbsent}
                         </span>
+                        <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 border border-slate-200 font-medium">
+                          {staff.jobRole || 'Staff'} &bull; {staff.villageCity || 'Ongole'}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => onOpenStaffProfile(staff.id)}
+                          className="text-sky-700 hover:underline font-bold cursor-pointer"
+                        >
+                          View Full HR Details
+                        </button>
                       </div>
                     </div>
 
-                    {/* Middle: Side-by-Side Check-In & Check-Out Photos */}
-                    {(record?.checkInPhoto || record?.checkOutPhoto) && (
-                      <div className="flex items-center gap-3 shrink-0">
-                        {record.checkInPhoto && (
+                    {/* Middle: Side-by-Side Check-In & Check-Out Photos or Owner Direct Logs */}
+                    {(record?.checkInPhoto ||
+                      record?.checkOutPhoto ||
+                      record?.checkInMethod === 'Owner Direct' ||
+                      record?.checkOutMethod === 'Owner Direct') && (
+                      <div className="flex flex-wrap items-center gap-3 shrink-0">
+                        {record.checkInPhoto ? (
                           <button
                             type="button"
                             onClick={() =>
@@ -512,9 +559,24 @@ export const StaffAttendanceView: React.FC<StaffAttendanceViewProps> = ({
                               </div>
                             </div>
                           </button>
-                        )}
+                        ) : record.checkInMethod === 'Owner Direct' ? (
+                          <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-left">
+                            <CheckCircle2 className="h-5 w-5 text-emerald-700 shrink-0" />
+                            <div>
+                              <div className="text-[10px] font-bold uppercase text-emerald-800">
+                                Check-In
+                              </div>
+                              <div className="text-xs font-bold text-[#0F172A] tabular-nums">
+                                {record.checkInTime || '—'}
+                              </div>
+                              <div className="text-[9px] text-emerald-700 font-semibold">
+                                Owner Direct
+                              </div>
+                            </div>
+                          </div>
+                        ) : null}
 
-                        {record.checkOutPhoto && (
+                        {record.checkOutPhoto ? (
                           <button
                             type="button"
                             onClick={() =>
@@ -555,11 +617,26 @@ export const StaffAttendanceView: React.FC<StaffAttendanceViewProps> = ({
                               </div>
                             </div>
                           </button>
-                        )}
+                        ) : record.checkOutMethod === 'Owner Direct' ? (
+                          <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-sky-50 border border-sky-200 text-left">
+                            <CheckCircle2 className="h-5 w-5 text-sky-700 shrink-0" />
+                            <div>
+                              <div className="text-[10px] font-bold uppercase text-sky-800">
+                                Check-Out
+                              </div>
+                              <div className="text-xs font-bold text-[#0F172A] tabular-nums">
+                                {record.checkOutTime || '—'}
+                              </div>
+                              <div className="text-[9px] text-sky-700 font-semibold">
+                                Owner Direct
+                              </div>
+                            </div>
+                          </div>
+                        ) : null}
                       </div>
                     )}
 
-                    {/* Right: Strict Live Camera Buttons ONLY (Disabled for Resigned / Old Employees) */}
+                    {/* Right: Owner Direct Controls + Camera Buttons (Disabled for Resigned / Old Employees) */}
                     <div className="flex flex-wrap items-center gap-2">
                       {isResignedArchived(staff) ? (
                         <span className="px-3 py-1.5 rounded-xl text-xs font-bold bg-rose-50 text-rose-800 border border-rose-200">
@@ -567,6 +644,50 @@ export const StaffAttendanceView: React.FC<StaffAttendanceViewProps> = ({
                         </span>
                       ) : (
                         <>
+                          {accessRole === 'owner' && (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  playSuccessChime();
+                                  onCheckInCapture(
+                                    staff.id,
+                                    selectedDate,
+                                    record?.checkInPhoto || '',
+                                    new Date(),
+                                    'Owner Direct'
+                                  );
+                                  setDropMessage(
+                                    `Marked Present (Owner Direct) for ID #${staff.id} ${staff.fullName} ✓`
+                                  );
+                                }}
+                                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700 cursor-pointer"
+                              >
+                                <UserCheck className="h-3.5 w-3.5" />
+                                {isPresentToday ? 'Update Check-In' : 'Mark Present'}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  playSuccessChime();
+                                  onCheckOutCapture(
+                                    staff.id,
+                                    selectedDate,
+                                    record?.checkOutPhoto || '',
+                                    new Date(),
+                                    'Owner Direct'
+                                  );
+                                  setDropMessage(
+                                    `Logged Check-Out (Owner Direct) for ID #${staff.id} ${staff.fullName} ✓`
+                                  );
+                                }}
+                                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-indigo-600 text-white hover:bg-indigo-700 cursor-pointer"
+                              >
+                                <Clock className="h-3.5 w-3.5" />
+                                Log Check-Out
+                              </button>
+                            </>
+                          )}
                           <button
                             type="button"
                             onClick={() => setCameraTarget({ staff, mode: 'check-in' })}

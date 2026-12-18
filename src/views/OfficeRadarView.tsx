@@ -19,6 +19,7 @@ import {
   StaffProfile,
 } from '../types';
 import { getISTHourMinute, getTodayIST2026 } from '../utils/calendar2026';
+import { isAttendanceRecordPresent } from '../utils/format';
 import { isOfficeGeofenceConfigured } from '../utils/gps';
 
 interface OfficeRadarViewProps {
@@ -71,8 +72,12 @@ export const OfficeRadarView: React.FC<OfficeRadarViewProps> = ({
       const key = String(staff.id);
       const record = dailyAttendance[key]?.[todayIst];
       const radar = staffLiveRadar[key];
-      const checkedIn = Boolean(record?.checkInPhoto && !record?.checkOutPhoto && record?.status === 'Present');
-      const checkedOut = Boolean(record?.checkOutPhoto);
+      const checkedIn = Boolean(
+        isAttendanceRecordPresent(record) &&
+          !record?.checkOutTime &&
+          !record?.checkOutPhoto
+      );
+      const checkedOut = Boolean(record?.checkOutPhoto || record?.checkOutTime);
 
       let zone: RadarZone = 'outside';
       if (radar?.onBreak || (checkedIn && isLunchWindow && !checkedOut)) {

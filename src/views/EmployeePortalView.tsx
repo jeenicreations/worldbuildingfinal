@@ -11,6 +11,7 @@ import {
   FileText,
   Film,
   Gift,
+  Lock,
   MapPin,
   RefreshCw,
   ShieldAlert,
@@ -31,9 +32,11 @@ import {
   AttendanceRecord,
   DbSyncStatus,
   EarningsEmployee,
+  EditorDailyVideoDetail,
   EditorProfile,
   OldEmployeeRecord,
   SalaryPayout,
+  SpecialUnder20VideoType,
   StaffLiveRadarStatus,
   StaffProfile,
 } from '../types';
@@ -45,7 +48,7 @@ import {
   getTodayIST2026,
   MONTHS_2026,
 } from '../utils/calendar2026';
-import { formatEmployeeDisplayName, formatINR, isEditorStaff } from '../utils/format';
+import { formatEmployeeDisplayName, formatINR, isAttendanceRecordPresent, isEditorStaff } from '../utils/format';
 import {
   getCurrentPositionPromise,
   isOfficeGeofenceConfigured,
@@ -72,6 +75,7 @@ interface EmployeePortalViewProps {
   dailyEarnings: Record<string, Record<string, number>>;
   dailyIncentives: Record<string, Record<string, number>>;
   dailyVideos: Record<string, Record<string, number>>;
+  dailyVideoDetails: Record<string, Record<string, EditorDailyVideoDetail>>;
   dailyAttendance: Record<string, Record<string, AttendanceRecord>>;
   salaryPayouts: SalaryPayout[];
   oldEmployees: OldEmployeeRecord[];
@@ -100,6 +104,17 @@ interface EmployeePortalViewProps {
   ) => void;
   onRecordGpsPing: (staffId: number, gps: AttendanceGpsPing) => void;
   onToggleBreak: (staffId: number, onBreak: boolean) => void;
+  onSaveEditorVideoBreakdown: (
+    target: { editorId?: string; staffId?: number },
+    isoDate: string,
+    input: {
+      visual: number;
+      strong: number;
+      modelVisual: number;
+      specialType?: SpecialUnder20VideoType;
+      specialNote?: string;
+    }
+  ) => void;
 }
 
 function addOneMonthIso2026(isoDate: string): string {
@@ -121,6 +136,7 @@ export const EmployeePortalView: React.FC<EmployeePortalViewProps> = ({
   dailyEarnings,
   dailyIncentives,
   dailyVideos,
+  dailyVideoDetails,
   dailyAttendance,
   salaryPayouts,
   oldEmployees,
@@ -135,6 +151,7 @@ export const EmployeePortalView: React.FC<EmployeePortalViewProps> = ({
   onCheckOutCapture,
   onRecordGpsPing,
   onToggleBreak,
+  onSaveEditorVideoBreakdown,
 }) => {
   const todayIst = getTodayIST2026();
   const todayInfo = getDayInfo2026(todayIst);
@@ -296,9 +313,7 @@ export const EmployeePortalView: React.FC<EmployeePortalViewProps> = ({
   }, [staff, linkedEditor, linkedEarningsEmp]);
 
   const todayRecord = staff ? dailyAttendance[String(staff.id)]?.[todayIst] : undefined;
-  const isPresentToday = Boolean(
-    todayRecord && (todayRecord.checkInPhoto || todayRecord.checkOutPhoto) && todayRecord.status === 'Present'
-  );
+  const isPresentToday = isAttendanceRecordPresent(todayRecord);
   const myRadar = staff ? staffLiveRadar[String(staff.id)] : undefined;
 
   // Auto-launch full-screen Front Camera when ?emp=... opens (blocked if Resigned)
@@ -316,32 +331,114 @@ export const EmployeePortalView: React.FC<EmployeePortalViewProps> = ({
     setCameraMode(nextMode);
   }, [staff, todayRecord]);
 
-  // Editor Video Metrics
+  // Editor Video Metrics (including 3-category breakdown + under-20 special tag)
+  const storedTodayVideoDetail = useMemo<EditorDailyVideoDetail | undefined>(() => {
+    if (!linkedEditor) return undefined;
+    return dailyVideoDetails?.[linkedEditor.id]?.[todayIst];
+  }, [linkedEditor, dailyVideoDetails, todayIst]);
+
+  const [videoForm, setVideoForm] = useState<{
+    visual: string;
+    strong: string;
+    modelVisual: string;
+    specialType: SpecialUnder20VideoType;
+    specialNote: string;
+  }>(() => ({
+    visual: storedTodayVideoDetail?.visual ? String(storedTodayVideoDetail.visual) : '',
+    strong: storedTodayVideoDetail?.strong ? String(storedTodayVideoDetail.strong) : '',
+    modelVisual: storedTodayVideoDetail?.modelVisual ? String(storedTodayVideoDetail.modelVisual) : '',
+    specialType: storedTodayVideoDetail?.specialType || '',
+    specialNote: storedTodayVideoDetail?.specialNote || '',
+  }));
+
+  useEffect(() => {
+    if (!storedTodayVideoDetail) return;
+    setVideoForm({
+      visual: storedTodayVideoDetail.visual > 0 ? String(storedTodayVideoDetail.visual) : '',
+      strong: storedTodayVideoDetail.strong > 0 ? String(storedTodayVideoDetail.strong) : '',
+      modelVisual:
+        storedTodayVideoDetail.modelVisual > 0 ? String(storedTodayVideoDetail.modelVisual) : '',
+      specialType: storedTodayVideoDetail.specialType || '',
+      specialNote: storedTodayVideoDetail.specialNote || '',
+    });
+  }, [storedTodayVideoDetail?.updatedAt]);
+
+  const handleVideoFieldChange = (
+    patch: Partial<{
+      visual: string;
+      strong: string;
+      modelVisual: string;
+      specialType: SpecialUnder20VideoType;
+      specialNote: string;
+    }>
+  ) => {
+    if (!staff) return;
+    const next = { ...videoForm, ...patch };
+    setVideoForm(next);
+    const visualNum = Math.max(0, parseInt(next.visual.replace(/\D/g, ''), 10) || 0);
+    const strongNum = Math.max(0, parseInt(next.strong.replace(/\D/g, ''), 10) || 0);
+    const modelVisualNum = Math.max(0, parseInt(next.modelVisual.replace(/\D/g, ''), 10) || 0);
+    onSaveEditorVideoBreakdown(
+      { editorId: linkedEditor?.id, staffId: staff.id },
+      todayIst,
+      {
+        visual: visualNum,
+        strong: strongNum,
+        modelVisual: modelVisualNum,
+        specialType: next.specialType,
+        specialNote: next.specialNote,
+      }
+    );
+  };
+
+  const todayFormTotal =
+    (Math.max(0, parseInt(videoForm.visual.replace(/\D/g, ''), 10) || 0) +
+      Math.max(0, parseInt(videoForm.strong.replace(/\D/g, ''), 10) || 0) +
+      Math.max(0, parseInt(videoForm.modelVisual.replace(/\D/g, ''), 10) || 0)) ||
+    (linkedEditor ? Number(dailyVideos[linkedEditor.id]?.[todayIst]) || 0 : 0);
+
   const videoStats = useMemo(() => {
     if (!linkedEditor) {
-      return { today: 0, month: 0, year: 0, recentLogs: [] as { date: string; count: number }[] };
+      return {
+        today: 0,
+        month: 0,
+        year: 0,
+        recentLogs: [] as {
+          date: string;
+          count: number;
+          detail?: EditorDailyVideoDetail;
+        }[],
+      };
     }
     const map = dailyVideos[linkedEditor.id] || {};
+    const detailMap = dailyVideoDetails?.[linkedEditor.id] || {};
+    const allDates = new Set([...Object.keys(map), ...Object.keys(detailMap)]);
     let month = 0;
     let year = 0;
-    const recentLogs: { date: string; count: number }[] = [];
-    for (const [dt, val] of Object.entries(map)) {
-      const count = Number(val) || 0;
-      if (count <= 0) continue;
+    const recentLogs: {
+      date: string;
+      count: number;
+      detail?: EditorDailyVideoDetail;
+    }[] = [];
+    for (const dt of allDates) {
+      const detail = detailMap[dt];
+      const count = detail?.total ?? Number(map[dt]) ?? 0;
+      if (count <= 0 && !detail?.specialType && !detail?.specialNote) continue;
       year += count;
       if (dt.startsWith(selectedMonthKey)) {
         month += count;
-        recentLogs.push({ date: dt, count });
+        recentLogs.push({ date: dt, count, detail });
       }
     }
     recentLogs.sort((a, b) => b.date.localeCompare(a.date));
+    const todaySaved = detailMap[todayIst]?.total ?? (Number(map[todayIst]) || 0);
     return {
-      today: Number(map[todayIst]) || 0,
+      today: todaySaved,
       month,
       year,
       recentLogs,
     };
-  }, [linkedEditor, dailyVideos, selectedMonthKey, todayIst]);
+  }, [linkedEditor, dailyVideos, dailyVideoDetails, selectedMonthKey, todayIst]);
 
   // Dual Earnings View: (1) Current Calendar Month Total + (2) Salary-to-Salary Cycle Total (Mid-Month Gap)
   const financialStats = useMemo(() => {
@@ -447,7 +544,7 @@ export const EmployeePortalView: React.FC<EmployeePortalViewProps> = ({
     let totalMinutes = 0;
     for (const [dt, rec] of Object.entries(map)) {
       if (!dt.startsWith(selectedMonthKey)) continue;
-      if (rec.status === 'Present' && (rec.checkInPhoto || rec.checkOutPhoto)) {
+      if (isAttendanceRecordPresent(rec)) {
         presentDays += 1;
         if (rec.checkInTimestamp && rec.checkOutTimestamp) {
           const mins = Math.max(
@@ -903,14 +1000,198 @@ export const EmployeePortalView: React.FC<EmployeePortalViewProps> = ({
         {isEditorRole ? (
           /* EDITORS-ONLY VIEW */
           <div className="space-y-4">
+            {/* Post-Attendance Daily Video Logger (ONLY unlocked after Present today) */}
+            {!isPresentToday ? (
+              <div className="glass-card rounded-3xl p-5 border border-slate-200 bg-slate-50/80 flex items-start gap-3">
+                <div className="h-10 w-10 rounded-xl bg-slate-200 text-slate-700 flex items-center justify-center shrink-0">
+                  <Lock className="h-5 w-5" />
+                </div>
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="font-display text-sm sm:text-base font-extrabold text-[#0F172A]">
+                      Today&rsquo;s Edited Videos Log
+                    </h3>
+                    <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-violet-100 text-violet-800 border border-violet-200">
+                      Daily Target: Minimum 20 Videos
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-600 leading-relaxed">
+                    Unlocks automatically immediately after you complete today&rsquo;s Front-Camera
+                    Face-Scan attendance (<strong>Present</strong>).
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <div className="glass-card rounded-3xl p-5 border border-violet-200 bg-white space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="font-display text-base sm:text-lg font-extrabold text-[#0F172A] flex items-center gap-2">
+                      <Film className="h-5 w-5 text-violet-700" />
+                      Today&rsquo;s Edited Videos Log ({todayInfo.readableDate})
+                    </h3>
+                    <p className="text-xs text-slate-600 mt-0.5">
+                      Auto-saves immediately to Cloud Sync &amp; Editors Videos 2026.
+                    </p>
+                  </div>
+                  <span
+                    className={`px-3 py-1 rounded-full text-xs font-extrabold border ${
+                      todayFormTotal >= 20
+                        ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
+                        : 'bg-amber-50 text-amber-800 border-amber-300'
+                    }`}
+                  >
+                    Daily Target: Minimum 20 Videos
+                  </span>
+                </div>
+
+                {/* 3 Video Categories */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="p-3.5 rounded-2xl bg-violet-50/70 border border-violet-200 space-y-1.5">
+                    <label
+                      htmlFor="editor-visual-videos"
+                      className="block text-[11px] font-extrabold uppercase tracking-wider text-violet-900"
+                    >
+                      1. Visual Videos
+                    </label>
+                    <input
+                      id="editor-visual-videos"
+                      type="number"
+                      inputMode="numeric"
+                      min={0}
+                      step={1}
+                      value={videoForm.visual}
+                      onChange={(e) =>
+                        handleVideoFieldChange({ visual: e.target.value.replace(/\D/g, '') })
+                      }
+                      placeholder="0"
+                      className="glass-input w-full px-3.5 py-2.5 rounded-xl text-base font-extrabold text-[#0F172A] tabular-nums bg-white"
+                    />
+                  </div>
+
+                  <div className="p-3.5 rounded-2xl bg-sky-50/70 border border-sky-200 space-y-1.5">
+                    <label
+                      htmlFor="editor-strong-videos"
+                      className="block text-[11px] font-extrabold uppercase tracking-wider text-sky-900"
+                    >
+                      2. Strong Videos
+                    </label>
+                    <input
+                      id="editor-strong-videos"
+                      type="number"
+                      inputMode="numeric"
+                      min={0}
+                      step={1}
+                      value={videoForm.strong}
+                      onChange={(e) =>
+                        handleVideoFieldChange({ strong: e.target.value.replace(/\D/g, '') })
+                      }
+                      placeholder="0"
+                      className="glass-input w-full px-3.5 py-2.5 rounded-xl text-base font-extrabold text-[#0F172A] tabular-nums bg-white"
+                    />
+                  </div>
+
+                  <div className="p-3.5 rounded-2xl bg-emerald-50/70 border border-emerald-200 space-y-1.5">
+                    <label
+                      htmlFor="editor-model-visual-videos"
+                      className="block text-[11px] font-extrabold uppercase tracking-wider text-emerald-900"
+                    >
+                      3. Model + Visual Videos
+                    </label>
+                    <input
+                      id="editor-model-visual-videos"
+                      type="number"
+                      inputMode="numeric"
+                      min={0}
+                      step={1}
+                      value={videoForm.modelVisual}
+                      onChange={(e) =>
+                        handleVideoFieldChange({ modelVisual: e.target.value.replace(/\D/g, '') })
+                      }
+                      placeholder="0"
+                      className="glass-input w-full px-3.5 py-2.5 rounded-xl text-base font-extrabold text-[#0F172A] tabular-nums bg-white"
+                    />
+                  </div>
+                </div>
+
+                {/* Auto-Calculated Today's Total + Under-20 Special Video Type */}
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
+                  <div
+                    className={`lg:col-span-4 p-4 rounded-2xl border ${
+                      todayFormTotal >= 20
+                        ? 'bg-emerald-50 border-emerald-300'
+                        : 'bg-slate-50 border-slate-200'
+                    }`}
+                  >
+                    <div className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                      Today&rsquo;s Total Videos
+                    </div>
+                    <div className="text-3xl font-extrabold text-[#0F172A] tabular-nums mt-0.5">
+                      {todayFormTotal}
+                    </div>
+                    <div className="text-[11px] font-semibold text-slate-600 mt-1">
+                      {todayFormTotal >= 20
+                        ? 'Daily minimum target (20+) achieved ✓'
+                        : `${Math.max(0, 20 - todayFormTotal)} more needed for 20 target`}
+                    </div>
+                  </div>
+
+                  {todayFormTotal < 20 && (
+                    <div className="lg:col-span-8 p-4 rounded-2xl bg-amber-50/90 border border-amber-200 space-y-2.5">
+                      <div className="text-xs font-extrabold text-amber-950">
+                        Special / Long Video Type (Why under 20?)
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        {(
+                          ['Death Video', 'Marriage Video', 'Invitation Video', 'Other'] as const
+                        ).map((opt) => {
+                          const selected = videoForm.specialType === opt;
+                          return (
+                            <button
+                              key={opt}
+                              type="button"
+                              onClick={() =>
+                                handleVideoFieldChange({
+                                  specialType: selected ? '' : opt,
+                                  specialNote: opt === 'Other' ? videoForm.specialNote : '',
+                                })
+                              }
+                              className={`px-3 py-1.5 rounded-xl text-xs font-bold border cursor-pointer transition-colors ${
+                                selected
+                                  ? 'bg-[#0F172A] text-white border-[#0F172A]'
+                                  : 'bg-white text-slate-800 border-amber-300 hover:bg-amber-100'
+                              }`}
+                            >
+                              {opt}
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      {videoForm.specialType === 'Other' && (
+                        <input
+                          type="text"
+                          value={videoForm.specialNote}
+                          onChange={(e) =>
+                            handleVideoFieldChange({ specialNote: e.target.value })
+                          }
+                          placeholder="Enter custom reason / long video note..."
+                          className="glass-input w-full px-3.5 py-2 rounded-xl text-xs font-semibold bg-white"
+                        />
+                      )}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
               <div className="glass-card rounded-2xl p-4 bg-violet-50/80 border border-violet-200">
                 <div className="text-[11px] font-bold uppercase tracking-wider text-violet-700 flex items-center gap-1.5">
                   <Film className="h-3.5 w-3.5" />
-                  Videos Done Today ({todayIst})
+                  Today&rsquo;s Total Videos ({todayIst})
                 </div>
                 <div className="text-3xl font-extrabold text-[#0F172A] tabular-nums mt-1">
-                  {videoStats.today}
+                  {todayFormTotal || videoStats.today}
                 </div>
               </div>
 
@@ -949,9 +1230,23 @@ export const EmployeePortalView: React.FC<EmployeePortalViewProps> = ({
                   {videoStats.recentLogs.map((row) => (
                     <div
                       key={row.date}
-                      className="px-4 py-2.5 flex items-center justify-between text-xs"
+                      className="px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs"
                     >
-                      <span className="font-semibold text-slate-700 tabular-nums">{row.date}</span>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-semibold text-slate-700 tabular-nums">{row.date}</span>
+                        {row.detail && (
+                          <span className="text-[11px] text-slate-600 tabular-nums">
+                            (Visual: {row.detail.visual} &bull; Strong: {row.detail.strong} &bull; Model+Visual: {row.detail.modelVisual})
+                          </span>
+                        )}
+                        {row.detail?.specialType && row.count < 20 && (
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-300">
+                            {row.detail.specialType === 'Other' && row.detail.specialNote
+                              ? `Other: ${row.detail.specialNote}`
+                              : row.detail.specialType}
+                          </span>
+                        )}
+                      </div>
                       <span className="font-extrabold text-violet-700 tabular-nums">
                         {row.count} {row.count === 1 ? 'Video' : 'Videos'}
                       </span>

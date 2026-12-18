@@ -271,10 +271,10 @@ export const GoogleSheetsSettingsView: React.FC<GoogleSheetsSettingsViewProps> =
             </div>
             <div>
               <h3 className="font-display font-bold text-[#0F172A] text-sm sm:text-base">
-                Dual-Branch GPS Geofencing Settings (Owner Password Locked)
+                Dual-Branch GPS Geofencing Settings (Password Protected)
               </h3>
               <p className="text-xs text-slate-600">
-                Staff can drop Face-Match attendance when physically inside Branch 1 OR Branch 2. Changes require Owner Password (<code className="font-bold">nbk</code> / <code className="font-bold">369</code>) to save.
+                Staff can drop Face-Match attendance when physically inside Branch 1 OR Branch 2. Saving changes requires password verification.
               </p>
             </div>
           </div>
@@ -297,7 +297,7 @@ export const GoogleSheetsSettingsView: React.FC<GoogleSheetsSettingsViewProps> =
                   setGpsLng(pos.lng.toFixed(6));
                   setFeedback({
                     ok: true,
-                    text: `Branch 1 GPS coordinates staged (${pos.lat.toFixed(6)}, ${pos.lng.toFixed(6)}). Click "Save Dual-Branch GPS Settings" and enter Owner Password to apply.`,
+                    text: `Branch 1 GPS coordinates staged (${pos.lat.toFixed(6)}, ${pos.lng.toFixed(6)}). Click "Save Dual-Branch GPS Settings" and enter password to apply.`,
                   });
                 } catch (err) {
                   setFeedback({
@@ -387,7 +387,7 @@ export const GoogleSheetsSettingsView: React.FC<GoogleSheetsSettingsViewProps> =
                   setBranch2Lng(pos.lng.toFixed(6));
                   setFeedback({
                     ok: true,
-                    text: `Branch 2 GPS coordinates staged (${pos.lat.toFixed(6)}, ${pos.lng.toFixed(6)}). Click "Save Dual-Branch GPS Settings" and enter Owner Password to apply.`,
+                    text: `Branch 2 GPS coordinates staged (${pos.lat.toFixed(6)}, ${pos.lng.toFixed(6)}). Click "Save Dual-Branch GPS Settings" and enter password to apply.`,
                   });
                 } catch (err) {
                   setFeedback({
@@ -544,10 +544,10 @@ export const GoogleSheetsSettingsView: React.FC<GoogleSheetsSettingsViewProps> =
           <div className="bg-white rounded-3xl max-w-sm w-full p-6 border border-slate-200 shadow-2xl space-y-4">
             <div>
               <h4 className="font-display font-bold text-base text-[#0F172A]">
-                Owner Password Required to Save GPS
+                Password Verification Required
               </h4>
               <p className="text-xs text-slate-600 mt-1">
-                Enter Owner Password (<code className="font-bold">nbk</code> or <code className="font-bold">369</code>) to commit these Dual-Branch GPS changes to Cloud Sync.
+                Enter Password to commit these Dual-Branch GPS changes to Cloud Sync.
               </p>
             </div>
             <form
@@ -555,7 +555,7 @@ export const GoogleSheetsSettingsView: React.FC<GoogleSheetsSettingsViewProps> =
                 e.preventDefault();
                 if (!isOwnerAccessPassword(gpsPasswordInput)) {
                   playAlertTone();
-                  setGpsPasswordError('Incorrect Owner Password. GPS settings not saved.');
+                  setGpsPasswordError('Incorrect Password. Access Denied.');
                   return;
                 }
                 playSuccessChime();
@@ -614,7 +614,7 @@ export const GoogleSheetsSettingsView: React.FC<GoogleSheetsSettingsViewProps> =
                   setGpsPasswordInput(e.target.value);
                   setGpsPasswordError('');
                 }}
-                placeholder="Enter Owner Password..."
+                placeholder="Enter Password"
                 className="glass-input w-full px-3.5 py-2.5 rounded-xl text-sm font-bold text-center"
               />
               {gpsPasswordError && (

@@ -39,3 +39,19 @@ export function isEditorStaff(staff?: { nickname?: string; jobRole?: string } | 
   const hay = `${staff.nickname || ''} ${staff.jobRole || ''}`.toLowerCase();
   return hay.includes('editor') || hay.includes('editing');
 }
+
+export function isAttendanceRecordPresent(rec?: {
+  status?: string;
+  checkInPhoto?: string;
+  checkOutPhoto?: string;
+  checkInMethod?: string;
+  checkOutMethod?: string;
+}): boolean {
+  if (!rec || rec.status !== 'Present') return false;
+  return Boolean(
+    rec.checkInPhoto ||
+      rec.checkOutPhoto ||
+      rec.checkInMethod === 'Owner Direct' ||
+      rec.checkOutMethod === 'Owner Direct'
+  );
+}

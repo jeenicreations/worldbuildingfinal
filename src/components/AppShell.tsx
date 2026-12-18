@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import {
   Archive,
+  ArrowLeft,
   CalendarCheck,
   CheckCircle2,
   CloudOff,
@@ -29,6 +30,8 @@ import { isSoundEnabled, setSoundEnabled } from '../utils/sound';
 interface AppShellProps {
   activeSection: NavSection;
   onSelectSection: (section: NavSection) => void;
+  canGoBack?: boolean;
+  onBack?: () => void;
   accessRole: AccessRole;
   onLockOut: () => void;
   syncStatus: SyncStatus;
@@ -136,6 +139,8 @@ const NAV_ITEMS: NavItemConfig[] = [
 export const AppShell: React.FC<AppShellProps> = ({
   activeSection,
   onSelectSection,
+  canGoBack = false,
+  onBack,
   accessRole,
   onLockOut,
   syncStatus,
@@ -170,7 +175,19 @@ export const AppShell: React.FC<AppShellProps> = ({
       {/* Crisp White Sticky Header */}
       <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200 shadow-xs">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+            {canGoBack && onBack && (
+              <button
+                type="button"
+                onClick={onBack}
+                aria-label="Go Back"
+                className="inline-flex items-center gap-1 px-2.5 sm:px-3 h-10 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-xs sm:text-sm font-extrabold text-[#0F172A] shrink-0 cursor-pointer shadow-2xs transition-all"
+              >
+                <ArrowLeft className="h-4 w-4" />
+                <span>Back</span>
+              </button>
+            )}
+
             {/* Hamburger Menu Icon (☰ — three parallel horizontal lines) */}
             <button
               type="button"

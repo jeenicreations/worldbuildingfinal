@@ -59,7 +59,14 @@ export function downloadDailyPdfReport(
   let absentCount = 0;
   for (const { entry } of visibleAttendance) {
     const rec = store.dailyAttendance[String(entry.staffId)]?.[isoDate];
-    if (rec && (rec.checkInPhoto || rec.checkOutPhoto) && rec.status === 'Present') {
+    if (
+      rec &&
+      (rec.checkInPhoto ||
+        rec.checkOutPhoto ||
+        rec.checkInMethod === 'Owner Direct' ||
+        rec.checkOutMethod === 'Owner Direct') &&
+      rec.status === 'Present'
+    ) {
       presentCount += 1;
     } else {
       absentCount += 1;
@@ -215,8 +222,8 @@ export function downloadDailyPdfReport(
 
   const sectionBRows = visibleAttendance.map(({ entry, staff }) => {
     const rec = store.dailyAttendance[String(entry.staffId)]?.[isoDate];
-    const hasIn = Boolean(rec?.checkInPhoto);
-    const hasOut = Boolean(rec?.checkOutPhoto);
+    const hasIn = Boolean(rec?.checkInPhoto || rec?.checkInMethod === 'Owner Direct');
+    const hasOut = Boolean(rec?.checkOutPhoto || rec?.checkOutMethod === 'Owner Direct');
     const isPresent = Boolean((hasIn || hasOut) && rec?.status === 'Present');
     const inTag = rec?.checkInMethod ? ` (${rec.checkInMethod})` : '';
     const outTag = rec?.checkOutMethod ? ` (${rec.checkOutMethod})` : '';

@@ -251,7 +251,7 @@ export const AdminAccessGate: React.FC<AdminAccessGateProps> = ({
       return;
     }
     playAlertTone();
-    setError('Incorrect Access Password. Please enter valid credentials or use Manager Face-Scan.');
+    setError('Incorrect Password. Access Denied.');
   };
 
   return (
@@ -279,7 +279,7 @@ export const AdminAccessGate: React.FC<AdminAccessGateProps> = ({
           <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center gap-2.5 text-xs text-slate-700">
             <Sparkles className="h-4 w-4 text-amber-600 shrink-0" />
             <span>
-              Protected by Three-Tier Access Control. Enter Owner / Vault password below, or use{' '}
+              Protected System Access. Enter password below, or use{' '}
               <strong>Manager Face-Scan Login</strong> (Staff IDs #5 &amp; #17).
             </span>
           </div>
@@ -289,7 +289,7 @@ export const AdminAccessGate: React.FC<AdminAccessGateProps> = ({
               htmlFor="access-password-input"
               className="block text-xs font-bold text-[#0F172A] uppercase tracking-wider mb-2"
             >
-              Enter Access Password
+              Password
             </label>
             <div className="relative">
               <KeyRound className="h-4 w-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -300,7 +300,7 @@ export const AdminAccessGate: React.FC<AdminAccessGateProps> = ({
                 autoComplete="off"
                 value={password}
                 onChange={(e) => handleChange(e.target.value)}
-                placeholder="Enter Access Password..."
+                placeholder="Enter Password"
                 className="glass-input w-full pl-10 pr-4 py-3 rounded-2xl text-base font-display font-bold tracking-widest text-center"
               />
             </div>
@@ -375,8 +375,8 @@ export const AdminAccessGate: React.FC<AdminAccessGateProps> = ({
                 </h3>
                 <p className="text-xs text-rose-900 leading-relaxed">
                   Manager Face-Scan strictly allows active Staff ID #5 or Staff ID #17 with an
-                  uploaded HR Face Photo. Please log in with Owner Password (`nbk` or `369`) to
-                  enroll or sync Staff #5 / #17 first.
+                  uploaded HR Face Photo. Please log in with an Owner password to enroll or sync
+                  Staff #5 / #17 first.
                 </p>
                 <button
                   type="button"

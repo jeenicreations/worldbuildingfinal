@@ -39,7 +39,7 @@ export const PasswordModal: React.FC<PasswordModalProps> = ({
     e.preventDefault();
     if (!ADMIN_DELETE_CODES.includes(password.trim())) {
       playAlertTone();
-      setError('Incorrect Password. Data remains untouched.');
+      setError('Incorrect Password. Access Denied.');
       return;
     }
     setError('');
@@ -82,7 +82,7 @@ export const PasswordModal: React.FC<PasswordModalProps> = ({
 
           <div>
             <label className="block text-xs font-bold text-slate-800 uppercase tracking-wider mb-1.5">
-              Owner Password (nbk / 369) or Security Password
+              Security Password
             </label>
             <input
               type="password"
@@ -92,7 +92,7 @@ export const PasswordModal: React.FC<PasswordModalProps> = ({
                 setPassword(e.target.value);
                 if (error) setError('');
               }}
-              placeholder="Enter owner or security password..."
+              placeholder="Enter Password"
               className="glass-input w-full px-3.5 py-2.5 rounded-xl text-sm tabular-nums"
             />
             {error && (

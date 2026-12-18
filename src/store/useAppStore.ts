@@ -9,10 +9,12 @@ import {
   AttendanceStatus,
   DbSyncStatus,
   EarningsEmployee,
+  EditorDailyVideoDetail,
   EditorProfile,
   OldEmployeeRecord,
   RecentlyDeletedItem,
   SalaryPayout,
+  SpecialUnder20VideoType,
   StaffLiveRadarStatus,
   StaffProfile,
   SyncStatus,
@@ -56,7 +58,7 @@ import {
 export const STORAGE_KEY = 'wb_payments_2026_v2';
 const LEGACY_STORAGE_KEY = 'wb_payments_2026_v1';
 export const OWNER_ACCESS_CODES = ['nbk', '369'] as const;
-export const ADMIN_DELETE_PASSWORD = '7989736006';
+export const ADMIN_DELETE_PASSWORD = '7989736606';
 export const ADMIN_DELETE_CODES = ['nbk', '369', ADMIN_DELETE_PASSWORD];
 
 const DEFAULT_STORE: AppDataStore = {
@@ -70,6 +72,7 @@ const DEFAULT_STORE: AppDataStore = {
   editorsRoster: [],
   dailyVideos: {},
   dailyVideosUpdatedAt: {},
+  dailyVideoDetails: {},
   attendanceRoster: [],
   dailyAttendance: {},
   staffLiveRadar: {},
@@ -125,6 +128,10 @@ function loadInitialStore(): AppDataStore {
       dailyVideosUpdatedAt:
         parsed.dailyVideosUpdatedAt && typeof parsed.dailyVideosUpdatedAt === 'object'
           ? parsed.dailyVideosUpdatedAt
+          : {},
+      dailyVideoDetails:
+        parsed.dailyVideoDetails && typeof parsed.dailyVideoDetails === 'object'
+          ? parsed.dailyVideoDetails
           : {},
       attendanceRoster: Array.isArray(parsed.attendanceRoster) ? parsed.attendanceRoster : [],
       dailyAttendance: normalizeDailyAttendanceMap(parsed.dailyAttendance),
@@ -231,6 +238,7 @@ function getDomainFingerprint(s: AppDataStore): string {
     dailyIncentives: s.dailyIncentives,
     editorsRoster: s.editorsRoster || [],
     dailyVideos: s.dailyVideos || {},
+    dailyVideoDetails: s.dailyVideoDetails || {},
     attendanceRoster: s.attendanceRoster,
     dailyAttendance: s.dailyAttendance,
     staffLiveRadar: s.staffLiveRadar || {},
@@ -605,6 +613,7 @@ export function useAppStore(isUnlocked = true) {
     store.dailyIncentives,
     store.editorsRoster,
     store.dailyVideos,
+    store.dailyVideoDetails,
     store.attendanceRoster,
     store.dailyAttendance,
     store.staffLiveRadar,
@@ -774,6 +783,7 @@ export function useAppStore(isUnlocked = true) {
     store.dailyIncentives,
     store.editorsRoster,
     store.dailyVideos,
+    store.dailyVideoDetails,
     store.attendanceRoster,
     store.dailyAttendance,
     store.staffLiveRadar,
@@ -1363,14 +1373,20 @@ export function useAppStore(isUnlocked = true) {
     setStore((prev) => {
       const edMap = { ...(prev.dailyVideos?.[editorId] || {}) };
       const tsMap = { ...(prev.dailyVideosUpdatedAt?.[editorId] || {}) };
+      const detMap = { ...(prev.dailyVideoDetails?.[editorId] || {}) };
       const nextTombstones = { ...(prev.tombstones || {}) };
       if (cleanCount <= 0) {
         delete edMap[isoDate];
         delete tsMap[isoDate];
+        delete detMap[isoDate];
         nextTombstones[`video:${editorId}:${isoDate}`] = now;
       } else {
         edMap[isoDate] = cleanCount;
         tsMap[isoDate] = now;
+        const prevDet = detMap[isoDate];
+        if (prevDet) {
+          detMap[isoDate] = { ...prevDet, total: cleanCount, updatedAt: now };
+        }
       }
       return {
         ...prev,
@@ -1382,21 +1398,132 @@ export function useAppStore(isUnlocked = true) {
           ...(prev.dailyVideosUpdatedAt || {}),
           [editorId]: tsMap,
         },
+        dailyVideoDetails: {
+          ...(prev.dailyVideoDetails || {}),
+          [editorId]: detMap,
+        },
         tombstones: nextTombstones,
       };
     });
   }, []);
 
+  const setEditorDailyVideoBreakdown = useCallback(
+    (
+      target: { editorId?: string; staffId?: number },
+      isoDate: string,
+      input: {
+        visual: number;
+        strong: number;
+        modelVisual: number;
+        specialType?: SpecialUnder20VideoType;
+        specialNote?: string;
+      }
+    ) => {
+      const cleanVisual = Number.isFinite(input.visual) && input.visual > 0 ? Math.round(input.visual) : 0;
+      const cleanStrong = Number.isFinite(input.strong) && input.strong > 0 ? Math.round(input.strong) : 0;
+      const cleanModelVisual =
+        Number.isFinite(input.modelVisual) && input.modelVisual > 0
+          ? Math.round(input.modelVisual)
+          : 0;
+      const total = cleanVisual + cleanStrong + cleanModelVisual;
+      const specialType: SpecialUnder20VideoType = input.specialType || '';
+      const specialNote = (input.specialNote || '').trim();
+      const now = Date.now();
+
+      setStore((prev) => {
+        let nextEditors = prev.editorsRoster || [];
+        let resolvedEditorId = target.editorId || '';
+
+        if (!resolvedEditorId && target.staffId != null) {
+          const existing = nextEditors.find((ed) => ed.staffId === target.staffId);
+          if (existing) {
+            resolvedEditorId = existing.id;
+          } else {
+            const staff = prev.staffProfiles.find((s) => s.id === target.staffId);
+            if (!staff) return prev;
+            resolvedEditorId = `ed_staff_${staff.id}`;
+            const newEd: EditorProfile = {
+              id: resolvedEditorId,
+              fullName: staff.fullName,
+              nickname: staff.nickname || staff.fullName,
+              staffId: staff.id,
+              phone: staff.phone,
+              colorHex: staff.colorHex,
+              status: staff.status,
+              resignedDate: staff.resignedDate,
+              resignedMonth: staff.resignedMonth,
+              createdAt: new Date(now).toISOString(),
+              updatedAt: now,
+            };
+            nextEditors = [...nextEditors, newEd];
+          }
+        }
+        if (!resolvedEditorId) return prev;
+
+        const edMap = { ...(prev.dailyVideos?.[resolvedEditorId] || {}) };
+        const tsMap = { ...(prev.dailyVideosUpdatedAt?.[resolvedEditorId] || {}) };
+        const detMap = { ...(prev.dailyVideoDetails?.[resolvedEditorId] || {}) };
+        const nextTombstones = { ...(prev.tombstones || {}) };
+
+        if (total <= 0) {
+          delete edMap[isoDate];
+        } else {
+          edMap[isoDate] = total;
+        }
+
+        if (total <= 0 && !specialType && !specialNote) {
+          delete tsMap[isoDate];
+          delete detMap[isoDate];
+          nextTombstones[`video:${resolvedEditorId}:${isoDate}`] = now;
+        } else {
+          tsMap[isoDate] = now;
+          detMap[isoDate] = {
+            visual: cleanVisual,
+            strong: cleanStrong,
+            modelVisual: cleanModelVisual,
+            total,
+            specialType: total < 20 ? specialType : '',
+            specialNote: total < 20 ? specialNote : '',
+            updatedAt: now,
+          };
+          delete nextTombstones[`video:${resolvedEditorId}:${isoDate}`];
+        }
+
+        return {
+          ...prev,
+          editorsRoster: nextEditors,
+          dailyVideos: {
+            ...(prev.dailyVideos || {}),
+            [resolvedEditorId]: edMap,
+          },
+          dailyVideosUpdatedAt: {
+            ...(prev.dailyVideosUpdatedAt || {}),
+            [resolvedEditorId]: tsMap,
+          },
+          dailyVideoDetails: {
+            ...(prev.dailyVideoDetails || {}),
+            [resolvedEditorId]: detMap,
+          },
+          tombstones: nextTombstones,
+        };
+      });
+    },
+    []
+  );
+
   const deleteDailyVideoCount = useCallback((editorId: string, isoDate: string) => {
     const now = Date.now();
     setStore((prev) => {
       const count = prev.dailyVideos?.[editorId]?.[isoDate] || 0;
-      if (count <= 0) return prev;
+      const detail = prev.dailyVideoDetails?.[editorId]?.[isoDate];
+      if (count <= 0 && !detail) return prev;
       const ed = (prev.editorsRoster || []).find((x) => x.id === editorId);
       const edMap = { ...(prev.dailyVideos?.[editorId] || {}) };
       const tsMap = { ...(prev.dailyVideosUpdatedAt?.[editorId] || {}) };
+      const detMap = { ...(prev.dailyVideoDetails?.[editorId] || {}) };
       delete edMap[isoDate];
       delete tsMap[isoDate];
+      delete detMap[isoDate];
 
       const item: RecentlyDeletedItem = {
         deleteId: makeUid('del'),
@@ -1407,7 +1534,7 @@ export function useAppStore(isUnlocked = true) {
           ? `${formatEmployeeDisplayName(ed.fullName, ed.nickname)} — ${count} Video(s)`
           : `Editor ${editorId} — ${count} Video(s)`,
         amount: count,
-        originalData: { editorId, isoDate, count },
+        originalData: { editorId, isoDate, count, detail },
         updatedAt: now,
         targetKey: `video:${editorId}:${isoDate}`,
       };
@@ -1416,6 +1543,7 @@ export function useAppStore(isUnlocked = true) {
         ...prev,
         dailyVideos: { ...(prev.dailyVideos || {}), [editorId]: edMap },
         dailyVideosUpdatedAt: { ...(prev.dailyVideosUpdatedAt || {}), [editorId]: tsMap },
+        dailyVideoDetails: { ...(prev.dailyVideoDetails || {}), [editorId]: detMap },
         recentlyDeleted: [item, ...prev.recentlyDeleted],
         tombstones: { ...(prev.tombstones || {}), [`video:${editorId}:${isoDate}`]: now },
       };
@@ -1724,6 +1852,41 @@ export function useAppStore(isUnlocked = true) {
     },
     [store.attendanceRoster, store.staffProfiles]
   );
+
+  const populateAllStaffToAttendance = useCallback((): number => {
+    const now = Date.now();
+    const nowIso = new Date(now).toISOString();
+    const activeIds = storeRef.current.staffProfiles
+      .filter((s) => s.status === 'active')
+      .map((s) => s.id);
+    if (activeIds.length === 0) return 0;
+
+    setStore((prev) => {
+      const existingById = new Map(prev.attendanceRoster.map((a) => [a.staffId, a]));
+      let changed = false;
+      const nextRoster = [...prev.attendanceRoster];
+      for (const sp of prev.staffProfiles) {
+        if (sp.status !== 'active') continue;
+        const existing = existingById.get(sp.id);
+        if (!existing) {
+          nextRoster.push({ staffId: sp.id, addedAt: nowIso, status: 'active', updatedAt: now });
+          changed = true;
+        } else if (existing.status === 'resigned') {
+          const idx = nextRoster.findIndex((a) => a.staffId === sp.id);
+          if (idx >= 0) {
+            nextRoster[idx] = { ...existing, status: 'active', updatedAt: now };
+            changed = true;
+          }
+        }
+      }
+      if (!changed) return prev;
+      return {
+        ...prev,
+        attendanceRoster: nextRoster.sort((a, b) => a.staffId - b.staffId),
+      };
+    });
+    return activeIds.length;
+  }, []);
 
   const checkInStaffAttendance = useCallback(
     (
@@ -2051,6 +2214,34 @@ export function useAppStore(isUnlocked = true) {
     });
   }, []);
 
+  const deleteOldEmployee = useCallback((archiveId: string) => {
+    const now = Date.now();
+    setStore((prev) => {
+      const target = prev.oldEmployees.find((o) => o.archiveId === archiveId);
+      if (!target) return prev;
+      const item: RecentlyDeletedItem = {
+        deleteId: makeUid('del'),
+        category: 'Old Employee',
+        deletedAt: new Date(now).toISOString(),
+        recordDate: target.resignedDate,
+        label: `${target.staffId ? `ID #${target.staffId} • ` : ''}${formatEmployeeDisplayName(
+          target.fullName,
+          target.nickname
+        )} (Archived ${target.source})`,
+        amount: target.finalTotals.combinedEarned2026,
+        originalData: { record: target },
+        updatedAt: now,
+        targetKey: `old:${archiveId}`,
+      };
+      return {
+        ...prev,
+        oldEmployees: prev.oldEmployees.filter((o) => o.archiveId !== archiveId),
+        recentlyDeleted: [item, ...prev.recentlyDeleted],
+        tombstones: { ...(prev.tombstones || {}), [`old:${archiveId}`]: now },
+      };
+    });
+  }, []);
+
   // ---------------- RECENTLY DELETED RESTORE & PERMANENT ERASE ----------------
   const restoreDeletedItem = useCallback((deleteId: string) => {
     const now = Date.now();
@@ -2121,7 +2312,11 @@ export function useAppStore(isUnlocked = true) {
         const restoredRecord: AttendanceRecord = {
           ...(record || { status: status === 'Absent' ? 'Absent' : 'Present' }),
           status:
-            record && (record.checkInPhoto || record.checkOutPhoto)
+            record &&
+            (record.checkInPhoto ||
+              record.checkOutPhoto ||
+              record.checkInMethod === 'Owner Direct' ||
+              record.checkOutMethod === 'Owner Direct')
               ? 'Present'
               : status === 'Absent'
               ? 'Absent'
@@ -2214,10 +2409,11 @@ export function useAppStore(isUnlocked = true) {
           },
         };
       } else if (item.category === 'Daily Video Count') {
-        const { editorId, isoDate, count } = data as {
+        const { editorId, isoDate, count, detail } = data as {
           editorId: string;
           isoDate: string;
           count: number;
+          detail?: EditorDailyVideoDetail;
         };
         next = {
           ...next,
@@ -2235,6 +2431,17 @@ export function useAppStore(isUnlocked = true) {
               [isoDate]: now,
             },
           },
+          ...(detail
+            ? {
+                dailyVideoDetails: {
+                  ...(next.dailyVideoDetails || {}),
+                  [editorId]: {
+                    ...(next.dailyVideoDetails?.[editorId] || {}),
+                    [isoDate]: { ...detail, updatedAt: now },
+                  },
+                },
+              }
+            : {}),
         };
       } else if (item.category === 'Editor') {
         const { ed, videosMap } = data as {
@@ -2251,6 +2458,18 @@ export function useAppStore(isUnlocked = true) {
           ],
           dailyVideos: { ...(next.dailyVideos || {}), [ed.id]: videosMap || {} },
           dailyVideosUpdatedAt: { ...(next.dailyVideosUpdatedAt || {}), [ed.id]: restoredTs },
+        };
+      } else if (item.category === 'Old Employee') {
+        const { record } = data as { record: OldEmployeeRecord };
+        const nextTomb = { ...(next.tombstones || {}) };
+        delete nextTomb[`old:${record.archiveId}`];
+        next = {
+          ...next,
+          tombstones: nextTomb,
+          oldEmployees: [
+            ...next.oldEmployees.filter((o) => o.archiveId !== record.archiveId),
+            { ...record, updatedAt: now },
+          ],
         };
       }
 
@@ -2314,6 +2533,7 @@ export function useAppStore(isUnlocked = true) {
         editorsRoster: Array.isArray(parsed.editorsRoster) ? parsed.editorsRoster : [],
         dailyVideos: parsed.dailyVideos || {},
         dailyVideosUpdatedAt: parsed.dailyVideosUpdatedAt || {},
+        dailyVideoDetails: parsed.dailyVideoDetails || {},
         attendanceRoster: Array.isArray(parsed.attendanceRoster) ? parsed.attendanceRoster : [],
         dailyAttendance: normalizeDailyAttendanceMap(parsed.dailyAttendance),
         staffLiveRadar:
@@ -2400,7 +2620,9 @@ export function useAppStore(isUnlocked = true) {
     deleteDailyIncentive,
     deleteEarningsEmployee,
     resignEmployee,
+    deleteOldEmployee,
     addStaffToAttendance,
+    populateAllStaffToAttendance,
     checkInStaffAttendance,
     checkOutStaffAttendance,
     recordStaffGpsPing,
@@ -2410,6 +2632,7 @@ export function useAppStore(isUnlocked = true) {
     addEditorProfile,
     linkEditorToStaff,
     setDailyVideoCount,
+    setEditorDailyVideoBreakdown,
     deleteDailyVideoCount,
     deleteEditorProfile,
     addSalaryPayout,

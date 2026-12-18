@@ -165,13 +165,18 @@ export function buildFullCloudSyncPayload(store: AppDataStore, actionName = 'SYN
       const monthKey = isoDate.slice(0, 7);
       const monthMeta = MONTHS_2026.find((m) => m.key === monthKey);
       const hasPhoto = Boolean(rec.checkInPhoto || rec.checkOutPhoto);
+      const isDirectPresent = Boolean(
+        rec.checkInMethod === 'Owner Direct' || rec.checkOutMethod === 'Owner Direct'
+      );
       const methodParts = [
-        rec.checkInPhoto ? `In: ${rec.checkInMethod || 'Manual Snap'}` : null,
-        rec.checkOutPhoto ? `Out: ${rec.checkOutMethod || 'Manual Snap'}` : null,
+        rec.checkInTime ? `In: ${rec.checkInMethod || 'Manual Snap'}` : null,
+        rec.checkOutTime ? `Out: ${rec.checkOutMethod || 'Manual Snap'}` : null,
       ].filter(Boolean);
       const verificationSummary = hasPhoto
         ? `Live Camera Verified (${methodParts.join(' • ')})`
-        : 'Auto Absent';
+        : isDirectPresent
+          ? `Owner Logged (${methodParts.join(' • ')})`
+          : 'Auto Absent';
       attendance2026.push([
         `ID #${entry.staffId}`,
         staff ? formatEmployeeDisplayName(staff.fullName, staff.nickname) : `Staff #${entry.staffId}`,
@@ -179,7 +184,7 @@ export function buildFullCloudSyncPayload(store: AppDataStore, actionName = 'SYN
         monthMeta ? monthMeta.sheetTabName : monthKey,
         isoDate,
         formatReadableDate(isoDate),
-        hasPhoto && rec.status === 'Present' ? 'Present' : 'Absent',
+        (hasPhoto || isDirectPresent) && rec.status === 'Present' ? 'Present' : 'Absent',
         rec.checkInTime || '-',
         rec.checkOutTime || '-',
         rec.totalDuration || '-',
@@ -193,17 +198,28 @@ export function buildFullCloudSyncPayload(store: AppDataStore, actionName = 'SYN
   const editorsVideos2026: Array<Array<string | number>> = [];
   for (const ed of store.editorsRoster || []) {
     const vMap = store.dailyVideos?.[ed.id] || {};
+    const dMap = store.dailyVideoDetails?.[ed.id] || {};
     const linked = ed.staffId !== null ? staffMap.get(ed.staffId) : undefined;
     const phone = ed.phone || linked?.phone || '-';
-    const yearVideosTotal = Object.values(vMap).reduce((s, v) => s + v, 0);
+    const allDates = Array.from(new Set([...Object.keys(vMap), ...Object.keys(dMap)])).sort();
+    const yearVideosTotal = allDates.reduce(
+      (s, dt) => s + (dMap[dt]?.total ?? vMap[dt] ?? 0),
+      0
+    );
 
-    for (const [isoDate, cnt] of Object.entries(vMap).sort(([a], [b]) => a.localeCompare(b))) {
-      if (cnt > 0) {
+    for (const isoDate of allDates) {
+      const detail = dMap[isoDate];
+      const cnt = detail?.total ?? vMap[isoDate] ?? 0;
+      const specialLabel =
+        detail?.specialType === 'Other'
+          ? `Other${detail.specialNote ? `: ${detail.specialNote}` : ''}`
+          : detail?.specialType || detail?.specialNote || '-';
+      if (cnt > 0 || (detail && (detail.specialType || detail.specialNote))) {
         const monthKey = isoDate.slice(0, 7);
         const monthMeta = MONTHS_2026.find((m) => m.key === monthKey);
-        const monthVideosTotal = Object.entries(vMap)
-          .filter(([dt]) => dt.startsWith(monthKey))
-          .reduce((s, [, v]) => s + v, 0);
+        const monthVideosTotal = allDates
+          .filter((dt) => dt.startsWith(monthKey))
+          .reduce((s, dt) => s + (dMap[dt]?.total ?? vMap[dt] ?? 0), 0);
 
         editorsVideos2026.push([
           ed.staffId ? `ID #${ed.staffId}` : 'Unlinked',
@@ -212,7 +228,11 @@ export function buildFullCloudSyncPayload(store: AppDataStore, actionName = 'SYN
           monthMeta ? monthMeta.sheetTabName : monthKey,
           isoDate,
           formatReadableDate(isoDate),
+          detail ? detail.visual : 0,
+          detail ? detail.strong : 0,
+          detail ? detail.modelVisual : 0,
           cnt,
+          cnt < 20 ? specialLabel : '-',
           monthVideosTotal,
           yearVideosTotal,
           nowIst,
@@ -338,6 +358,7 @@ export function buildFullCloudSyncPayload(store: AppDataStore, actionName = 'SYN
     editorsRoster: store.editorsRoster || [],
     dailyVideos: store.dailyVideos || {},
     dailyVideosUpdatedAt: store.dailyVideosUpdatedAt || {},
+    dailyVideoDetails: store.dailyVideoDetails || {},
     attendanceRoster: store.attendanceRoster,
     dailyAttendance: store.dailyAttendance,
     salaryPayouts: store.salaryPayouts,
