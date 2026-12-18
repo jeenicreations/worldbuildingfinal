@@ -1,22 +1,31 @@
-import * as faceapi from '@vladmandic/face-api';
+type FaceApiModule = typeof import('@vladmandic/face-api');
 
+let faceApiPromise: Promise<FaceApiModule> | null = null;
 let modelsPromise: Promise<void> | null = null;
 const descriptorCache = new Map<string, Float32Array>();
 
 export const STRICT_FACE_MATCH_THRESHOLD = 0.56;
 
+async function getFaceApi(): Promise<FaceApiModule> {
+  if (!faceApiPromise) {
+    faceApiPromise = import('@vladmandic/face-api');
+  }
+  return faceApiPromise;
+}
+
 export async function ensureFaceModelsLoaded(): Promise<void> {
   if (!modelsPromise) {
-    modelsPromise = Promise.all([
-      faceapi.nets.tinyFaceDetector.loadFromUri('/models'),
-      faceapi.nets.faceLandmark68TinyNet.loadFromUri('/models'),
-      faceapi.nets.faceRecognitionNet.loadFromUri('/models'),
-    ])
-      .then(() => undefined)
-      .catch((err) => {
-        modelsPromise = null;
-        throw err;
-      });
+    modelsPromise = (async () => {
+      const faceapi = await getFaceApi();
+      await Promise.all([
+        faceapi.nets.tinyFaceDetector.loadFromUri('/models'),
+        faceapi.nets.faceLandmark68TinyNet.loadFromUri('/models'),
+        faceapi.nets.faceRecognitionNet.loadFromUri('/models'),
+      ]);
+    })().catch((err) => {
+      modelsPromise = null;
+      throw err;
+    });
   }
   return modelsPromise;
 }
@@ -36,6 +45,7 @@ async function getReferenceDescriptor(referencePhoto: string): Promise<Float32Ar
   const cached = descriptorCache.get(cacheKey);
   if (cached) return cached;
 
+  const faceapi = await getFaceApi();
   const img = await loadImageElement(referencePhoto);
   const det = await faceapi
     .detectSingleFace(
@@ -88,6 +98,7 @@ export async function verifyLiveFaceAgainstReference(
   }
 
   try {
+    const faceapi = await getFaceApi();
     const [refDesc, liveImg] = await Promise.all([
       getReferenceDescriptor(referencePhotoDataUrl),
       loadImageElement(livePhotoDataUrl),

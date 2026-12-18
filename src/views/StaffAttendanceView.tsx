@@ -11,8 +11,13 @@ import {
   X,
   ZoomIn,
 } from 'lucide-react';
-import { AutoFaceKioskScanner } from '../components/AutoFaceKioskScanner';
 import { DateNav2026 } from '../components/DateNav2026';
+
+const AutoFaceKioskScanner = React.lazy(() =>
+  import('../components/AutoFaceKioskScanner').then((m) => ({
+    default: m.AutoFaceKioskScanner,
+  }))
+);
 import { EmployeeBadge } from '../components/EmployeeBadge';
 import { CameraCaptureMode, LiveCameraModal } from '../components/LiveCameraModal';
 import { isVisibleInMonth } from '../store/useAppStore';
@@ -283,17 +288,25 @@ export const StaffAttendanceView: React.FC<StaffAttendanceViewProps> = ({
       )}
 
       {cameraModeTab === 'kiosk' ? (
-        <AutoFaceKioskScanner
-          selectedDate={selectedDate}
-          readableDate={dayInfo.readableDate}
-          enrolledRosterStaff={visibleRoster
-            .map(({ staff }) => staff)
-            .filter((s): s is StaffProfile => Boolean(s && s.status === 'active'))}
-          dailyAttendance={dailyAttendance}
-          onCheckInCapture={onCheckInCapture}
-          onCheckOutCapture={onCheckOutCapture}
-          onOpenStaffProfile={onOpenStaffProfile}
-        />
+        <React.Suspense
+          fallback={
+            <div className="glass-card rounded-2xl p-8 text-center text-sm text-slate-600">
+              Loading Auto Face-Scan Kiosk...
+            </div>
+          }
+        >
+          <AutoFaceKioskScanner
+            selectedDate={selectedDate}
+            readableDate={dayInfo.readableDate}
+            enrolledRosterStaff={visibleRoster
+              .map(({ staff }) => staff)
+              .filter((s): s is StaffProfile => Boolean(s && s.status === 'active'))}
+            dailyAttendance={dailyAttendance}
+            onCheckInCapture={onCheckInCapture}
+            onCheckOutCapture={onCheckOutCapture}
+            onOpenStaffProfile={onOpenStaffProfile}
+          />
+        </React.Suspense>
       ) : (
         <>
           {/* Filter Bar */}
