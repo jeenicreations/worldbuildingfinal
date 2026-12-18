@@ -13,7 +13,7 @@ import {
 import { DateNav2026 } from '../components/DateNav2026';
 import { EmployeeBadge } from '../components/EmployeeBadge';
 import { isVisibleInMonth } from '../store/useAppStore';
-import { EarningsEmployee, SalaryPayout, StaffProfile } from '../types';
+import { AccessRole, EarningsEmployee, SalaryPayout, StaffProfile } from '../types';
 import { getDayInfo2026, getMonthMetaFromIso } from '../utils/calendar2026';
 import { formatEmployeeDisplayName, formatINR } from '../utils/format';
 
@@ -27,6 +27,7 @@ interface DailyEarningsViewProps {
   dailyIncentives: Record<string, Record<string, number>>;
   salaryPayouts: SalaryPayout[];
   oldEmployeesCount: number;
+  accessRole?: AccessRole;
   onAddEmployee: (input: {
     fullName: string;
     nickname: string;
@@ -54,6 +55,7 @@ export const DailyEarningsView: React.FC<DailyEarningsViewProps> = ({
   dailyIncentives,
   salaryPayouts,
   oldEmployeesCount,
+  accessRole = 'owner',
   onAddEmployee,
   onLinkStaffId,
   onSetDailyEarning,
@@ -79,6 +81,7 @@ export const DailyEarningsView: React.FC<DailyEarningsViewProps> = ({
   const monthMeta = getMonthMetaFromIso(selectedDate);
   const dayInfo = getDayInfo2026(selectedDate);
   const selectedMonthKey = monthMeta.key;
+  const hideMonthlyAndYearly = accessRole === 'manager';
 
   const loggedDates = useMemo(() => {
     const set = new Set<string>();
@@ -218,31 +221,39 @@ export const DailyEarningsView: React.FC<DailyEarningsViewProps> = ({
 
   return (
     <div className="space-y-5">
-      {/* Top 5 Clean Color-Accented Summary Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
-        <div className="glass-accent-gold rounded-2xl p-4">
-          <div className="text-[11px] font-bold uppercase tracking-wider text-amber-800">
-            Grand Total Earned (2026)
-          </div>
-          <div className="font-display text-xl sm:text-2xl font-extrabold text-amber-950 tabular-nums mt-1">
-            {formatINR(summary.grandCombinedEarned)}
-          </div>
-          <div className="text-[11px] text-slate-600 mt-1 tabular-nums">
-            Earnings {formatINR(summary.grandEarnings2026)} + Inc {formatINR(summary.grandIncentives2026)}
-          </div>
-        </div>
+      {/* Top Summary Cards */}
+      <div
+        className={`grid grid-cols-1 ${
+          hideMonthlyAndYearly ? 'sm:grid-cols-2 max-w-2xl' : 'sm:grid-cols-2 lg:grid-cols-5'
+        } gap-3.5`}
+      >
+        {!hideMonthlyAndYearly && (
+          <>
+            <div className="glass-accent-gold rounded-2xl p-4">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-amber-800">
+                Grand Total Earned (2026)
+              </div>
+              <div className="font-display text-xl sm:text-2xl font-extrabold text-amber-950 tabular-nums mt-1">
+                {formatINR(summary.grandCombinedEarned)}
+              </div>
+              <div className="text-[11px] text-slate-600 mt-1 tabular-nums">
+                Earnings {formatINR(summary.grandEarnings2026)} + Inc {formatINR(summary.grandIncentives2026)}
+              </div>
+            </div>
 
-        <div className="glass-accent-cyan rounded-2xl p-4">
-          <div className="text-[11px] font-bold uppercase tracking-wider text-sky-800">
-            {monthMeta.shortName} 2026 Total
-          </div>
-          <div className="font-display text-xl sm:text-2xl font-extrabold text-sky-950 tabular-nums mt-1">
-            {formatINR(summary.monthTotal)}
-          </div>
-          <div className="text-[11px] text-slate-600 mt-1">
-            {monthMeta.fullName} ({monthMeta.daysCount} Days)
-          </div>
-        </div>
+            <div className="glass-accent-cyan rounded-2xl p-4">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-sky-800">
+                {monthMeta.shortName} 2026 Total
+              </div>
+              <div className="font-display text-xl sm:text-2xl font-extrabold text-sky-950 tabular-nums mt-1">
+                {formatINR(summary.monthTotal)}
+              </div>
+              <div className="text-[11px] text-slate-600 mt-1">
+                {monthMeta.fullName} ({monthMeta.daysCount} Days)
+              </div>
+            </div>
+          </>
+        )}
 
         <div className="glass-accent-emerald rounded-2xl p-4">
           <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-800">
@@ -256,21 +267,23 @@ export const DailyEarningsView: React.FC<DailyEarningsViewProps> = ({
           </div>
         </div>
 
-        <div className="glass-accent-magenta rounded-2xl p-4">
-          <div className="text-[11px] font-bold uppercase tracking-wider text-rose-800">
-            Salary Paid vs. Balance Due
+        {!hideMonthlyAndYearly && (
+          <div className="glass-accent-magenta rounded-2xl p-4">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-rose-800">
+              Salary Paid vs. Balance Due
+            </div>
+            <div className="flex items-baseline gap-2 mt-1 flex-wrap">
+              <span className="font-display text-base sm:text-lg font-extrabold text-rose-900 tabular-nums">
+                {formatINR(summary.totalSalaryPaid)}
+              </span>
+              <span className="text-xs text-slate-400">/</span>
+              <span className="font-display text-base sm:text-lg font-extrabold text-emerald-800 tabular-nums">
+                {formatINR(summary.remainingBalanceDue)}
+              </span>
+            </div>
+            <div className="text-[11px] text-slate-600 mt-1">Paid Out • Remaining Due</div>
           </div>
-          <div className="flex items-baseline gap-2 mt-1 flex-wrap">
-            <span className="font-display text-base sm:text-lg font-extrabold text-rose-900 tabular-nums">
-              {formatINR(summary.totalSalaryPaid)}
-            </span>
-            <span className="text-xs text-slate-400">/</span>
-            <span className="font-display text-base sm:text-lg font-extrabold text-emerald-800 tabular-nums">
-              {formatINR(summary.remainingBalanceDue)}
-            </span>
-          </div>
-          <div className="text-[11px] text-slate-600 mt-1">Paid Out • Remaining Due</div>
-        </div>
+        )}
 
         <div className="glass-accent-violet rounded-2xl p-4">
           <div className="text-[11px] font-bold uppercase tracking-wider text-violet-800 flex items-center gap-1.5">
@@ -336,11 +349,19 @@ export const DailyEarningsView: React.FC<DailyEarningsViewProps> = ({
           <div className="divide-y divide-slate-200">
             {/* Desktop Column Header */}
             <div className="hidden lg:grid lg:grid-cols-12 gap-4 px-5 py-3 bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-700">
-              <div className="col-span-4">Employee (Photo • ID • Label • Phone)</div>
-              <div className="col-span-2">{dayInfo.readableDate} Earning (₹)</div>
-              <div className="col-span-2 text-right">{monthMeta.shortName} 2026 Earned</div>
-              <div className="col-span-2 text-right">2026 Earnings + Inc</div>
-              <div className="col-span-2 text-right">Salary &amp; Balance Due</div>
+              <div className={hideMonthlyAndYearly ? 'col-span-7' : 'col-span-4'}>
+                Employee (Photo • ID • Label • Phone)
+              </div>
+              <div className={hideMonthlyAndYearly ? 'col-span-5' : 'col-span-2'}>
+                {dayInfo.readableDate} Earning (₹)
+              </div>
+              {!hideMonthlyAndYearly && (
+                <>
+                  <div className="col-span-2 text-right">{monthMeta.shortName} 2026 Earned</div>
+                  <div className="col-span-2 text-right">2026 Earnings + Inc</div>
+                  <div className="col-span-2 text-right">Salary &amp; Balance Due</div>
+                </>
+              )}
             </div>
 
             {visibleRoster.map((emp) => {
@@ -375,7 +396,7 @@ export const DailyEarningsView: React.FC<DailyEarningsViewProps> = ({
                 >
                   <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
                     {/* Left: Face Photo + ID # + Unique Color Pill + Phone */}
-                    <div className="lg:col-span-4 min-w-0">
+                    <div className={`${hideMonthlyAndYearly ? 'lg:col-span-7' : 'lg:col-span-4'} min-w-0`}>
                       <EmployeeBadge
                         fullName={emp.fullName}
                         nickname={emp.nickname}
@@ -395,7 +416,7 @@ export const DailyEarningsView: React.FC<DailyEarningsViewProps> = ({
                     </div>
 
                     {/* 1. Selected Date Earning Input (Zero-Click Auto-Save) */}
-                    <div className="lg:col-span-2">
+                    <div className={hideMonthlyAndYearly ? 'lg:col-span-5' : 'lg:col-span-2'}>
                       <label className="lg:hidden block text-[11px] font-semibold text-slate-600 mb-1">
                         {dayInfo.readableDate} Earning (₹)
                       </label>
@@ -431,61 +452,65 @@ export const DailyEarningsView: React.FC<DailyEarningsViewProps> = ({
                       </div>
                     </div>
 
-                    {/* 2. Selected Month Earned */}
-                    <div className="lg:col-span-2 lg:text-right flex lg:block items-center justify-between">
-                      <span className="lg:hidden text-xs font-semibold text-slate-600">
-                        {monthMeta.shortName} 2026 Earned
-                      </span>
-                      <div>
-                        <div className="text-sm font-bold text-sky-800 tabular-nums">
-                          {formatINR(monthEarnings + monthIncentives)}
-                        </div>
-                        {monthIncentives > 0 && (
-                          <div className="text-[11px] text-sky-700 tabular-nums">
-                            incl. {formatINR(monthIncentives)} inc
+                    {!hideMonthlyAndYearly && (
+                      <>
+                        {/* 2. Selected Month Earned */}
+                        <div className="lg:col-span-2 lg:text-right flex lg:block items-center justify-between">
+                          <span className="lg:hidden text-xs font-semibold text-slate-600">
+                            {monthMeta.shortName} 2026 Earned
+                          </span>
+                          <div>
+                            <div className="text-sm font-bold text-sky-800 tabular-nums">
+                              {formatINR(monthEarnings + monthIncentives)}
+                            </div>
+                            {monthIncentives > 0 && (
+                              <div className="text-[11px] text-sky-700 tabular-nums">
+                                incl. {formatINR(monthIncentives)} inc
+                              </div>
+                            )}
                           </div>
-                        )}
-                      </div>
-                    </div>
+                        </div>
 
-                    {/* 3. 2026 Earnings + Incentives Total */}
-                    <div className="lg:col-span-2 lg:text-right flex lg:block items-center justify-between">
-                      <span className="lg:hidden text-xs font-semibold text-slate-600">
-                        2026 Total (Earn + Inc)
-                      </span>
-                      <div>
-                        <div className="text-sm font-extrabold text-emerald-800 tabular-nums">
-                          {formatINR(combined2026)}
+                        {/* 3. 2026 Earnings + Incentives Total */}
+                        <div className="lg:col-span-2 lg:text-right flex lg:block items-center justify-between">
+                          <span className="lg:hidden text-xs font-semibold text-slate-600">
+                            2026 Total (Earn + Inc)
+                          </span>
+                          <div>
+                            <div className="text-sm font-extrabold text-emerald-800 tabular-nums">
+                              {formatINR(combined2026)}
+                            </div>
+                            <div className="text-[11px] text-slate-500 tabular-nums">
+                              {formatINR(totalEarnings2026)} + {formatINR(totalIncentives2026)}
+                            </div>
+                          </div>
                         </div>
-                        <div className="text-[11px] text-slate-500 tabular-nums">
-                          {formatINR(totalEarnings2026)} + {formatINR(totalIncentives2026)}
-                        </div>
-                      </div>
-                    </div>
 
-                    {/* 4. Salary Taken & Remaining Balance + Quick + Take Salary */}
-                    <div className="lg:col-span-2 lg:text-right flex flex-wrap lg:flex-col items-center lg:items-end justify-between gap-1.5">
-                      <div className="text-left lg:text-right">
-                        <div className="text-xs text-rose-700 font-semibold tabular-nums">
-                          Taken: {formatINR(salaryTaken)}
+                        {/* 4. Salary Taken & Remaining Balance + Quick + Take Salary */}
+                        <div className="lg:col-span-2 lg:text-right flex flex-wrap lg:flex-col items-center lg:items-end justify-between gap-1.5">
+                          <div className="text-left lg:text-right">
+                            <div className="text-xs text-rose-700 font-semibold tabular-nums">
+                              Taken: {formatINR(salaryTaken)}
+                            </div>
+                            <div
+                              className={`text-sm font-extrabold tabular-nums ${
+                                remainingBalance < 0 ? 'text-rose-700' : 'text-amber-800'
+                              }`}
+                            >
+                              Due: {formatINR(remainingBalance)}
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => onOpenTakeSalary(emp)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-rose-50 text-rose-800 border border-rose-200 hover:bg-rose-100 cursor-pointer"
+                          >
+                            <Wallet className="h-3 w-3" />
+                            + Take Salary
+                          </button>
                         </div>
-                        <div
-                          className={`text-sm font-extrabold tabular-nums ${
-                            remainingBalance < 0 ? 'text-rose-700' : 'text-amber-800'
-                          }`}
-                        >
-                          Due: {formatINR(remainingBalance)}
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => onOpenTakeSalary(emp)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-rose-50 text-rose-800 border border-rose-200 hover:bg-rose-100 cursor-pointer"
-                      >
-                        <Wallet className="h-3 w-3" />
-                        + Take Salary
-                      </button>
-                    </div>
+                      </>
+                    )}
                   </div>
 
                   {/* Subtle Row Action Bar */}

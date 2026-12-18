@@ -1,48 +1,78 @@
 import React, { useState } from 'react';
 import { ArrowRight, KeyRound, ShieldCheck, Sparkles } from 'lucide-react';
+import { AccessRole } from '../types';
 import { playAlertTone, playSuccessChime, unlockAudioContext } from '../utils/sound';
 
-export const ADMIN_ACCESS_NO = '108';
-export const ADMIN_SESSION_KEY = 'wb_admin_unlocked_108_v1';
+export const OWNER_ACCESS_CODE = 'nbk';
+export const MANAGER_ACCESS_CODE = '108';
+export const VAULT_ACCESS_CODE = 'ABHI1439999@TAMBi';
+
+export const ADMIN_SESSION_KEY = 'wb_admin_unlocked_role_v3';
+
+export function resolveAccessRoleFromCode(raw: string): AccessRole | null {
+  const trimmed = raw.trim();
+  if (trimmed === OWNER_ACCESS_CODE) return 'owner';
+  if (trimmed === MANAGER_ACCESS_CODE) return 'manager';
+  if (trimmed === VAULT_ACCESS_CODE) return 'vault';
+  return null;
+}
+
+export function getSavedAccessRole(): AccessRole | null {
+  try {
+    const val = sessionStorage.getItem(ADMIN_SESSION_KEY);
+    if (val === 'owner' || val === 'manager' || val === 'vault') return val;
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export function clearSavedAccessRole(): void {
+  try {
+    sessionStorage.removeItem(ADMIN_SESSION_KEY);
+  } catch {
+    // ignore storage errors
+  }
+}
 
 interface AdminAccessGateProps {
-  onUnlock: () => void;
+  onUnlock: (role: AccessRole) => void;
 }
 
 export const AdminAccessGate: React.FC<AdminAccessGateProps> = ({ onUnlock }) => {
-  const [adminNo, setAdminNo] = useState('');
+  const [password, setPassword] = useState('');
   const [error, setError] = useState('');
 
-  const completeUnlock = () => {
+  const completeUnlock = (role: AccessRole) => {
     unlockAudioContext();
     playSuccessChime();
     try {
-      sessionStorage.setItem(ADMIN_SESSION_KEY, '1');
+      sessionStorage.setItem(ADMIN_SESSION_KEY, role);
     } catch {
       // ignore storage errors
     }
-    onUnlock();
+    onUnlock(role);
   };
 
   const handleChange = (val: string) => {
-    const clean = val.replace(/\D/g, '').slice(0, 12);
-    setAdminNo(clean);
+    setPassword(val);
     if (error) setError('');
-    // Auto-unlock smoothly as soon as Admin No "108" is typed
-    if (clean === ADMIN_ACCESS_NO) {
-      completeUnlock();
+    const matched = resolveAccessRoleFromCode(val);
+    if (matched) {
+      completeUnlock(matched);
     }
   };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     unlockAudioContext();
-    if (adminNo.trim() === ADMIN_ACCESS_NO) {
-      completeUnlock();
+    const matched = resolveAccessRoleFromCode(password);
+    if (matched) {
+      completeUnlock(matched);
       return;
     }
     playAlertTone();
-    setError('Incorrect Admin No. Enter valid Admin No to unlock.');
+    setError('Incorrect Access Password. Please enter valid credentials.');
   };
 
   return (
@@ -55,10 +85,10 @@ export const AdminAccessGate: React.FC<AdminAccessGateProps> = ({ onUnlock }) =>
           </div>
           <div>
             <h1 className="font-display text-lg sm:text-xl font-extrabold text-[#0F172A] tracking-tight">
-              WORLDBUILDING PAYMENTS — ADMIN ACCESS
+              WORLDBUILDING PAYMENTS — ACCESS GATE
             </h1>
             <p className="text-[11px] font-semibold tracking-wider text-slate-600 uppercase mt-1">
-              EMPLOYEE DAILY EARNINGS, INCENTIVES, EDITORS VIDEO LOG, FACE-MATCH GPS ATTENDANCE &amp; HR RECORDS
+              EMPLOYEE DAILY EARNINGS, INCENTIVES, EDITORS VIDEO LOG, DUAL-BRANCH GPS FACE-MATCH ATTENDANCE &amp; HR RECORDS
             </p>
           </div>
         </div>
@@ -67,30 +97,29 @@ export const AdminAccessGate: React.FC<AdminAccessGateProps> = ({ onUnlock }) =>
           <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center gap-2.5 text-xs text-slate-700">
             <Sparkles className="h-4 w-4 text-amber-600 shrink-0" />
             <span>
-              Multi-Device 2026 Workspace locked for authorized access only. Enter your Admin No to
-              connect live cloud records.
+              Multi-Device 2026 Workspace protected by Three-Tier Access Control. Enter your Access
+              Password to unlock your authorized dashboard.
             </span>
           </div>
 
           <div>
             <label
-              htmlFor="admin-no-input"
+              htmlFor="access-password-input"
               className="block text-xs font-bold text-[#0F172A] uppercase tracking-wider mb-2"
             >
-              Enter Admin No
+              Enter Access Password
             </label>
             <div className="relative">
               <KeyRound className="h-4 w-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
-                id="admin-no-input"
+                id="access-password-input"
                 type="password"
-                inputMode="numeric"
                 autoFocus
                 autoComplete="off"
-                value={adminNo}
+                value={password}
                 onChange={(e) => handleChange(e.target.value)}
-                placeholder="Enter Admin No..."
-                className="glass-input w-full pl-10 pr-4 py-3 rounded-2xl text-base font-display font-bold tracking-[0.3em] text-center tabular-nums"
+                placeholder="Enter Access Password..."
+                className="glass-input w-full pl-10 pr-4 py-3 rounded-2xl text-base font-display font-bold tracking-widest text-center"
               />
             </div>
 

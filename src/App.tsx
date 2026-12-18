@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Award, Cake, Coffee, FileCheck2, Gift, X } from 'lucide-react';
-import { ADMIN_SESSION_KEY, AdminAccessGate } from './components/AdminAccessGate';
+import { Award, Cake, Coffee, FileCheck2, Gift, LogOut, ShieldAlert, X } from 'lucide-react';
+import {
+  AdminAccessGate,
+  clearSavedAccessRole,
+  getSavedAccessRole,
+} from './components/AdminAccessGate';
 import { AppShell } from './components/AppShell';
 import { EmployeeStatementModal } from './components/EmployeeStatementModal';
 import { PasswordModal } from './components/PasswordModal';
@@ -10,6 +14,7 @@ import { StaffProfileFormModal } from './components/StaffProfileFormModal';
 import { TakeSalaryModal } from './components/TakeSalaryModal';
 import { useAppStore } from './store/useAppStore';
 import {
+  AccessRole,
   EarningsEmployee,
   EditorProfile,
   NavSection,
@@ -23,6 +28,7 @@ import {
   getTodayIST2026,
   getYesterdayIST2026,
 } from './utils/calendar2026';
+import { parseEmployeePortalIdFromSearch } from './utils/empLink';
 import { formatEmployeeDisplayName, formatINR } from './utils/format';
 import { downloadDailyPdfReport } from './utils/pdfReport';
 import { installGlobalTapSoundListener } from './utils/sound';
@@ -82,23 +88,12 @@ function markPdfDateDownloaded(isoDate: string) {
 
 export default function App() {
   const [portalEmpId] = useState<number | null>(() => {
-    try {
-      const raw = new URLSearchParams(window.location.search).get('empId');
-      if (!raw) return null;
-      const parsed = parseInt(raw, 10);
-      return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
-    } catch {
-      return null;
-    }
+    if (typeof window === 'undefined') return null;
+    return parseEmployeePortalIdFromSearch(window.location.search);
   });
 
-  const [isUnlocked, setIsUnlocked] = useState<boolean>(() => {
-    try {
-      return sessionStorage.getItem(ADMIN_SESSION_KEY) === '1';
-    } catch {
-      return false;
-    }
-  });
+  const [accessRole, setAccessRole] = useState<AccessRole | null>(() => getSavedAccessRole());
+  const isUnlocked = accessRole !== null;
 
   const {
     store,
@@ -226,11 +221,11 @@ export default function App() {
 
   const handleDownloadPdf = useCallback(
     (isoDate: string) => {
-      downloadDailyPdfReport(store, isoDate);
+      downloadDailyPdfReport(store, isoDate, { dailyOnly: accessRole === 'manager' });
       markPdfDateDownloaded(isoDate);
       setPdfToast(`Daily Report PDF (${isoDate}) downloaded ✓`);
     },
-    [store]
+    [store, accessRole]
   );
 
   // Next-Open Catch-Up Auto-Download for Yesterday's 24-Hour Report
@@ -424,14 +419,85 @@ export default function App() {
     );
   }
 
-  if (!isUnlocked) {
-    return <AdminAccessGate onUnlock={() => setIsUnlocked(true)} />;
+  if (!accessRole) {
+    return <AdminAccessGate onUnlock={(role) => setAccessRole(role)} />;
   }
+
+  const handleLockOut = () => {
+    clearSavedAccessRole();
+    setAccessRole(null);
+    setActiveSection('daily-earnings');
+  };
+
+  // Tier 3: Secret Recovery Vault Access (`ABHI1439999@TAMBi`)
+  // Strictly renders ONLY Recently Deleted & Permanent Vault with zero other menus/dashboards.
+  if (accessRole === 'vault') {
+    return (
+      <div className="min-h-screen bg-[#F8FAFC] text-[#0F172A]">
+        <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-rose-200 px-4 sm:px-6 py-3.5">
+          <div className="max-w-5xl mx-auto flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="h-9 w-9 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 flex items-center justify-center shrink-0">
+                <ShieldAlert className="h-5 w-5" />
+              </div>
+              <div className="min-w-0">
+                <h1 className="font-display text-sm sm:text-lg font-extrabold text-[#0F172A] truncate">
+                  RECENTLY DELETED &amp; PERMANENT RECOVERY VAULT
+                </h1>
+                <p className="text-[11px] font-semibold text-rose-800 uppercase tracking-wider truncate">
+                  WORLDBUILDING PAYMENTS &bull; SECRET VAULT ACCESS ({store.recentlyDeleted.length} ITEMS)
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleLockOut}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-[#0F172A] text-white hover:bg-slate-800 cursor-pointer shrink-0"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              Lock Vault
+            </button>
+          </div>
+        </header>
+
+        <main className="max-w-5xl mx-auto px-4 sm:px-6 py-6">
+          <RecentlyDeletedView
+            items={store.recentlyDeleted}
+            onRestore={restoreDeletedItem}
+            onDeleteForever={askPasswordToDeleteForever}
+          />
+        </main>
+
+        <PasswordModal
+          isOpen={Boolean(passwordPrompt)}
+          title={passwordPrompt?.title || 'Enter Admin Password'}
+          description={
+            passwordPrompt?.description || 'Enter Admin Password to permanently delete.'
+          }
+          confirmLabel={passwordPrompt?.confirmLabel}
+          dangerPermanent={passwordPrompt?.dangerPermanent}
+          onClose={() => setPasswordPrompt(null)}
+          onVerified={() => passwordPrompt?.onVerified()}
+        />
+      </div>
+    );
+  }
+
+  const effectiveSection: NavSection =
+    accessRole === 'manager' &&
+    (activeSection === 'salary-payouts' ||
+      activeSection === 'recently-deleted' ||
+      activeSection === 'old-employees')
+      ? 'daily-earnings'
+      : activeSection;
 
   return (
     <AppShell
-      activeSection={activeSection}
+      activeSection={effectiveSection}
       onSelectSection={setActiveSection}
+      accessRole={accessRole}
+      onLockOut={handleLockOut}
       syncStatus={syncStatus}
       syncMessage={syncMessage}
       firebaseStatus={firebaseStatus}
@@ -500,7 +566,7 @@ export default function App() {
         </div>
       )}
 
-      {activeSection === 'daily-earnings' && (
+      {effectiveSection === 'daily-earnings' && (
         <DailyEarningsView
           selectedDate={selectedDate}
           onSelectDate={setSelectedDate}
@@ -511,6 +577,7 @@ export default function App() {
           dailyIncentives={store.dailyIncentives}
           salaryPayouts={store.salaryPayouts}
           oldEmployeesCount={store.oldEmployees.length}
+          accessRole={accessRole}
           onAddEmployee={addEarningsEmployee}
           onLinkStaffId={linkEarningsEmployeeToStaff}
           onSetDailyEarning={setDailyEarning}
@@ -552,13 +619,14 @@ export default function App() {
         />
       )}
 
-      {activeSection === 'daily-incentives' && (
+      {effectiveSection === 'daily-incentives' && (
         <DailyIncentivesView
           selectedDate={selectedDate}
           onSelectDate={setSelectedDate}
           earningsRoster={store.earningsRoster}
           staffById={staffById}
           dailyIncentives={store.dailyIncentives}
+          accessRole={accessRole}
           onSetDailyIncentive={setDailyIncentive}
           onDeleteDailyIncentive={(employeeId, isoDate) => {
             const amt = store.dailyIncentives[employeeId]?.[isoDate] || 0;
@@ -577,7 +645,7 @@ export default function App() {
         />
       )}
 
-      {activeSection === 'editors-videos' && (
+      {effectiveSection === 'editors-videos' && (
         <EditorsVideosView
           selectedDate={selectedDate}
           onSelectDate={setSelectedDate}
@@ -622,7 +690,7 @@ export default function App() {
         />
       )}
 
-      {activeSection === 'staff-attendance' && (
+      {effectiveSection === 'staff-attendance' && (
         <StaffAttendanceView
           selectedDate={selectedDate}
           onSelectDate={setSelectedDate}
@@ -631,6 +699,7 @@ export default function App() {
           staffById={staffById}
           dailyAttendance={store.dailyAttendance}
           settings={store.settings}
+          yesterdayTopPerformer={yesterdayTopPerformer}
           onAddStaffToAttendance={addStaffToAttendance}
           onCheckInCapture={checkInStaffAttendance}
           onCheckOutCapture={checkOutStaffAttendance}
@@ -671,7 +740,7 @@ export default function App() {
         />
       )}
 
-      {activeSection === 'own-staff-attendance' && (
+      {effectiveSection === 'own-staff-attendance' && (
         <OwnStaffAttendanceView
           staffProfiles={store.staffProfiles}
           staffById={staffById}
@@ -679,7 +748,7 @@ export default function App() {
         />
       )}
 
-      {activeSection === 'office-radar' && (
+      {effectiveSection === 'office-radar' && (
         <OfficeRadarView
           staffProfiles={store.staffProfiles}
           attendanceRoster={store.attendanceRoster}
@@ -692,7 +761,7 @@ export default function App() {
         />
       )}
 
-      {activeSection === 'staff-details' && (
+      {effectiveSection === 'staff-details' && (
         <StaffPersonalDetailsView
           staffProfiles={store.staffProfiles}
           nextAutoId={store.idSequenceCounter + 1}
@@ -727,7 +796,7 @@ export default function App() {
         />
       )}
 
-      {activeSection === 'salary-payouts' && (
+      {effectiveSection === 'salary-payouts' && (
         <SalaryPayoutsView
           earningsRoster={store.earningsRoster}
           staffById={staffById}
@@ -753,7 +822,7 @@ export default function App() {
         />
       )}
 
-      {activeSection === 'old-employees' && (
+      {effectiveSection === 'old-employees' && (
         <OldEmployeesView
           oldEmployees={store.oldEmployees}
           staffProfiles={store.staffProfiles}
@@ -776,7 +845,7 @@ export default function App() {
         />
       )}
 
-      {activeSection === 'recently-deleted' && (
+      {effectiveSection === 'recently-deleted' && (
         <RecentlyDeletedView
           items={store.recentlyDeleted}
           onRestore={restoreDeletedItem}
@@ -784,7 +853,7 @@ export default function App() {
         />
       )}
 
-      {activeSection === 'sheets-settings' && (
+      {effectiveSection === 'sheets-settings' && (
         <GoogleSheetsSettingsView
           settings={store.settings}
           syncStatus={syncStatus}

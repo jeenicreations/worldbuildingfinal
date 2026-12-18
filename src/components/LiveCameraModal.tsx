@@ -16,7 +16,7 @@ import { AppSettings, AttendanceGpsPing } from '../types';
 import { formatISTTimeOnly } from '../utils/calendar2026';
 import { ensureFaceModelsLoaded, verifyLiveFaceAgainstReference } from '../utils/faceMatch';
 import { getCurrentPositionPromise, verifyInsideOfficeRadius } from '../utils/gps';
-import { playAlertTone, playShutterSound, playSuccessChime } from '../utils/sound';
+import { playAlertTone, playKeekSound, playShutterSound, playSuccessChime } from '../utils/sound';
 
 export type CameraCaptureMode = 'check-in' | 'check-out';
 
@@ -72,6 +72,9 @@ export const LiveCameraModal: React.FC<LiveCameraModalProps> = ({
   const [gpsError, setGpsError] = useState<string>('');
   const [gpsPing, setGpsPing] = useState<AttendanceGpsPing | null>(null);
   const [gpsAllowed, setGpsAllowed] = useState<boolean>(!requireGps);
+  const [liveScanStatus, setLiveScanStatus] = useState<'aligning' | 'matched'>('aligning');
+  const scanBusyRef = useRef<boolean>(false);
+  const autoCapturedRef = useRef<boolean>(false);
 
   useEffect(() => {
     if (isOpen) {
@@ -107,6 +110,7 @@ export const LiveCameraModal: React.FC<LiveCameraModalProps> = ({
         accuracy: coords.accuracy,
         distanceMeters: check.distanceMeters,
         insideOffice: check.allowed,
+        branchLabel: check.branchLabel,
         recordedAt: new Date().toISOString(),
       };
       setGpsPing(ping);
@@ -200,6 +204,9 @@ export const LiveCameraModal: React.FC<LiveCameraModalProps> = ({
       setGpsError('');
       setGpsPing(null);
       setGpsAllowed(!requireGps);
+      setLiveScanStatus('aligning');
+      autoCapturedRef.current = false;
+      scanBusyRef.current = false;
       return;
     }
 
@@ -216,6 +223,92 @@ export const LiveCameraModal: React.FC<LiveCameraModalProps> = ({
       stopStream();
     };
   }, [isOpen, activeFacingMode, capturedPhoto, requireGps, startCamera, stopStream, checkGpsLocation]);
+
+  // Continuous Red / Green Auto Face-Scan loop -> plays crisp "Keek" & auto-captures on match
+  useEffect(() => {
+    if (
+      !isOpen ||
+      !streamReady ||
+      capturedPhoto ||
+      cameraError ||
+      !referenceFacePhoto ||
+      !referenceFacePhoto.trim() ||
+      (requireGps && (!gpsAllowed || gpsChecking))
+    ) {
+      return;
+    }
+
+    let cancelled = false;
+    const scanTimer = window.setInterval(async () => {
+      if (cancelled || scanBusyRef.current || autoCapturedRef.current) return;
+      const video = videoRef.current;
+      const canvas = canvasRef.current;
+      if (!video || !canvas || video.readyState < 2) return;
+
+      scanBusyRef.current = true;
+      try {
+        const srcW = video.videoWidth || 640;
+        const srcH = video.videoHeight || 480;
+        const maxW = 200;
+        const scale = srcW > maxW ? maxW / srcW : 1;
+        canvas.width = Math.round(srcW * scale);
+        canvas.height = Math.round(srcH * scale);
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        const jpegDataUrl = canvas.toDataURL('image/jpeg', 0.45);
+
+        const res = await verifyLiveFaceAgainstReference(
+          jpegDataUrl,
+          referenceFacePhoto,
+          employeeName
+        );
+        if (cancelled || autoCapturedRef.current) return;
+
+        if (res.ok) {
+          autoCapturedRef.current = true;
+          setLiveScanStatus('matched');
+          playKeekSound();
+          const now = new Date();
+          setCapturedPhoto(jpegDataUrl);
+          setCapturedAt(now);
+          setFaceVerifying(false);
+          setFaceVerifiedOk(true);
+          setFaceVerifyMessage(res.message);
+          stopStream();
+          window.setTimeout(() => {
+            if (!cancelled) {
+              onConfirmCapture(jpegDataUrl, now, gpsPing || undefined);
+              onClose();
+            }
+          }, 550);
+        } else {
+          setLiveScanStatus('aligning');
+        }
+      } finally {
+        scanBusyRef.current = false;
+      }
+    }, 800);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(scanTimer);
+    };
+  }, [
+    isOpen,
+    streamReady,
+    capturedPhoto,
+    cameraError,
+    referenceFacePhoto,
+    employeeName,
+    requireGps,
+    gpsAllowed,
+    gpsChecking,
+    gpsPing,
+    stopStream,
+    onConfirmCapture,
+    onClose,
+  ]);
 
   if (!isOpen) return null;
 
@@ -274,8 +367,10 @@ export const LiveCameraModal: React.FC<LiveCameraModalProps> = ({
     setFaceVerifiedOk(res.ok);
     setFaceVerifyMessage(res.message);
     if (res.ok) {
-      playSuccessChime();
+      setLiveScanStatus('matched');
+      playKeekSound();
     } else {
+      setLiveScanStatus('aligning');
       playAlertTone();
     }
   };
@@ -427,12 +522,26 @@ export const LiveCameraModal: React.FC<LiveCameraModalProps> = ({
               </div>
             )}
 
-            {/* Helpful Face Framing Guide Overlay (Unobstructed) */}
+            {/* Red -> Align Face | Green -> Matched Face Framing Guide Overlay */}
             {streamReady && !isStarting && (
               <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-6">
-                <div className="w-64 h-80 sm:w-80 sm:h-96 rounded-[44%] border-2 border-dashed border-white/65 shadow-[0_0_0_9999px_rgba(0,0,0,0.22)] flex items-end justify-center pb-4">
-                  <span className="px-3 py-1 rounded-full bg-white/90 text-[#0F172A] text-xs font-bold shadow-xs">
-                    Center Full Face Inside Frame
+                <div
+                  className={`w-64 h-80 sm:w-80 sm:h-96 rounded-[44%] border-4 transition-all duration-200 shadow-[0_0_0_9999px_rgba(0,0,0,0.28)] flex items-end justify-center pb-4 ${
+                    liveScanStatus === 'matched'
+                      ? 'border-emerald-400 ring-4 ring-emerald-500/45'
+                      : 'border-red-500 ring-4 ring-red-500/35'
+                  }`}
+                >
+                  <span
+                    className={`px-3.5 py-1.5 rounded-full text-xs font-extrabold shadow-sm ${
+                      liveScanStatus === 'matched'
+                        ? 'bg-emerald-500 text-white'
+                        : 'bg-red-600 text-white'
+                    }`}
+                  >
+                    {liveScanStatus === 'matched'
+                      ? 'Face Matched ✓ Dropping Attendance...'
+                      : 'Align your face properly inside the frame'}
                   </span>
                 </div>
               </div>

@@ -38,6 +38,7 @@ import {
   pushFullStateToSheets,
 } from '../utils/googleSheets';
 import {
+  DEFAULT_BRANCH2_NAME,
   DEFAULT_OFFICE_LAT,
   DEFAULT_OFFICE_LNG,
   DEFAULT_OFFICE_LOCATION_NAME,
@@ -55,8 +56,9 @@ import {
 export const STORAGE_KEY = 'wb_payments_2026_v2';
 const LEGACY_STORAGE_KEY = 'wb_payments_2026_v1';
 export const ADMIN_ACCESS_NO = '108';
+export const OWNER_ACCESS_PASSWORD = 'nbk';
 export const ADMIN_DELETE_PASSWORD = '7989736006';
-export const ADMIN_DELETE_CODES = [ADMIN_ACCESS_NO, ADMIN_DELETE_PASSWORD];
+export const ADMIN_DELETE_CODES = [OWNER_ACCESS_PASSWORD, ADMIN_ACCESS_NO, ADMIN_DELETE_PASSWORD];
 
 const DEFAULT_STORE: AppDataStore = {
   version: 2,
@@ -86,6 +88,10 @@ const DEFAULT_STORE: AppDataStore = {
     officeLng: DEFAULT_OFFICE_LNG,
     officeRadiusMeters: DEFAULT_OFFICE_RADIUS_METERS,
     officeLocationName: DEFAULT_OFFICE_LOCATION_NAME,
+    branch2Lat: null,
+    branch2Lng: null,
+    branch2RadiusMeters: DEFAULT_OFFICE_RADIUS_METERS,
+    branch2Name: DEFAULT_BRANCH2_NAME,
     settingsUpdatedAt: 1,
   },
 };
@@ -160,6 +166,15 @@ function loadInitialStore(): AppDataStore {
         officeLocationName:
           parsed.settings?.officeLocationName ||
           ((parsed.settings?.settingsUpdatedAt ?? 0) === 0 ? DEFAULT_OFFICE_LOCATION_NAME : ''),
+        branch2Lat:
+          typeof parsed.settings?.branch2Lat === 'number' ? parsed.settings.branch2Lat : null,
+        branch2Lng:
+          typeof parsed.settings?.branch2Lng === 'number' ? parsed.settings.branch2Lng : null,
+        branch2RadiusMeters:
+          typeof parsed.settings?.branch2RadiusMeters === 'number'
+            ? parsed.settings.branch2RadiusMeters
+            : DEFAULT_OFFICE_RADIUS_METERS,
+        branch2Name: parsed.settings?.branch2Name || DEFAULT_BRANCH2_NAME,
         settingsUpdatedAt:
           typeof parsed.settings?.settingsUpdatedAt === 'number' && parsed.settings.settingsUpdatedAt > 0
             ? parsed.settings.settingsUpdatedAt
@@ -2256,7 +2271,11 @@ export function useAppStore(isUnlocked = true) {
       'officeLat' in partial ||
       'officeLng' in partial ||
       'officeRadiusMeters' in partial ||
-      'officeLocationName' in partial;
+      'officeLocationName' in partial ||
+      'branch2Lat' in partial ||
+      'branch2Lng' in partial ||
+      'branch2RadiusMeters' in partial ||
+      'branch2Name' in partial;
     setStore((prev) => ({
       ...prev,
       settings: {
@@ -2317,6 +2336,15 @@ export function useAppStore(isUnlocked = true) {
               ? parsed.settings.officeRadiusMeters
               : 100,
           officeLocationName: parsed.settings?.officeLocationName || '',
+          branch2Lat:
+            typeof parsed.settings?.branch2Lat === 'number' ? parsed.settings.branch2Lat : null,
+          branch2Lng:
+            typeof parsed.settings?.branch2Lng === 'number' ? parsed.settings.branch2Lng : null,
+          branch2RadiusMeters:
+            typeof parsed.settings?.branch2RadiusMeters === 'number'
+              ? parsed.settings.branch2RadiusMeters
+              : 100,
+          branch2Name: parsed.settings?.branch2Name || DEFAULT_BRANCH2_NAME,
           settingsUpdatedAt: Date.now(),
         },
       });

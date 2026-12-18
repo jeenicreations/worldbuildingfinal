@@ -199,6 +199,36 @@ export function playAlertTone(): void {
 }
 
 /**
+ * Crisp "Keek" confirmation chirp played the instant Green live face-match succeeds
+ */
+export function playKeekSound(): void {
+  if (!isSoundEnabled()) return;
+  const ctx = getContext();
+  if (!ctx) return;
+
+  try {
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(1850, now);
+    osc.frequency.exponentialRampToValueAtTime(2480, now + 0.09);
+
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.exponentialRampToValueAtTime(0.16, now + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.13);
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.14);
+  } catch {
+    // ignore audio errors
+  }
+}
+
+/**
  * Optional voice announcement for Auto Face-Scan Kiosk confirmations
  */
 export function speakAttendanceConfirmation(text: string): void {

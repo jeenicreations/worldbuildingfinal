@@ -153,6 +153,10 @@ export function buildFirestoreCollectionDocs(
     officeLng: store.settings.officeLng ?? null,
     officeRadiusMeters: store.settings.officeRadiusMeters ?? 100,
     officeLocationName: store.settings.officeLocationName || '',
+    branch2Lat: store.settings.branch2Lat ?? null,
+    branch2Lng: store.settings.branch2Lng ?? null,
+    branch2RadiusMeters: store.settings.branch2RadiusMeters ?? 100,
+    branch2Name: store.settings.branch2Name || '',
     settingsUpdatedAt: store.settings.settingsUpdatedAt || 0,
     updatedAt: Date.now(),
   });
@@ -356,6 +360,11 @@ function reconstructStoreFromRawMaps(
               officeRadiusMeters:
                 typeof mainMeta.officeRadiusMeters === 'number' ? mainMeta.officeRadiusMeters : 100,
               officeLocationName: String(mainMeta.officeLocationName || ''),
+              branch2Lat: typeof mainMeta.branch2Lat === 'number' ? mainMeta.branch2Lat : null,
+              branch2Lng: typeof mainMeta.branch2Lng === 'number' ? mainMeta.branch2Lng : null,
+              branch2RadiusMeters:
+                typeof mainMeta.branch2RadiusMeters === 'number' ? mainMeta.branch2RadiusMeters : 100,
+              branch2Name: String(mainMeta.branch2Name || ''),
               settingsUpdatedAt:
                 typeof mainMeta.settingsUpdatedAt === 'number' ? mainMeta.settingsUpdatedAt : 0,
             },

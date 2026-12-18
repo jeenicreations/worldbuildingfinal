@@ -1,9 +1,10 @@
 import { AppSettings } from '../types';
 
-export const DEFAULT_OFFICE_LOCATION_NAME = 'WORLDBUILDING Office (Ongole, AP)';
+export const DEFAULT_OFFICE_LOCATION_NAME = 'Branch 1 — WORLDBUILDING Office (Ongole, AP)';
 export const DEFAULT_OFFICE_LAT = 15.513118;
 export const DEFAULT_OFFICE_LNG = 80.03592;
 export const DEFAULT_OFFICE_RADIUS_METERS = 100;
+export const DEFAULT_BRANCH2_NAME = 'Branch 2 — Secondary Office';
 
 export interface CoordinatesResult {
   lat: number;
@@ -74,12 +75,19 @@ export function getCurrentPositionPromise(
   });
 }
 
+export function isBranchConfigured(lat?: number | null, lng?: number | null): boolean {
+  return (
+    typeof lat === 'number' &&
+    Number.isFinite(lat) &&
+    typeof lng === 'number' &&
+    Number.isFinite(lng)
+  );
+}
+
 export function isOfficeGeofenceConfigured(settings: AppSettings): boolean {
   return (
-    typeof settings.officeLat === 'number' &&
-    Number.isFinite(settings.officeLat) &&
-    typeof settings.officeLng === 'number' &&
-    Number.isFinite(settings.officeLng)
+    isBranchConfigured(settings.officeLat, settings.officeLng) ||
+    isBranchConfigured(settings.branch2Lat, settings.branch2Lng)
   );
 }
 
@@ -92,45 +100,77 @@ export function verifyInsideOfficeRadius(
   configured: boolean;
   distanceMeters: number;
   radiusMeters: number;
+  branchLabel?: string;
   message: string;
 } {
-  const radiusMeters =
-    typeof settings.officeRadiusMeters === 'number' && settings.officeRadiusMeters > 0
-      ? settings.officeRadiusMeters
-      : 100;
+  const b1Configured = isBranchConfigured(settings.officeLat, settings.officeLng);
+  const b2Configured = isBranchConfigured(settings.branch2Lat, settings.branch2Lng);
 
-  if (!isOfficeGeofenceConfigured(settings)) {
+  if (!b1Configured && !b2Configured) {
     return {
       allowed: true,
       configured: false,
       distanceMeters: 0,
-      radiusMeters,
+      radiusMeters:
+        typeof settings.officeRadiusMeters === 'number' && settings.officeRadiusMeters > 0
+          ? settings.officeRadiusMeters
+          : 100,
       message: 'Office GPS coordinates not locked yet in Settings — GPS ping recorded.',
     };
   }
 
-  const distanceMeters = calculateHaversineDistanceMeters(
-    lat,
-    lng,
-    settings.officeLat!,
-    settings.officeLng!
-  );
+  const branches: { name: string; distance: number; radius: number }[] = [];
 
-  if (distanceMeters <= radiusMeters) {
+  if (b1Configured) {
+    const r1 =
+      typeof settings.officeRadiusMeters === 'number' && settings.officeRadiusMeters > 0
+        ? settings.officeRadiusMeters
+        : 100;
+    const d1 = calculateHaversineDistanceMeters(lat, lng, settings.officeLat!, settings.officeLng!);
+    branches.push({
+      name: settings.officeLocationName?.trim() || 'Branch 1 (Primary Office)',
+      distance: d1,
+      radius: r1,
+    });
+  }
+
+  if (b2Configured) {
+    const r2 =
+      typeof settings.branch2RadiusMeters === 'number' && settings.branch2RadiusMeters > 0
+        ? settings.branch2RadiusMeters
+        : 100;
+    const d2 = calculateHaversineDistanceMeters(lat, lng, settings.branch2Lat!, settings.branch2Lng!);
+    branches.push({
+      name: settings.branch2Name?.trim() || 'Branch 2 (Secondary Office)',
+      distance: d2,
+      radius: r2,
+    });
+  }
+
+  // Allow attendance if user is physically inside EITHER Branch 1 OR Branch 2
+  const matched = branches.filter((b) => b.distance <= b.radius).sort((a, b) => a.distance - b.distance)[0];
+  if (matched) {
     return {
       allowed: true,
       configured: true,
-      distanceMeters,
-      radiusMeters,
-      message: `Verified Inside Office (${distanceMeters}m from office • Limit ${radiusMeters}m)`,
+      distanceMeters: matched.distance,
+      radiusMeters: matched.radius,
+      branchLabel: matched.name,
+      message: `Verified Inside ${matched.name} (${matched.distance}m from office • Limit ${matched.radius}m)`,
     };
   }
+
+  const nearest = [...branches].sort((a, b) => a.distance - b.distance)[0];
+  const msg =
+    branches.length >= 2
+      ? `You are outside both office branch locations — currently ${branches[0].distance}m from ${branches[0].name} & ${branches[1].distance}m from ${branches[1].name}. Please reach Branch 1 or Branch 2 to mark attendance.`
+      : `You are outside the office location — currently ${nearest.distance} meters away (Allowed: ${nearest.radius}m). Please reach the office to mark attendance.`;
 
   return {
     allowed: false,
     configured: true,
-    distanceMeters,
-    radiusMeters,
-    message: `You are outside the office location — currently ${distanceMeters} meters away (Allowed: ${radiusMeters}m). Please reach the office to mark attendance.`,
+    distanceMeters: nearest.distance,
+    radiusMeters: nearest.radius,
+    message: msg,
   };
 }

@@ -11,12 +11,14 @@ import {
   RefreshCw,
   Upload,
 } from 'lucide-react';
+import { OWNER_ACCESS_CODE } from '../components/AdminAccessGate';
 import { AppSettings, DbSyncStatus, SyncStatus } from '../types';
 import { fetchBackendHealth } from '../utils/backendApi';
 import { formatDateTimeIST } from '../utils/calendar2026';
 import { firebaseConfig } from '../utils/firebaseDb';
 import { CLOUD_SYNC_URL, isValidCloudSyncUrl } from '../utils/googleSheets';
-import { getCurrentPositionPromise } from '../utils/gps';
+import { DEFAULT_BRANCH2_NAME, DEFAULT_OFFICE_LOCATION_NAME, getCurrentPositionPromise } from '../utils/gps';
+import { playAlertTone, playSuccessChime } from '../utils/sound';
 import APPS_SCRIPT_SNIPPET from '../../google-apps-script/Code.gs?raw';
 
 interface GoogleSheetsSettingsViewProps {
@@ -61,7 +63,7 @@ export const GoogleSheetsSettingsView: React.FC<GoogleSheetsSettingsViewProps> =
   );
   const [sheetTitleInput, setSheetTitleInput] = useState(settings.sheetTitle);
   const [gpsLocationName, setGpsLocationName] = useState(
-    settings.officeLocationName || 'WORLDBUILDING Office'
+    settings.officeLocationName || DEFAULT_OFFICE_LOCATION_NAME
   );
   const [gpsLat, setGpsLat] = useState(
     settings.officeLat != null ? String(settings.officeLat) : ''
@@ -72,7 +74,28 @@ export const GoogleSheetsSettingsView: React.FC<GoogleSheetsSettingsViewProps> =
   const [gpsRadius, setGpsRadius] = useState(
     String(settings.officeRadiusMeters || 100)
   );
-  const [gpsDetecting, setGpsDetecting] = useState(false);
+  const [gpsDetectingBranch, setGpsDetectingBranch] = useState<1 | 2 | null>(null);
+
+  // Branch 2 (Secondary Office)
+  const [branch2Name, setBranch2Name] = useState(
+    settings.branch2Name || DEFAULT_BRANCH2_NAME
+  );
+  const [branch2Lat, setBranch2Lat] = useState(
+    settings.branch2Lat != null ? String(settings.branch2Lat) : ''
+  );
+  const [branch2Lng, setBranch2Lng] = useState(
+    settings.branch2Lng != null ? String(settings.branch2Lng) : ''
+  );
+  const [branch2Radius, setBranch2Radius] = useState(
+    String(settings.branch2RadiusMeters || 100)
+  );
+
+  // Owner password lock (`nbk`) before saving GPS changes
+  const [gpsUnlockModalOpen, setGpsUnlockModalOpen] = useState(false);
+  const [gpsPasswordInput, setGpsPasswordInput] = useState('');
+  const [gpsPasswordError, setGpsPasswordError] = useState('');
+  const [gpsPendingAction, setGpsPendingAction] = useState<'save' | 'clear-b1' | 'clear-b2' | null>(null);
+
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
   const [copied, setCopied] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -236,8 +259,8 @@ export const GoogleSheetsSettingsView: React.FC<GoogleSheetsSettingsViewProps> =
         </div>
       </div>
 
-      {/* Office GPS Geofencing Settings */}
-      <div className="glass-card rounded-2xl p-6 space-y-4 border border-sky-200">
+      {/* Dual-Branch Office GPS Geofencing Settings (Protected by Owner Password nbk) */}
+      <div className="glass-card rounded-2xl p-6 space-y-5 border border-sky-200">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
             <div className="h-9 w-9 rounded-xl bg-sky-100 border border-sky-200 text-sky-800 flex items-center justify-center">
@@ -245,117 +268,282 @@ export const GoogleSheetsSettingsView: React.FC<GoogleSheetsSettingsViewProps> =
             </div>
             <div>
               <h3 className="font-display font-bold text-[#0F172A] text-sm sm:text-base">
-                Office GPS Geofencing &amp; Live Radar Coordinates
+                Dual-Branch GPS Geofencing Settings (Owner Password Locked)
               </h3>
               <p className="text-xs text-slate-600">
-                Restrict employee portal Check-In / Check-Out to within your allowed office radius.
+                Staff can drop Face-Match attendance when physically inside Branch 1 OR Branch 2. Changes require Owner Password (<code className="font-bold">nbk</code>) to save.
               </p>
             </div>
           </div>
-
-          <button
-            type="button"
-            disabled={gpsDetecting}
-            onClick={async () => {
-              setGpsDetecting(true);
-              try {
-                const pos = await getCurrentPositionPromise();
-                const latStr = pos.lat.toFixed(6);
-                const lngStr = pos.lng.toFixed(6);
-                setGpsLat(latStr);
-                setGpsLng(lngStr);
-                onUpdateSettings({
-                  officeLocationName: gpsLocationName.trim() || 'WORLDBUILDING Office',
-                  officeLat: Number(latStr),
-                  officeLng: Number(lngStr),
-                  officeRadiusMeters: Math.max(20, parseInt(gpsRadius, 10) || 100),
-                  settingsUpdatedAt: Date.now(),
-                });
-                setFeedback({
-                  ok: true,
-                  text: `Office GPS locked to current coordinates (${latStr}, ${lngStr}) within ${
-                    Math.max(20, parseInt(gpsRadius, 10) || 100)
-                  }m.`,
-                });
-              } catch (err) {
-                setFeedback({
-                  ok: false,
-                  text: err instanceof Error ? err.message : 'Unable to detect GPS location.',
-                });
-              } finally {
-                setGpsDetecting(false);
-              }
-            }}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-sky-600 text-white hover:bg-sky-700 cursor-pointer disabled:opacity-60"
-          >
-            <Navigation className="h-3.5 w-3.5" />
-            {gpsDetecting ? 'Detecting GPS...' : 'Use My Current Location as Office'}
-          </button>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          <div>
-            <label className="block text-[11px] font-bold uppercase text-slate-600 mb-1">
-              Office Location Name
-            </label>
-            <input
-              type="text"
-              value={gpsLocationName}
-              onChange={(e) => setGpsLocationName(e.target.value)}
-              placeholder="WORLDBUILDING Office"
-              className="glass-input w-full px-3 py-2 rounded-xl text-xs font-semibold"
-            />
+        {/* Branch 1 (Primary Office) */}
+        <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-extrabold uppercase tracking-wider text-emerald-800">
+              Branch 1 (Primary Office)
+            </span>
+            <button
+              type="button"
+              disabled={gpsDetectingBranch !== null}
+              onClick={async () => {
+                setGpsDetectingBranch(1);
+                try {
+                  const pos = await getCurrentPositionPromise();
+                  setGpsLat(pos.lat.toFixed(6));
+                  setGpsLng(pos.lng.toFixed(6));
+                  setFeedback({
+                    ok: true,
+                    text: `Branch 1 GPS coordinates staged (${pos.lat.toFixed(6)}, ${pos.lng.toFixed(6)}). Click "Save Dual-Branch GPS Settings" and enter Owner Password to apply.`,
+                  });
+                } catch (err) {
+                  setFeedback({
+                    ok: false,
+                    text: err instanceof Error ? err.message : 'Unable to detect GPS location.',
+                  });
+                } finally {
+                  setGpsDetectingBranch(null);
+                }
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-sky-600 text-white hover:bg-sky-700 cursor-pointer disabled:opacity-60"
+            >
+              <Navigation className="h-3.5 w-3.5" />
+              {gpsDetectingBranch === 1 ? 'Detecting GPS...' : 'Use Current Location (Branch 1)'}
+            </button>
           </div>
-          <div>
-            <label className="block text-[11px] font-bold uppercase text-slate-600 mb-1">
-              Office Latitude
-            </label>
-            <input
-              type="text"
-              inputMode="decimal"
-              value={gpsLat}
-              onChange={(e) => setGpsLat(e.target.value)}
-              placeholder="e.g. 17.385044"
-              className="glass-input w-full px-3 py-2 rounded-xl text-xs font-mono"
-            />
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div>
+              <label className="block text-[11px] font-bold uppercase text-slate-600 mb-1">
+                Branch 1 Name
+              </label>
+              <input
+                type="text"
+                value={gpsLocationName}
+                onChange={(e) => setGpsLocationName(e.target.value)}
+                placeholder="Branch 1 — Ongole Office"
+                className="glass-input w-full px-3 py-2 rounded-xl text-xs font-semibold"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-bold uppercase text-slate-600 mb-1">
+                Branch 1 Latitude
+              </label>
+              <input
+                type="text"
+                inputMode="decimal"
+                value={gpsLat}
+                onChange={(e) => setGpsLat(e.target.value)}
+                placeholder="e.g. 15.513118"
+                className="glass-input w-full px-3 py-2 rounded-xl text-xs font-mono"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-bold uppercase text-slate-600 mb-1">
+                Branch 1 Longitude
+              </label>
+              <input
+                type="text"
+                inputMode="decimal"
+                value={gpsLng}
+                onChange={(e) => setGpsLng(e.target.value)}
+                placeholder="e.g. 80.03592"
+                className="glass-input w-full px-3 py-2 rounded-xl text-xs font-mono"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-bold uppercase text-slate-600 mb-1">
+                Radius (Meters)
+              </label>
+              <input
+                type="number"
+                min={20}
+                max={5000}
+                value={gpsRadius}
+                onChange={(e) => setGpsRadius(e.target.value)}
+                className="glass-input w-full px-3 py-2 rounded-xl text-xs font-bold tabular-nums"
+              />
+            </div>
           </div>
-          <div>
-            <label className="block text-[11px] font-bold uppercase text-slate-600 mb-1">
-              Office Longitude
-            </label>
-            <input
-              type="text"
-              inputMode="decimal"
-              value={gpsLng}
-              onChange={(e) => setGpsLng(e.target.value)}
-              placeholder="e.g. 78.486671"
-              className="glass-input w-full px-3 py-2 rounded-xl text-xs font-mono"
-            />
+        </div>
+
+        {/* Branch 2 (Secondary Office) */}
+        <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-extrabold uppercase tracking-wider text-indigo-800">
+              Branch 2 (Secondary Office)
+            </span>
+            <button
+              type="button"
+              disabled={gpsDetectingBranch !== null}
+              onClick={async () => {
+                setGpsDetectingBranch(2);
+                try {
+                  const pos = await getCurrentPositionPromise();
+                  setBranch2Lat(pos.lat.toFixed(6));
+                  setBranch2Lng(pos.lng.toFixed(6));
+                  setFeedback({
+                    ok: true,
+                    text: `Branch 2 GPS coordinates staged (${pos.lat.toFixed(6)}, ${pos.lng.toFixed(6)}). Click "Save Dual-Branch GPS Settings" and enter Owner Password to apply.`,
+                  });
+                } catch (err) {
+                  setFeedback({
+                    ok: false,
+                    text: err instanceof Error ? err.message : 'Unable to detect GPS location.',
+                  });
+                } finally {
+                  setGpsDetectingBranch(null);
+                }
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-indigo-600 text-white hover:bg-indigo-700 cursor-pointer disabled:opacity-60"
+            >
+              <Navigation className="h-3.5 w-3.5" />
+              {gpsDetectingBranch === 2 ? 'Detecting GPS...' : 'Use Current Location (Branch 2)'}
+            </button>
           </div>
-          <div>
-            <label className="block text-[11px] font-bold uppercase text-slate-600 mb-1">
-              Allowed Radius (Meters)
-            </label>
-            <input
-              type="number"
-              min={20}
-              max={5000}
-              value={gpsRadius}
-              onChange={(e) => setGpsRadius(e.target.value)}
-              className="glass-input w-full px-3 py-2 rounded-xl text-xs font-bold tabular-nums"
-            />
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div>
+              <label className="block text-[11px] font-bold uppercase text-slate-600 mb-1">
+                Branch 2 Name
+              </label>
+              <input
+                type="text"
+                value={branch2Name}
+                onChange={(e) => setBranch2Name(e.target.value)}
+                placeholder="Branch 2 — Secondary Office"
+                className="glass-input w-full px-3 py-2 rounded-xl text-xs font-semibold"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-bold uppercase text-slate-600 mb-1">
+                Branch 2 Latitude
+              </label>
+              <input
+                type="text"
+                inputMode="decimal"
+                value={branch2Lat}
+                onChange={(e) => setBranch2Lat(e.target.value)}
+                placeholder="Optional Latitude"
+                className="glass-input w-full px-3 py-2 rounded-xl text-xs font-mono"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-bold uppercase text-slate-600 mb-1">
+                Branch 2 Longitude
+              </label>
+              <input
+                type="text"
+                inputMode="decimal"
+                value={branch2Lng}
+                onChange={(e) => setBranch2Lng(e.target.value)}
+                placeholder="Optional Longitude"
+                className="glass-input w-full px-3 py-2 rounded-xl text-xs font-mono"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-bold uppercase text-slate-600 mb-1">
+                Radius (Meters)
+              </label>
+              <input
+                type="number"
+                min={20}
+                max={5000}
+                value={branch2Radius}
+                onChange={(e) => setBranch2Radius(e.target.value)}
+                className="glass-input w-full px-3 py-2 rounded-xl text-xs font-bold tabular-nums"
+              />
+            </div>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-[11px] text-slate-500">
-            Leave Latitude/Longitude empty if you want to allow check-ins without GPS distance restriction.
+            Saving or clearing GPS coordinates requires Owner Password to prevent accidental taps.
           </span>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {(gpsLat || gpsLng) && (
               <button
                 type="button"
                 onClick={() => {
+                  setGpsPasswordInput('');
+                  setGpsPasswordError('');
+                  setGpsPendingAction('clear-b1');
+                  setGpsUnlockModalOpen(true);
+                }}
+                className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 border border-slate-300 hover:bg-slate-200 cursor-pointer"
+              >
+                Clear Branch 1
+              </button>
+            )}
+            {(branch2Lat || branch2Lng) && (
+              <button
+                type="button"
+                onClick={() => {
+                  setGpsPasswordInput('');
+                  setGpsPasswordError('');
+                  setGpsPendingAction('clear-b2');
+                  setGpsUnlockModalOpen(true);
+                }}
+                className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 border border-slate-300 hover:bg-slate-200 cursor-pointer"
+              >
+                Clear Branch 2
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                const p1Lat = gpsLat.trim() ? Number(gpsLat) : null;
+                const p1Lng = gpsLng.trim() ? Number(gpsLng) : null;
+                const p2Lat = branch2Lat.trim() ? Number(branch2Lat) : null;
+                const p2Lng = branch2Lng.trim() ? Number(branch2Lng) : null;
+                if (
+                  (p1Lat !== null && !Number.isFinite(p1Lat)) ||
+                  (p1Lng !== null && !Number.isFinite(p1Lng)) ||
+                  (p2Lat !== null && !Number.isFinite(p2Lat)) ||
+                  (p2Lng !== null && !Number.isFinite(p2Lng))
+                ) {
+                  setFeedback({
+                    ok: false,
+                    text: 'Enter valid numeric Latitude and Longitude coordinates.',
+                  });
+                  return;
+                }
+                setGpsPasswordInput('');
+                setGpsPasswordError('');
+                setGpsPendingAction('save');
+                setGpsUnlockModalOpen(true);
+              }}
+              className="px-4 py-2 rounded-xl text-xs font-bold bg-[#0F172A] text-white hover:bg-slate-800 cursor-pointer"
+            >
+              Save Dual-Branch GPS Settings
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Owner Password Modal (`nbk`) to Save / Clear GPS Settings */}
+      {gpsUnlockModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 backdrop-blur-xs p-4">
+          <div className="bg-white rounded-3xl max-w-sm w-full p-6 border border-slate-200 shadow-2xl space-y-4">
+            <div>
+              <h4 className="font-display font-bold text-base text-[#0F172A]">
+                Owner Password Required to Save GPS
+              </h4>
+              <p className="text-xs text-slate-600 mt-1">
+                Enter Owner Password to commit these Dual-Branch GPS changes to Cloud Sync.
+              </p>
+            </div>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (gpsPasswordInput.trim() !== OWNER_ACCESS_CODE) {
+                  playAlertTone();
+                  setGpsPasswordError('Incorrect Owner Password. GPS settings not saved.');
+                  return;
+                }
+                playSuccessChime();
+                if (gpsPendingAction === 'clear-b1') {
                   setGpsLat('');
                   setGpsLng('');
                   onUpdateSettings({
@@ -363,48 +551,80 @@ export const GoogleSheetsSettingsView: React.FC<GoogleSheetsSettingsViewProps> =
                     officeLng: null,
                     settingsUpdatedAt: Date.now(),
                   });
-                  setFeedback({ ok: true, text: 'Office GPS geofence cleared.' });
-                }}
-                className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 border border-slate-300 hover:bg-slate-200 cursor-pointer"
-              >
-                Clear GPS
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => {
-                const parsedLat = gpsLat.trim() ? Number(gpsLat) : null;
-                const parsedLng = gpsLng.trim() ? Number(gpsLng) : null;
-                if (
-                  (parsedLat !== null && !Number.isFinite(parsedLat)) ||
-                  (parsedLng !== null && !Number.isFinite(parsedLng))
-                ) {
-                  setFeedback({ ok: false, text: 'Enter valid numeric Latitude and Longitude.' });
-                  return;
+                  setFeedback({ ok: true, text: 'Branch 1 GPS geofence cleared & synced ✓' });
+                } else if (gpsPendingAction === 'clear-b2') {
+                  setBranch2Lat('');
+                  setBranch2Lng('');
+                  onUpdateSettings({
+                    branch2Lat: null,
+                    branch2Lng: null,
+                    settingsUpdatedAt: Date.now(),
+                  });
+                  setFeedback({ ok: true, text: 'Branch 2 GPS geofence cleared & synced ✓' });
+                } else {
+                  const p1Lat = gpsLat.trim() ? Number(gpsLat) : null;
+                  const p1Lng = gpsLng.trim() ? Number(gpsLng) : null;
+                  const r1 = Math.max(20, parseInt(gpsRadius, 10) || 100);
+                  const p2Lat = branch2Lat.trim() ? Number(branch2Lat) : null;
+                  const p2Lng = branch2Lng.trim() ? Number(branch2Lng) : null;
+                  const r2 = Math.max(20, parseInt(branch2Radius, 10) || 100);
+                  onUpdateSettings({
+                    officeLocationName: gpsLocationName.trim() || DEFAULT_OFFICE_LOCATION_NAME,
+                    officeLat: p1Lat,
+                    officeLng: p1Lng,
+                    officeRadiusMeters: r1,
+                    branch2Name: branch2Name.trim() || DEFAULT_BRANCH2_NAME,
+                    branch2Lat: p2Lat,
+                    branch2Lng: p2Lng,
+                    branch2RadiusMeters: r2,
+                    settingsUpdatedAt: Date.now(),
+                  });
+                  setFeedback({
+                    ok: true,
+                    text: 'Dual-Branch GPS Geofence settings saved & synced ✓',
+                  });
                 }
-                const rad = Math.max(20, parseInt(gpsRadius, 10) || 100);
-                onUpdateSettings({
-                  officeLocationName: gpsLocationName.trim() || 'WORLDBUILDING Office',
-                  officeLat: parsedLat,
-                  officeLng: parsedLng,
-                  officeRadiusMeters: rad,
-                  settingsUpdatedAt: Date.now(),
-                });
-                setFeedback({
-                  ok: true,
-                  text:
-                    parsedLat !== null && parsedLng !== null
-                      ? `Office GPS Geofence saved (${rad}m radius) and synced.`
-                      : 'Office location settings saved.',
-                });
+                setGpsUnlockModalOpen(false);
+                setGpsPendingAction(null);
               }}
-              className="px-4 py-1.5 rounded-xl text-xs font-bold bg-[#0F172A] text-white hover:bg-slate-800 cursor-pointer"
+              className="space-y-3"
             >
-              Save GPS Settings
-            </button>
+              <input
+                type="password"
+                autoFocus
+                value={gpsPasswordInput}
+                onChange={(e) => {
+                  setGpsPasswordInput(e.target.value);
+                  setGpsPasswordError('');
+                }}
+                placeholder="Enter Owner Password..."
+                className="glass-input w-full px-3.5 py-2.5 rounded-xl text-sm font-bold text-center"
+              />
+              {gpsPasswordError && (
+                <p className="text-xs font-bold text-rose-700 text-center">{gpsPasswordError}</p>
+              )}
+              <div className="flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setGpsUnlockModalOpen(false);
+                    setGpsPendingAction(null);
+                  }}
+                  className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 rounded-xl text-xs font-bold bg-[#0F172A] text-white hover:bg-slate-800 cursor-pointer"
+                >
+                  Verify &amp; Save
+                </button>
+              </div>
+            </form>
           </div>
         </div>
-      </div>
+      )}
 
       {/* Express.js + Firebase Backend Card */}
       <div className="glass-card rounded-2xl p-6 space-y-4">

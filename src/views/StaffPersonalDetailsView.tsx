@@ -26,6 +26,7 @@ import {
 import { StaffProfile } from '../types';
 import { calculateAgeFromDOB, formatReadableDate } from '../utils/calendar2026';
 import { hexToSoftBg } from '../utils/colors';
+import { buildEmployeePortalUrl } from '../utils/empLink';
 import { formatAadhaar, formatEmployeeDisplayName, getInitials } from '../utils/format';
 
 interface StaffPersonalDetailsViewProps {
@@ -52,24 +53,19 @@ export const StaffPersonalDetailsView: React.FC<StaffPersonalDetailsViewProps> =
   const [zoomDoc, setZoomDoc] = useState<{ src: string; title: string } | null>(null);
   const [copiedId, setCopiedId] = useState<number | null>(null);
 
-  const getPersonalLink = (staffId: number) =>
-    typeof window !== 'undefined'
-      ? `${window.location.origin}/?empId=${staffId}`
-      : `/?empId=${staffId}`;
-
-  const handleCopyPersonalLink = async (staffId: number) => {
-    const url = getPersonalLink(staffId);
+  const handleCopyPersonalLink = async (staff: StaffProfile) => {
+    const url = buildEmployeePortalUrl(staff);
     try {
       await navigator.clipboard.writeText(url);
-      setCopiedId(staffId);
-      setTimeout(() => setCopiedId((prev) => (prev === staffId ? null : prev)), 2000);
+      setCopiedId(staff.id);
+      setTimeout(() => setCopiedId((prev) => (prev === staff.id ? null : prev)), 2000);
     } catch {
       window.prompt('Copy Personal Employee Link:', url);
     }
   };
 
   const handleSharePersonalLink = async (staff: StaffProfile) => {
-    const url = getPersonalLink(staff.id);
+    const url = buildEmployeePortalUrl(staff);
     if (navigator.share) {
       try {
         await navigator.share({
@@ -85,7 +81,7 @@ export const StaffPersonalDetailsView: React.FC<StaffPersonalDetailsViewProps> =
         // fallback to copy
       }
     }
-    await handleCopyPersonalLink(staff.id);
+    await handleCopyPersonalLink(staff);
   };
 
   const filtered = useMemo(() => {
@@ -241,8 +237,8 @@ export const StaffPersonalDetailsView: React.FC<StaffPersonalDetailsViewProps> =
                         </span>
                         <button
                           type="button"
-                          onClick={() => void handleCopyPersonalLink(staff.id)}
-                          title={`Copy personal link /?empId=${staff.id}`}
+                          onClick={() => void handleCopyPersonalLink(staff)}
+                          title={`Copy personal link ${buildEmployeePortalUrl(staff)}`}
                           className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-sky-50 text-sky-800 border border-sky-200 hover:bg-sky-100 text-[11px] font-bold cursor-pointer"
                         >
                           {copiedId === staff.id ? (

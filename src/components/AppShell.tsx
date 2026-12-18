@@ -12,6 +12,7 @@ import {
   IndianRupee,
   Link2,
   Loader2,
+  LogOut,
   Radio,
   RefreshCw,
   Trash2,
@@ -21,13 +22,15 @@ import {
   Wallet,
   X,
 } from 'lucide-react';
-import { DbSyncStatus, NavSection, SyncStatus } from '../types';
+import { AccessRole, DbSyncStatus, NavSection, SyncStatus } from '../types';
 import { formatISTTimeOnly } from '../utils/calendar2026';
 import { isSoundEnabled, setSoundEnabled } from '../utils/sound';
 
 interface AppShellProps {
   activeSection: NavSection;
   onSelectSection: (section: NavSection) => void;
+  accessRole: AccessRole;
+  onLockOut: () => void;
   syncStatus: SyncStatus;
   syncMessage?: string;
   firebaseStatus: DbSyncStatus;
@@ -133,6 +136,8 @@ const NAV_ITEMS: NavItemConfig[] = [
 export const AppShell: React.FC<AppShellProps> = ({
   activeSection,
   onSelectSection,
+  accessRole,
+  onLockOut,
   syncStatus,
   syncMessage,
   firebaseStatus,
@@ -183,7 +188,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                 WORLDBUILDING PAYMENTS
               </h1>
               <p className="text-[10px] sm:text-xs font-semibold tracking-wider text-slate-600 uppercase truncate">
-                EMPLOYEE DAILY EARNINGS, INCENTIVES, EDITORS VIDEO LOG, FACE-MATCH GPS ATTENDANCE &amp; HR RECORDS
+                EMPLOYEE DAILY EARNINGS, INCENTIVES, EDITORS VIDEO LOG, DUAL-BRANCH GPS FACE-MATCH ATTENDANCE &amp; HR RECORDS
               </p>
             </div>
           </div>
@@ -323,6 +328,24 @@ export const AppShell: React.FC<AppShellProps> = ({
                 <span className="hidden sm:inline">PDF</span>
               </button>
             )}
+
+            <button
+              type="button"
+              onClick={onLockOut}
+              title={`Current Role: ${
+                accessRole === 'owner' ? 'Owner Full Access' : 'Manager (Daily Only)'
+              } — Click to Lock / Switch Password`}
+              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-xs font-bold border cursor-pointer ${
+                accessRole === 'owner'
+                  ? 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100'
+                  : 'bg-sky-50 text-sky-800 border-sky-200 hover:bg-sky-100'
+              }`}
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              <span className="hidden lg:inline">
+                {accessRole === 'owner' ? 'Owner' : 'Manager'}
+              </span>
+            </button>
           </div>
         </div>
       </header>
@@ -355,7 +378,16 @@ export const AppShell: React.FC<AppShellProps> = ({
             </div>
 
             <nav className="flex-1 overflow-y-auto p-4 space-y-2.5">
-              {NAV_ITEMS.map((item) => {
+              {NAV_ITEMS.filter((item) => {
+                if (accessRole === 'manager') {
+                  return (
+                    item.id !== 'salary-payouts' &&
+                    item.id !== 'recently-deleted' &&
+                    item.id !== 'old-employees'
+                  );
+                }
+                return true;
+              }).map((item) => {
                 const Icon = item.icon;
                 const isActive = activeSection === item.id;
                 const countBadge =

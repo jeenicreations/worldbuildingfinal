@@ -146,13 +146,22 @@ export const OfficeRadarView: React.FC<OfficeRadarViewProps> = ({
             {geofenceConfigured ? (
               <>
                 <div className="text-xs sm:text-sm font-bold text-[#0F172A]">
-                  Geofence Active: {settings.officeLocationName || 'WORLDBUILDING Office'} (Radius:{' '}
-                  {settings.officeRadiusMeters || 100}m)
+                  Dual-Branch Geofence Active &bull; Date: {todayIst}
                 </div>
-                <div className="text-[11px] text-slate-600 tabular-nums mt-0.5">
-                  Office Coordinates: {Number(settings.officeLat).toFixed(5)},{' '}
-                  {Number(settings.officeLng).toFixed(5)} &bull; Date: {todayIst}
-                </div>
+                {settings.officeLat != null && settings.officeLng != null && (
+                  <div className="text-[11px] text-slate-700 tabular-nums mt-0.5">
+                    <strong>{settings.officeLocationName || 'Branch 1'}:</strong>{' '}
+                    {Number(settings.officeLat).toFixed(5)}, {Number(settings.officeLng).toFixed(5)}{' '}
+                    ({settings.officeRadiusMeters || 100}m)
+                  </div>
+                )}
+                {settings.branch2Lat != null && settings.branch2Lng != null && (
+                  <div className="text-[11px] text-slate-700 tabular-nums mt-0.5">
+                    <strong>{settings.branch2Name || 'Branch 2'}:</strong>{' '}
+                    {Number(settings.branch2Lat).toFixed(5)}, {Number(settings.branch2Lng).toFixed(5)}{' '}
+                    ({settings.branch2RadiusMeters || 100}m)
+                  </div>
+                )}
               </>
             ) : (
               <>
@@ -288,7 +297,7 @@ export const OfficeRadarView: React.FC<OfficeRadarViewProps> = ({
                     {distanceMeters != null && (
                       <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-200 text-[11px] font-semibold text-slate-700 tabular-nums">
                         <Navigation className="h-3 w-3 text-indigo-600" />
-                        {distanceMeters}m from office
+                        {distanceMeters}m{radar?.branchLabel ? ` (${radar.branchLabel})` : ' from office'}
                       </span>
                     )}
 

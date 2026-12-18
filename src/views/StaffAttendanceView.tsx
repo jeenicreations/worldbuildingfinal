@@ -6,8 +6,10 @@ import {
   Plus,
   ScanFace,
   Search,
+  Sparkles,
   Trash2,
   UserMinus,
+  Volume2,
   X,
   ZoomIn,
 } from 'lucide-react';
@@ -36,6 +38,11 @@ import {
   getTodayIST2026,
 } from '../utils/calendar2026';
 import { formatEmployeeDisplayName } from '../utils/format';
+import {
+  MotuPatluAnnouncement,
+  buildMotuPatluAttendanceAnnouncement,
+  speakMotuPatluVoice,
+} from '../utils/motuPatluVoice';
 
 interface StaffAttendanceViewProps {
   selectedDate: string;
@@ -45,6 +52,7 @@ interface StaffAttendanceViewProps {
   staffById: Map<number, StaffProfile>;
   dailyAttendance: Record<string, Record<string, AttendanceRecord>>;
   settings: AppSettings;
+  yesterdayTopPerformer?: { name: string; amount: number } | null;
   onAddStaffToAttendance: (staffId: number) => { ok: boolean; error?: string };
   onCheckInCapture: (
     staffId: number,
@@ -88,6 +96,7 @@ export const StaffAttendanceView: React.FC<StaffAttendanceViewProps> = ({
   staffById,
   dailyAttendance,
   settings,
+  yesterdayTopPerformer,
   onAddStaffToAttendance,
   onCheckInCapture,
   onCheckOutCapture,
@@ -111,6 +120,7 @@ export const StaffAttendanceView: React.FC<StaffAttendanceViewProps> = ({
 
   const [zoomPhoto, setZoomPhoto] = useState<ZoomPhotoState | null>(null);
   const [dropMessage, setDropMessage] = useState('');
+  const [voiceAnnouncement, setVoiceAnnouncement] = useState<MotuPatluAnnouncement | null>(null);
 
   const monthMeta = getMonthMetaFromIso(selectedDate);
   const dayInfo = getDayInfo2026(selectedDate);
@@ -284,6 +294,45 @@ export const StaffAttendanceView: React.FC<StaffAttendanceViewProps> = ({
           >
             <X className="h-4 w-4" />
           </button>
+        </div>
+      )}
+
+      {voiceAnnouncement && (
+        <div className="p-4 rounded-2xl bg-gradient-to-r from-amber-50 via-yellow-50 to-orange-50 border border-amber-300 space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-extrabold text-amber-900 uppercase tracking-wider flex items-center gap-1.5">
+              <Sparkles className="h-4 w-4 text-amber-600" />
+              AI Sales Assistant (Motu-Patlu Voice)
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => speakMotuPatluVoice(voiceAnnouncement.fullSpokenText)}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-600 text-white text-[11px] font-bold hover:bg-amber-700 cursor-pointer"
+              >
+                <Volume2 className="h-3.5 w-3.5" />
+                Replay
+              </button>
+              <button
+                type="button"
+                onClick={() => setVoiceAnnouncement(null)}
+                className="p-1 rounded-lg hover:bg-amber-100 cursor-pointer"
+              >
+                <X className="h-4 w-4 text-amber-900" />
+              </button>
+            </div>
+          </div>
+          <p className="text-xs font-extrabold text-emerald-900 bg-white/85 px-3 py-1.5 rounded-xl border border-emerald-200">
+            {voiceAnnouncement.bonusToast}
+          </p>
+          <p className="text-xs sm:text-sm font-bold text-[#0F172A] leading-relaxed">
+            {voiceAnnouncement.personalDialogue}
+          </p>
+          {voiceAnnouncement.topPerformerChallenge && (
+            <p className="text-xs font-bold text-rose-900 bg-rose-50/85 px-3 py-2 rounded-xl border border-rose-200">
+              {voiceAnnouncement.topPerformerChallenge}
+            </p>
+          )}
         </div>
       )}
 
@@ -622,6 +671,14 @@ export const StaffAttendanceView: React.FC<StaffAttendanceViewProps> = ({
             );
           }
           setDropMessage(`Congratulations! Your attendance is dropped. Thanks, ${empName}!`);
+          const ann = buildMotuPatluAttendanceAnnouncement({
+            employeeId: cameraTarget.staff.id,
+            employeeName: cameraTarget.staff.nickname || cameraTarget.staff.fullName,
+            yesterdayTopName: yesterdayTopPerformer?.name,
+            yesterdayTopAmount: yesterdayTopPerformer?.amount,
+          });
+          setVoiceAnnouncement(ann);
+          speakMotuPatluVoice(ann.fullSpokenText);
         }}
       />
 

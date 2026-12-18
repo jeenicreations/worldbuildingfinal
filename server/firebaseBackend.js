@@ -227,6 +227,11 @@ export async function readFullStoreFromFirebaseBackend() {
         officeRadiusMeters:
           typeof mainMeta.officeRadiusMeters === 'number' ? mainMeta.officeRadiusMeters : 100,
         officeLocationName: mainMeta.officeLocationName || '',
+        branch2Lat: typeof mainMeta.branch2Lat === 'number' ? mainMeta.branch2Lat : null,
+        branch2Lng: typeof mainMeta.branch2Lng === 'number' ? mainMeta.branch2Lng : null,
+        branch2RadiusMeters:
+          typeof mainMeta.branch2RadiusMeters === 'number' ? mainMeta.branch2RadiusMeters : 100,
+        branch2Name: mainMeta.branch2Name || '',
         settingsUpdatedAt: Number(mainMeta.settingsUpdatedAt || 0),
       },
     },
@@ -253,6 +258,10 @@ function buildTargetCollectionMap(body) {
     officeLng: body.settings?.officeLng ?? null,
     officeRadiusMeters: body.settings?.officeRadiusMeters ?? 100,
     officeLocationName: body.settings?.officeLocationName || '',
+    branch2Lat: body.settings?.branch2Lat ?? null,
+    branch2Lng: body.settings?.branch2Lng ?? null,
+    branch2RadiusMeters: body.settings?.branch2RadiusMeters ?? 100,
+    branch2Name: body.settings?.branch2Name || '',
     settingsUpdatedAt: Number(body.settings?.settingsUpdatedAt || 0),
     updatedAt: Date.now(),
   });

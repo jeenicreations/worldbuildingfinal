@@ -49,6 +49,11 @@ import {
   isOfficeGeofenceConfigured,
   verifyInsideOfficeRadius,
 } from '../utils/gps';
+import {
+  MotuPatluAnnouncement,
+  buildMotuPatluAttendanceAnnouncement,
+  speakMotuPatluVoice,
+} from '../utils/motuPatluVoice';
 import { PaySlipData } from '../utils/payslip';
 import { isSoundEnabled, playAlertTone, setSoundEnabled } from '../utils/sound';
 
@@ -134,6 +139,7 @@ export const EmployeePortalView: React.FC<EmployeePortalViewProps> = ({
   const [soundOn, setSoundOn] = useState(isSoundEnabled());
   const [cameraMode, setCameraMode] = useState<CameraCaptureMode | null>(null);
   const [dropMessage, setDropMessage] = useState('');
+  const [voiceAnnouncement, setVoiceAnnouncement] = useState<MotuPatluAnnouncement | null>(null);
   const [zoomPhoto, setZoomPhoto] = useState<{ src: string; title: string; subtitle: string } | null>(
     null
   );
@@ -711,6 +717,36 @@ export const EmployeePortalView: React.FC<EmployeePortalViewProps> = ({
             </div>
           )}
 
+          {voiceAnnouncement && (
+            <div className="p-4 rounded-2xl bg-gradient-to-r from-amber-50 via-yellow-50 to-orange-50 border border-amber-300 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-extrabold text-amber-900 uppercase tracking-wider flex items-center gap-1.5">
+                  <Sparkles className="h-4 w-4 text-amber-600" />
+                  AI Sales Assistant (Motu-Patlu Voice)
+                </span>
+                <button
+                  type="button"
+                  onClick={() => speakMotuPatluVoice(voiceAnnouncement.fullSpokenText)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-600 text-white text-[11px] font-bold hover:bg-amber-700 cursor-pointer"
+                >
+                  <Volume2 className="h-3.5 w-3.5" />
+                  Replay Voice
+                </button>
+              </div>
+              <p className="text-xs font-extrabold text-emerald-900 bg-white/80 px-3 py-1.5 rounded-xl border border-emerald-200">
+                {voiceAnnouncement.bonusToast}
+              </p>
+              <p className="text-xs sm:text-sm font-bold text-[#0F172A] leading-relaxed">
+                {voiceAnnouncement.personalDialogue}
+              </p>
+              {voiceAnnouncement.topPerformerChallenge && (
+                <p className="text-xs font-bold text-rose-900 bg-rose-50/80 px-3 py-2 rounded-xl border border-rose-200">
+                  {voiceAnnouncement.topPerformerChallenge}
+                </p>
+              )}
+            </div>
+          )}
+
           {/* Live Haversine Distance Status Bar */}
           {isOfficeGeofenceConfigured(settings) && (
             <div
@@ -1073,6 +1109,14 @@ export const EmployeePortalView: React.FC<EmployeePortalViewProps> = ({
           setDropMessage(
             `Congratulations! Your attendance is dropped. Thanks, ${staff.fullName}!`
           );
+          const ann = buildMotuPatluAttendanceAnnouncement({
+            employeeId: staff.id,
+            employeeName: staff.nickname || staff.fullName,
+            yesterdayTopName: yesterdayTopPerformer?.name,
+            yesterdayTopAmount: yesterdayTopPerformer?.amount,
+          });
+          setVoiceAnnouncement(ann);
+          speakMotuPatluVoice(ann.fullSpokenText);
         }}
       />
 

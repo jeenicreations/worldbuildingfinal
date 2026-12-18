@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { EmployeeBadge } from '../components/EmployeeBadge';
 import { StaffProfile } from '../types';
+import { buildEmployeePortalUrl } from '../utils/empLink';
 import { cleanDigits, formatEmployeeDisplayName } from '../utils/format';
 
 interface OwnStaffAttendanceViewProps {
@@ -43,24 +44,19 @@ export const OwnStaffAttendanceView: React.FC<OwnStaffAttendanceViewProps> = ({
 
   const matchedStaff = parsedId !== null ? staffById.get(parsedId) : undefined;
 
-  const buildLink = (id: number) => {
-    if (typeof window === 'undefined') return `/?empId=${id}`;
-    return `${window.location.origin}/?empId=${id}`;
-  };
-
-  const handleCopy = async (id: number) => {
-    const url = buildLink(id);
+  const handleCopy = async (staff: StaffProfile) => {
+    const url = buildEmployeePortalUrl(staff);
     try {
       await navigator.clipboard.writeText(url);
     } catch {
       // Fallback if clipboard blocked
     }
-    setCopiedId(id);
-    window.setTimeout(() => setCopiedId((prev) => (prev === id ? null : prev)), 2500);
+    setCopiedId(staff.id);
+    window.setTimeout(() => setCopiedId((prev) => (prev === staff.id ? null : prev)), 2500);
   };
 
   const buildWhatsAppHref = (staff: StaffProfile) => {
-    const url = buildLink(staff.id);
+    const url = buildEmployeePortalUrl(staff);
     const digits = cleanDigits(staff.phone || '', 10);
     const msg = encodeURIComponent(
       `Hello ${staff.fullName}, here is your personal WORLDBUILDING Own Attendance & Portal Link (opens Front Camera + GPS verification): ${url}`
@@ -174,14 +170,14 @@ export const OwnStaffAttendanceView: React.FC<OwnStaffAttendanceViewProps> = ({
                   Generated Personal Own-Attendance URL
                 </div>
                 <code className="text-xs sm:text-sm font-bold text-indigo-700 break-all">
-                  {buildLink(matchedStaff.id)}
+                  {buildEmployeePortalUrl(matchedStaff)}
                 </code>
               </div>
 
               <div className="flex flex-wrap items-center gap-2 shrink-0">
                 <button
                   type="button"
-                  onClick={() => void handleCopy(matchedStaff.id)}
+                  onClick={() => void handleCopy(matchedStaff)}
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-[#0F172A] text-white hover:bg-slate-800 cursor-pointer"
                 >
                   {copiedId === matchedStaff.id ? (
@@ -208,7 +204,7 @@ export const OwnStaffAttendanceView: React.FC<OwnStaffAttendanceViewProps> = ({
                 </a>
 
                 <a
-                  href={buildLink(matchedStaff.id)}
+                  href={buildEmployeePortalUrl(matchedStaff)}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1 px-3 py-2 rounded-xl text-xs font-bold bg-sky-50 text-sky-800 border border-sky-200 hover:bg-sky-100"
@@ -277,14 +273,14 @@ export const OwnStaffAttendanceView: React.FC<OwnStaffAttendanceViewProps> = ({
                       }
                     />
                     <div className="text-[11px] font-mono text-indigo-700 mt-1 truncate">
-                      {buildLink(staff.id)}
+                      {buildEmployeePortalUrl(staff)}
                     </div>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
                     <button
                       type="button"
-                      onClick={() => void handleCopy(staff.id)}
+                      onClick={() => void handleCopy(staff)}
                       className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 text-[#0F172A] border border-slate-300 hover:bg-slate-200 cursor-pointer"
                     >
                       {copiedId === staff.id ? (

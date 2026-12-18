@@ -24,6 +24,7 @@ import {
 import { StaffProfile } from '../types';
 import { calculateAgeFromDOB, formatReadableDate } from '../utils/calendar2026';
 import { hexToSoftBg } from '../utils/colors';
+import { buildEmployeePortalUrl } from '../utils/empLink';
 import { formatAadhaar, formatEmployeeDisplayName, getInitials } from '../utils/format';
 
 interface StaffProfileDetailModalProps {
@@ -43,10 +44,7 @@ export const StaffProfileDetailModal: React.FC<StaffProfileDetailModalProps> = (
   const age = calculateAgeFromDOB(staff.dob);
   const badgeHex = staff.colorHex || '#0284C7';
   const cleanPhone = (staff.phone || '').replace(/\D/g, '').slice(-10);
-  const personalPortalUrl =
-    typeof window !== 'undefined'
-      ? `${window.location.origin}/?empId=${staff.id}`
-      : `/?empId=${staff.id}`;
+  const personalPortalUrl = buildEmployeePortalUrl(staff);
 
   const handleCopyPersonalLink = async () => {
     try {

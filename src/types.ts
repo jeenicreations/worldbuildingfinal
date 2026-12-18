@@ -1,3 +1,4 @@
+export type AccessRole = 'owner' | 'manager' | 'vault';
 export type AttendanceStatus = 'Present' | 'Absent';
 export type AttendanceCaptureMethod = 'Manual Snap' | 'Auto Face Kiosk';
 
@@ -9,6 +10,7 @@ export interface AttendanceGpsPing {
   accuracy?: number;
   distanceMeters: number;
   insideOffice: boolean;
+  branchLabel?: string;
   recordedAt: string;
 }
 
@@ -18,6 +20,7 @@ export interface StaffLiveRadarStatus {
   lng: number | null;
   distanceMeters: number | null;
   insideOffice: boolean;
+  branchLabel?: string;
   onBreak: boolean;
   updatedAt: number;
   updatedAtIso: string;
@@ -201,6 +204,10 @@ export interface AppSettings {
   officeLng?: number | null;
   officeRadiusMeters?: number;
   officeLocationName?: string;
+  branch2Lat?: number | null;
+  branch2Lng?: number | null;
+  branch2RadiusMeters?: number;
+  branch2Name?: string;
   settingsUpdatedAt?: number;
 }
 

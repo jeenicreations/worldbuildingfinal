@@ -172,6 +172,10 @@ async function readFullStoreFromMongo() {
       officeLng: meta?.settings?.officeLng ?? null,
       officeRadiusMeters: meta?.settings?.officeRadiusMeters ?? 100,
       officeLocationName: meta?.settings?.officeLocationName || '',
+      branch2Lat: meta?.settings?.branch2Lat ?? null,
+      branch2Lng: meta?.settings?.branch2Lng ?? null,
+      branch2RadiusMeters: meta?.settings?.branch2RadiusMeters ?? 100,
+      branch2Name: meta?.settings?.branch2Name || '',
       settingsUpdatedAt: meta?.settings?.settingsUpdatedAt || 0,
     },
   };

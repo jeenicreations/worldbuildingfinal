@@ -350,6 +350,11 @@ export function mergeStoresByUpdatedAt(
               remote.settings!.officeRadiusMeters ?? local.settings.officeRadiusMeters,
             officeLocationName:
               remote.settings!.officeLocationName ?? local.settings.officeLocationName,
+            branch2Lat: remote.settings!.branch2Lat ?? local.settings.branch2Lat,
+            branch2Lng: remote.settings!.branch2Lng ?? local.settings.branch2Lng,
+            branch2RadiusMeters:
+              remote.settings!.branch2RadiusMeters ?? local.settings.branch2RadiusMeters,
+            branch2Name: remote.settings!.branch2Name ?? local.settings.branch2Name,
             settingsUpdatedAt: remoteSettingsTs,
           }
         : {}),

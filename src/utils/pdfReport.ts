@@ -14,7 +14,12 @@ function formatPdfMoney(amount: number): string {
   return `Rs. ${new Intl.NumberFormat('en-IN').format(safe)}`;
 }
 
-export function downloadDailyPdfReport(store: AppDataStore, isoDate: string): string {
+export function downloadDailyPdfReport(
+  store: AppDataStore,
+  isoDate: string,
+  options?: { dailyOnly?: boolean }
+): string {
+  const dailyOnly = Boolean(options?.dailyOnly);
   const dayInfo = getDayInfo2026(isoDate);
   const monthMeta = getMonthMetaFromIso(isoDate);
   const monthKey = monthMeta.key;
@@ -77,7 +82,7 @@ export function downloadDailyPdfReport(store: AppDataStore, isoDate: string): st
   doc.setFontSize(8.5);
   doc.setTextColor(203, 213, 225);
   doc.text(
-    'EMPLOYEE DAILY EARNINGS, INCENTIVES, EDITORS VIDEO LOG, FACE-MATCH GPS ATTENDANCE & HR RECORDS',
+    'EMPLOYEE DAILY EARNINGS, INCENTIVES, EDITORS VIDEO LOG, DUAL-BRANCH GPS FACE-MATCH ATTENDANCE & HR RECORDS',
     14,
     18.5
   );
@@ -142,36 +147,56 @@ export function downloadDailyPdfReport(store: AppDataStore, isoDate: string): st
       .reduce((s, p) => s + p.amount, 0);
     const remainingBalance = totalEarned2026 - totalTaken2026;
 
-    return [
-      emp.staffId ? `ID #${emp.staffId}` : 'Unlinked',
-      formatEmployeeDisplayName(emp.fullName, emp.nickname),
-      emp.phone || linked?.phone || '-',
-      formatPdfMoney(todayEarn),
-      formatPdfMoney(todayInc),
-      formatPdfMoney(todayPaid),
-      formatPdfMoney(monthTotal),
-      formatPdfMoney(remainingBalance),
-    ];
+    return dailyOnly
+      ? [
+          emp.staffId ? `ID #${emp.staffId}` : 'Unlinked',
+          formatEmployeeDisplayName(emp.fullName, emp.nickname),
+          emp.phone || linked?.phone || '-',
+          formatPdfMoney(todayEarn),
+          formatPdfMoney(todayInc),
+        ]
+      : [
+          emp.staffId ? `ID #${emp.staffId}` : 'Unlinked',
+          formatEmployeeDisplayName(emp.fullName, emp.nickname),
+          emp.phone || linked?.phone || '-',
+          formatPdfMoney(todayEarn),
+          formatPdfMoney(todayInc),
+          formatPdfMoney(todayPaid),
+          formatPdfMoney(monthTotal),
+          formatPdfMoney(remainingBalance),
+        ];
   });
 
   autoTable(doc, {
     startY: 71,
     head: [
-      [
-        'Staff ID',
-        'Employee Name (Nickname)',
-        'Phone',
-        'Daily Earning',
-        'Daily Incentive',
-        'Salary Taken Today',
-        `${monthMeta.shortName} Total`,
-        'Remaining Balance',
-      ],
+      dailyOnly
+        ? [
+            'Staff ID',
+            'Employee Name (Nickname)',
+            'Phone',
+            'Daily Earning',
+            'Daily Incentive',
+          ]
+        : [
+            'Staff ID',
+            'Employee Name (Nickname)',
+            'Phone',
+            'Daily Earning',
+            'Daily Incentive',
+            'Salary Taken Today',
+            `${monthMeta.shortName} Total`,
+            'Remaining Balance',
+          ],
     ],
     body:
       sectionARows.length > 0
         ? sectionARows
-        : [['-', 'No employees in Daily Earnings for this month', '-', '-', '-', '-', '-', '-']],
+        : [
+            dailyOnly
+              ? ['-', 'No employees in Daily Earnings for this date', '-', '-', '-']
+              : ['-', 'No employees in Daily Earnings for this month', '-', '-', '-', '-', '-', '-'],
+          ],
     theme: 'grid',
     styles: { fontSize: 7.5, cellPadding: 2, textColor: [15, 23, 42] },
     headStyles: { fillColor: [15, 23, 42], textColor: [255, 255, 255], fontStyle: 'bold' },
