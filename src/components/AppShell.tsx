@@ -2,21 +2,26 @@ import React, { useState } from 'react';
 import {
   Archive,
   ArrowLeft,
+  Award,
   CalendarCheck,
   CheckCircle2,
   CloudOff,
+  Coins,
   Database,
   FileDown,
   FileSpreadsheet,
   Gift,
+  Home,
   IdCard,
   IndianRupee,
+  LayoutGrid,
   Link2,
   Loader2,
   LogOut,
   Radio,
   RefreshCw,
   Trash2,
+  Users,
   Video,
   Volume2,
   VolumeX,
@@ -26,14 +31,17 @@ import {
 import { AccessRole, DbSyncStatus, NavSection, SyncStatus } from '../types';
 import { formatISTTimeOnly } from '../utils/calendar2026';
 import { isSoundEnabled, setSoundEnabled } from '../utils/sound';
+import { DownloadAppButton } from './DownloadAppButton';
 
 interface AppShellProps {
   activeSection: NavSection;
   onSelectSection: (section: NavSection) => void;
+  onOpenStaffCategory?: (category: 'all' | 'telecaller' | 'editor') => void;
   canGoBack?: boolean;
   onBack?: () => void;
   accessRole: AccessRole;
   onLockOut: () => void;
+  coinsPool?: number;
   syncStatus: SyncStatus;
   syncMessage?: string;
   firebaseStatus: DbSyncStatus;
@@ -139,10 +147,12 @@ const NAV_ITEMS: NavItemConfig[] = [
 export const AppShell: React.FC<AppShellProps> = ({
   activeSection,
   onSelectSection,
+  onOpenStaffCategory,
   canGoBack = false,
   onBack,
   accessRole,
   onLockOut,
+  coinsPool = 0,
   syncStatus,
   syncMessage,
   firebaseStatus,
@@ -171,180 +181,146 @@ export const AppShell: React.FC<AppShellProps> = ({
   };
 
   return (
-    <div className="relative min-h-screen bg-[#F8FAFC] text-[#0F172A] flex flex-col overflow-x-hidden">
-      {/* Crisp White Sticky Header */}
-      <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200 shadow-xs">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
+    <div className="relative min-h-screen bg-[#F8F9FA] text-[#0D0D0D] flex flex-col overflow-x-hidden">
+      {/* CRED-Inspired Crisp White Sticky Top Header Bar */}
+      <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-gray-200">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 flex items-center justify-between gap-2 sm:gap-3">
           <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             {canGoBack && onBack && (
               <button
                 type="button"
                 onClick={onBack}
                 aria-label="Go Back"
-                className="inline-flex items-center gap-1 px-2.5 sm:px-3 h-10 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-xs sm:text-sm font-extrabold text-[#0F172A] shrink-0 cursor-pointer shadow-2xs transition-all"
+                className="inline-flex items-center gap-1 px-2.5 sm:px-3 h-9 rounded-full border border-gray-300 bg-white hover:bg-gray-100 text-xs font-extrabold text-[#0D0D0D] shrink-0 cursor-pointer transition-all"
               >
-                <ArrowLeft className="h-4 w-4" />
+                <ArrowLeft className="h-3.5 w-3.5" />
                 <span>Back</span>
               </button>
             )}
 
-            {/* Hamburger Menu Icon (☰ — three parallel horizontal lines) */}
+            {/* Hamburger Menu Icon (☰) */}
             <button
               type="button"
               onClick={() => setDrawerOpen(true)}
               aria-label="Open Navigation Menu"
-              className="h-10 w-10 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 flex flex-col items-center justify-center gap-1.5 shrink-0 cursor-pointer transition-all"
+              className="h-9 w-9 rounded-full border border-gray-300 bg-white hover:bg-gray-100 flex flex-col items-center justify-center gap-1 shrink-0 cursor-pointer transition-all"
             >
-              <span className="w-5 h-0.5 bg-[#0F172A] rounded-full block" />
-              <span className="w-5 h-0.5 bg-[#0F172A] rounded-full block" />
-              <span className="w-5 h-0.5 bg-[#0F172A] rounded-full block" />
+              <span className="w-4 h-0.5 bg-[#0D0D0D] rounded-full block" />
+              <span className="w-4 h-0.5 bg-[#0D0D0D] rounded-full block" />
+              <span className="w-4 h-0.5 bg-[#0D0D0D] rounded-full block" />
             </button>
 
             <div className="min-w-0">
-              <h1 className="font-display text-sm sm:text-xl font-extrabold tracking-tight text-[#0F172A] truncate">
+              <h1 className="font-display text-sm sm:text-lg font-extrabold tracking-tight text-[#0D0D0D] uppercase truncate">
                 WORLDBUILDING PAYMENTS
               </h1>
-              <p className="text-[10px] sm:text-xs font-semibold tracking-wider text-slate-600 uppercase truncate">
+              <p className="text-[9px] sm:text-[11px] font-semibold tracking-wider text-neutral-500 uppercase truncate">
                 EMPLOYEE DAILY EARNINGS, INCENTIVES, EDITORS VIDEO LOG, DUAL-BRANCH GPS FACE-MATCH ATTENDANCE &amp; HR RECORDS
               </p>
             </div>
           </div>
 
-          {/* Clean Status Pills (Sound Toggle + Firebase + API DB + Google Sheets + PDF) */}
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          {/* Right Header Pills: Gold Coins Pill + ↓ MOD APK + Live Cloud Synced + Sound + Lock */}
+          <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
-              data-sound="none"
-              onClick={handleToggleSound}
-              title={soundOn ? 'UI Sound Effects: ON (Click to Mute)' : 'UI Sound Effects: OFF (Click to Enable)'}
-              aria-label={soundOn ? 'Mute UI Sounds' : 'Enable UI Sounds'}
-              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-xs font-bold border cursor-pointer transition-all ${
-                soundOn
-                  ? 'bg-sky-50 text-sky-800 border-sky-200 hover:bg-sky-100'
-                  : 'bg-slate-100 text-slate-500 border-slate-200 hover:bg-slate-200'
-              }`}
+              onClick={() => handleNavigate('daily-incentives')}
+              title="Assured Daily Rewards & Incentive Coins Pool"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-xs font-extrabold bg-[#FEF3C7] text-[#78350F] border border-[#D4AF37] hover:brightness-95 cursor-pointer tabular-nums shrink-0"
             >
-              {soundOn ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
-              <span className="hidden lg:inline">{soundOn ? 'Sound' : 'Muted'}</span>
+              <Coins className="h-3.5 w-3.5 text-[#B45309] shrink-0" />
+              <span>{coinsPool.toLocaleString('en-IN')}</span>
+              <span className="hidden sm:inline">coins</span>
             </button>
 
-            {/* Firebase Live Cloud Database Pill */}
-            <button
-              type="button"
-              onClick={() => handleNavigate('sheets-settings')}
-              title={firebaseMessage || 'Firebase Firestore Live Sync (srikanthmentneo)'}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-bold border cursor-pointer transition-all ${
-                firebaseStatus === 'synced'
-                  ? 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100'
-                  : firebaseStatus === 'syncing' || firebaseStatus === 'checking'
-                  ? 'bg-amber-50 text-amber-800 border-amber-200'
-                  : firebaseStatus === 'error'
-                  ? 'bg-rose-50 text-rose-800 border-rose-200 hover:bg-rose-100'
-                  : 'bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200'
-              }`}
-            >
-              {firebaseStatus === 'syncing' || firebaseStatus === 'checking' ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin text-amber-600" />
-              ) : (
-                <Database className="h-3.5 w-3.5 text-emerald-700" />
-              )}
-              <span className="hidden md:inline">
-                {firebaseStatus === 'synced'
-                  ? 'Firebase Live ✓'
-                  : firebaseStatus === 'syncing'
-                  ? 'Saving Firebase...'
-                  : firebaseStatus === 'checking'
-                  ? 'Connecting Firebase...'
-                  : firebaseStatus === 'error'
-                  ? 'Firebase Setup'
-                  : 'Firebase Offline'}
+            <div className="hidden sm:block">
+              <DownloadAppButton compact label="MOD APK" />
+            </div>
+
+            {firebaseStatus === 'synced' || syncStatus === 'synced' ? (
+              <button
+                type="button"
+                onClick={onSyncNow}
+                title={syncMessage || firebaseMessage || 'Two-way cloud sync active'}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100 cursor-pointer shrink-0"
+              >
+                <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
+                <span className="hidden lg:inline">
+                  Live Cloud Synced ✓
+                  {lastSyncedAt ? ` • ${formatISTTimeOnly(new Date(lastSyncedAt))}` : ''}
+                </span>
+                <span className="lg:hidden">Synced ✓</span>
+              </button>
+            ) : syncStatus === 'syncing' || firebaseStatus === 'syncing' || firebaseStatus === 'checking' ? (
+              <span className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-xs font-bold bg-gray-100 text-[#0D0D0D] border border-gray-300 shrink-0">
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                <span className="hidden sm:inline">Syncing...</span>
               </span>
-              <span className="md:hidden">FB</span>
-            </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => handleNavigate('sheets-settings')}
+                title={syncMessage || firebaseMessage || 'Cloud Sync Settings'}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-xs font-bold bg-rose-50 text-rose-800 border border-rose-200 hover:bg-rose-100 cursor-pointer shrink-0"
+              >
+                <CloudOff className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Sync Setup</span>
+              </button>
+            )}
 
             {dbSyncStatus === 'synced' && (
               <button
                 type="button"
                 onClick={() => handleNavigate('sheets-settings')}
-                title={dbSyncMessage || 'Express + Firebase API Backend Synced'}
-                className="hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-bold border cursor-pointer bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100"
+                title={dbSyncMessage || 'API Backend Synced'}
+                className="hidden xl:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-xs font-bold bg-gray-100 text-[#0D0D0D] border border-gray-200 hover:bg-gray-200 cursor-pointer"
               >
-                <Database className="h-3.5 w-3.5 text-emerald-700" />
-                API DB ✓
+                <Database className="h-3.5 w-3.5" />
+                API ✓
               </button>
             )}
 
-            {syncStatus === 'synced' && (
-              <span
-                title={syncMessage || 'Two-way cloud sync active'}
-                className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200"
-              >
-                <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-700" />
-                <span className="hidden sm:inline">
-                  Live Cloud Synced ✓
-                  {lastSyncedAt ? ` • ${formatISTTimeOnly(new Date(lastSyncedAt))}` : ''}
-                </span>
-                <span className="sm:hidden">Synced ✓</span>
-              </span>
-            )}
-
-            {syncStatus === 'syncing' && (
-              <span className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full text-xs font-bold bg-sky-50 text-sky-800 border border-sky-200">
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                <span className="hidden sm:inline">Syncing...</span>
-              </span>
-            )}
-
-            {syncStatus === 'error' && (
-              <button
-                type="button"
-                onClick={() => handleNavigate('sheets-settings')}
-                title={syncMessage || 'Sync failed — check Google Sheets settings'}
-                className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full text-xs font-bold bg-rose-50 text-rose-800 border border-rose-200 hover:bg-rose-100 cursor-pointer"
-              >
-                <CloudOff className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">Sync Error</span>
-              </button>
-            )}
-
-            {syncStatus === 'not-configured' && firebaseStatus !== 'synced' ? (
-              <button
-                type="button"
-                onClick={() => handleNavigate('sheets-settings')}
-                className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full text-xs font-bold bg-indigo-50 text-indigo-800 border border-indigo-200 hover:bg-indigo-100 cursor-pointer"
-              >
-                <RefreshCw className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">Connect Cloud DB</span>
-                <span className="sm:hidden">Sync</span>
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={onSyncNow}
-                disabled={syncStatus === 'syncing' || firebaseStatus === 'syncing'}
-                title="Sync Mobile & Laptop with Firebase & Google Sheets now"
-                className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full text-xs font-bold bg-slate-900 text-white border border-slate-900 hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
-              >
-                <RefreshCw
-                  className={`h-3.5 w-3.5 ${
-                    syncStatus === 'syncing' || firebaseStatus === 'syncing' ? 'animate-spin' : ''
-                  }`}
-                />
-                <span>Sync Now ↻</span>
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={onSyncNow}
+              disabled={syncStatus === 'syncing' || firebaseStatus === 'syncing'}
+              title="Sync Mobile & Laptop now"
+              className="hidden md:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-xs font-bold bg-white text-[#0D0D0D] border border-gray-300 hover:bg-gray-100 disabled:opacity-50 cursor-pointer"
+            >
+              <RefreshCw
+                className={`h-3.5 w-3.5 ${
+                  syncStatus === 'syncing' || firebaseStatus === 'syncing' ? 'animate-spin' : ''
+                }`}
+              />
+              <span className="hidden xl:inline">Sync</span>
+            </button>
 
             {onDownloadTodayPdf && (
               <button
                 type="button"
                 onClick={onDownloadTodayPdf}
                 title="Download Daily PDF Report"
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 cursor-pointer"
+                className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-xs font-bold bg-white text-[#0D0D0D] border border-gray-300 hover:bg-gray-100 cursor-pointer"
               >
                 <FileDown className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">PDF</span>
+                <span className="hidden lg:inline">PDF</span>
               </button>
             )}
+
+            <button
+              type="button"
+              data-sound="none"
+              onClick={handleToggleSound}
+              title={soundOn ? 'Sound: ON' : 'Sound: Muted'}
+              aria-label={soundOn ? 'Mute UI Sounds' : 'Enable UI Sounds'}
+              className={`inline-flex items-center justify-center h-8 w-8 rounded-full text-xs font-bold border cursor-pointer transition-all ${
+                soundOn
+                  ? 'bg-white text-[#0D0D0D] border-gray-300 hover:bg-gray-100'
+                  : 'bg-gray-100 text-gray-400 border-gray-200 hover:bg-gray-200'
+              }`}
+            >
+              {soundOn ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
+            </button>
 
             <button
               type="button"
@@ -352,11 +328,7 @@ export const AppShell: React.FC<AppShellProps> = ({
               title={`Current Role: ${
                 accessRole === 'owner' ? 'Owner Full Access' : 'Manager (Current Week Only)'
               } — Click to Lock / Switch Access`}
-              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-xs font-bold border cursor-pointer ${
-                accessRole === 'owner'
-                  ? 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100'
-                  : 'bg-sky-50 text-sky-800 border-sky-200 hover:bg-sky-100'
-              }`}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-xs font-bold border border-gray-300 bg-white text-[#0D0D0D] hover:bg-gray-100 cursor-pointer shrink-0"
             >
               <LogOut className="h-3.5 w-3.5" />
               <span className="hidden lg:inline">
@@ -367,89 +339,156 @@ export const AppShell: React.FC<AppShellProps> = ({
         </div>
       </header>
 
-      {/* Slide-out Navigation Drawer with Preserved Glass-Tinted Menu Pills */}
+      {/* Slide-out Navigation Drawer (`☰` & `MORE` — Includes TELECALLERS & EDITORS Two-Column Split) */}
       {drawerOpen && (
         <div className="fixed inset-0 z-50 flex">
           <div
-            className="fixed inset-0 bg-slate-900/35 backdrop-blur-xs"
+            className="fixed inset-0 bg-black/45 backdrop-blur-xs"
             onClick={() => setDrawerOpen(false)}
           />
-          <aside className="relative z-10 w-80 max-w-[88vw] h-full bg-white border-r border-slate-200 shadow-2xl flex flex-col">
-            <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+          <aside className="relative z-10 w-88 max-w-[90vw] h-full bg-white border-r border-gray-200 shadow-2xl flex flex-col">
+            <div className="px-5 py-4 border-b border-gray-200 flex items-center justify-between">
               <div>
-                <div className="font-display text-sm font-extrabold text-[#0F172A] tracking-tight">
+                <div className="font-display text-sm font-extrabold text-[#0D0D0D] uppercase tracking-tight">
                   WORLDBUILDING PAYMENTS
                 </div>
-                <div className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-                  2026 Navigation Menu
+                <div className="text-[11px] font-semibold text-neutral-500 uppercase tracking-wider">
+                  Modules &amp; Role Columns
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => setDrawerOpen(false)}
-                className="p-2 rounded-xl text-slate-600 hover:text-[#0F172A] hover:bg-slate-100 cursor-pointer"
+                className="p-2 rounded-full text-neutral-600 hover:text-[#0D0D0D] hover:bg-gray-100 cursor-pointer"
                 aria-label="Close Menu"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
 
-            <nav className="flex-1 overflow-y-auto p-4 space-y-2.5">
-              {NAV_ITEMS.filter((item) => {
-                if (accessRole === 'manager') {
-                  return (
-                    item.id !== 'salary-payouts' &&
-                    item.id !== 'recently-deleted' &&
-                    item.id !== 'old-employees'
-                  );
-                }
-                return true;
-              }).map((item) => {
-                const Icon = item.icon;
-                const isActive = activeSection === item.id;
-                const countBadge =
-                  item.id === 'recently-deleted' && recentlyDeletedCount > 0
-                    ? recentlyDeletedCount
-                    : item.id === 'old-employees' && oldEmployeesCount > 0
-                    ? oldEmployeesCount
-                    : null;
+            <nav className="flex-1 overflow-y-auto p-4 space-y-4">
+              {/* Mobile Quick MOD APK inside More Drawer */}
+              <div className="sm:hidden">
+                <DownloadAppButton fullWidth label="MOD APK / Download App" />
+              </div>
 
-                return (
+              {/* Dedicated Two-Column Role Split: TELECALLERS | EDITORS */}
+              <div className="grid grid-cols-2 gap-2.5">
+                <div className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-2.5 space-y-1.5">
+                  <div className="text-[10px] font-extrabold uppercase tracking-wider text-emerald-800 px-1">
+                    Telecallers Column
+                  </div>
                   <button
-                    key={item.id}
                     type="button"
-                    onClick={() => handleNavigate(item.id)}
-                    className={`glass-nav-pill ${item.glassClass} ${
-                      isActive ? 'is-active ring-2 ring-slate-900/20' : ''
-                    } w-full text-left px-3.5 py-3 rounded-2xl flex items-center gap-3 cursor-pointer`}
+                    onClick={() => handleNavigate('daily-earnings')}
+                    className="w-full text-left px-2.5 py-1.5 rounded-xl bg-white border border-emerald-200 text-xs font-bold text-[#0D0D0D] hover:bg-emerald-50 cursor-pointer"
                   >
-                    <div className="h-9 w-9 rounded-xl bg-white/75 border border-black/10 flex items-center justify-center shrink-0">
-                      <Icon className="h-4 w-4" />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="text-sm font-bold leading-snug truncate">{item.label}</div>
-                      <div className="text-[11px] opacity-85 truncate">{item.subtitle}</div>
-                    </div>
-                    {countBadge !== null && (
-                      <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-[#0F172A] text-white tabular-nums shrink-0">
-                        {countBadge}
-                      </span>
-                    )}
+                    Daily Earnings
                   </button>
-                );
-              })}
+                  <button
+                    type="button"
+                    onClick={() => handleNavigate('daily-incentives')}
+                    className="w-full text-left px-2.5 py-1.5 rounded-xl bg-white border border-emerald-200 text-xs font-bold text-[#0D0D0D] hover:bg-emerald-50 cursor-pointer"
+                  >
+                    Incentives
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onOpenStaffCategory?.('telecaller');
+                      handleNavigate('staff-details');
+                    }}
+                    className="w-full text-left px-2.5 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 cursor-pointer"
+                  >
+                    Telecaller Staff
+                  </button>
+                </div>
+
+                <div className="rounded-2xl border border-blue-200 bg-blue-50/60 p-2.5 space-y-1.5">
+                  <div className="text-[10px] font-extrabold uppercase tracking-wider text-blue-800 px-1">
+                    Editors Column
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleNavigate('editors-videos')}
+                    className="w-full text-left px-2.5 py-1.5 rounded-xl bg-white border border-blue-200 text-xs font-bold text-[#0D0D0D] hover:bg-blue-50 cursor-pointer"
+                  >
+                    Daily Videos Log
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onOpenStaffCategory?.('editor');
+                      handleNavigate('staff-details');
+                    }}
+                    className="w-full text-left px-2.5 py-1.5 rounded-xl bg-blue-600 text-white text-xs font-bold hover:bg-blue-700 cursor-pointer"
+                  >
+                    Editor Staff
+                  </button>
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                {NAV_ITEMS.filter((item) => {
+                  if (accessRole === 'manager') {
+                    return (
+                      item.id !== 'salary-payouts' &&
+                      item.id !== 'recently-deleted' &&
+                      item.id !== 'old-employees'
+                    );
+                  }
+                  return true;
+                }).map((item) => {
+                  const Icon = item.icon;
+                  const isActive = activeSection === item.id;
+                  const countBadge =
+                    item.id === 'recently-deleted' && recentlyDeletedCount > 0
+                      ? recentlyDeletedCount
+                      : item.id === 'old-employees' && oldEmployeesCount > 0
+                      ? oldEmployeesCount
+                      : null;
+
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => handleNavigate(item.id)}
+                      className={`glass-nav-pill ${item.glassClass} ${
+                        isActive ? 'is-active ring-2 ring-[#0D0D0D]' : ''
+                      } w-full text-left px-3.5 py-2.5 rounded-2xl flex items-center gap-3 cursor-pointer`}
+                    >
+                      <div className="h-8 w-8 rounded-xl bg-white/85 border border-black/10 flex items-center justify-center shrink-0">
+                        <Icon className="h-4 w-4" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="text-xs sm:text-sm font-bold leading-snug truncate">
+                          {item.label}
+                        </div>
+                        <div className="text-[10px] sm:text-[11px] opacity-85 truncate">
+                          {item.subtitle}
+                        </div>
+                      </div>
+                      {countBadge !== null && (
+                        <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-[#0D0D0D] text-white tabular-nums shrink-0">
+                          {countBadge}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
             </nav>
 
-            <div className="px-5 py-3 border-t border-slate-200 text-[11px] text-slate-500 flex items-center justify-between">
+            <div className="px-5 py-3 border-t border-gray-200 text-[11px] text-neutral-500 flex items-center justify-between">
               <span>Year 2026 • IST Engine</span>
-              <span className="font-mono font-semibold text-slate-700">LIGHT-v2</span>
+              <span className="font-mono font-semibold text-[#0D0D0D]">CRED-2026</span>
             </div>
           </aside>
         </div>
       )}
 
-      {/* Main Content Area */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 space-y-5">
+      {/* Main Content Area (Generous bottom padding for fixed Obsidian Dock) */}
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 pt-5 pb-28 space-y-5">
         {firebaseStatus === 'error' && activeSection !== 'sheets-settings' && (
           <div className="glass-accent-magenta rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="min-w-0">
@@ -473,6 +512,85 @@ export const AppShell: React.FC<AppShellProps> = ({
         )}
         {children}
       </main>
+
+      {/* Fixed Obsidian Black Bottom Navigation Dock with Elevated Center UPI Button (CRED Style) */}
+      <nav
+        aria-label="Primary Bottom Navigation"
+        className="fixed bottom-0 inset-x-0 z-40 bg-[#0D0D0D] text-white border-t border-neutral-800 shadow-[0_-8px_30px_rgba(0,0,0,0.18)]"
+      >
+        <div className="max-w-3xl mx-auto px-3 sm:px-6 h-16 grid grid-cols-5 items-center">
+          {/* 1. HOME */}
+          <button
+            type="button"
+            onClick={() => handleNavigate('daily-earnings')}
+            className={`flex flex-col items-center justify-center gap-1 h-full cursor-pointer transition-colors ${
+              activeSection === 'daily-earnings'
+                ? 'text-white'
+                : 'text-neutral-400 hover:text-neutral-200'
+            }`}
+          >
+            <Home className="h-4 w-4 sm:h-5 sm:w-5" />
+            <span className="text-[10px] font-extrabold tracking-wider uppercase">HOME</span>
+          </button>
+
+          {/* 2. STAFF */}
+          <button
+            type="button"
+            onClick={() => handleNavigate('staff-details')}
+            className={`flex flex-col items-center justify-center gap-1 h-full cursor-pointer transition-colors ${
+              activeSection === 'staff-details'
+                ? 'text-white'
+                : 'text-neutral-400 hover:text-neutral-200'
+            }`}
+          >
+            <Users className="h-4 w-4 sm:h-5 sm:w-5" />
+            <span className="text-[10px] font-extrabold tracking-wider uppercase">STAFF</span>
+          </button>
+
+          {/* 3. Elevated Center Circular UPI Button */}
+          <div className="flex items-center justify-center">
+            <button
+              type="button"
+              onClick={() =>
+                handleNavigate(accessRole === 'manager' ? 'staff-attendance' : 'salary-payouts')
+              }
+              title={
+                accessRole === 'manager'
+                  ? 'Live Attendance Roster'
+                  : 'Payments, Salary Taken, Pay Slips & UPI Payouts'
+              }
+              className="-mt-6 h-14 w-14 rounded-full bg-[#0D0D0D] border-4 border-white shadow-xl flex flex-col items-center justify-center text-white hover:scale-105 active:scale-95 transition-transform cursor-pointer ring-1 ring-neutral-800"
+            >
+              <span className="font-display text-xs font-black tracking-widest">UPI</span>
+              <span className="h-0.5 w-5 bg-[#D4AF37] rounded-full mt-0.5" />
+            </button>
+          </div>
+
+          {/* 4. REWARDS */}
+          <button
+            type="button"
+            onClick={() => handleNavigate('daily-incentives')}
+            className={`flex flex-col items-center justify-center gap-1 h-full cursor-pointer transition-colors ${
+              activeSection === 'daily-incentives'
+                ? 'text-[#FEF3C7]'
+                : 'text-neutral-400 hover:text-neutral-200'
+            }`}
+          >
+            <Award className="h-4 w-4 sm:h-5 sm:w-5" />
+            <span className="text-[10px] font-extrabold tracking-wider uppercase">REWARDS</span>
+          </button>
+
+          {/* 5. MORE */}
+          <button
+            type="button"
+            onClick={() => setDrawerOpen(true)}
+            className="flex flex-col items-center justify-center gap-1 h-full text-neutral-400 hover:text-white cursor-pointer transition-colors"
+          >
+            <LayoutGrid className="h-4 w-4 sm:h-5 sm:w-5" />
+            <span className="text-[10px] font-extrabold tracking-wider uppercase">MORE</span>
+          </button>
+        </div>
+      </nav>
     </div>
   );
 };

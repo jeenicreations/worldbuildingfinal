@@ -1,5 +1,20 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Award, Cake, Coffee, FileCheck2, Gift, LogOut, ShieldAlert, X } from 'lucide-react';
+import {
+  ArrowLeft,
+  Award,
+  Cake,
+  CalendarCheck,
+  Coffee,
+  Coins,
+  FileCheck2,
+  Gift,
+  IndianRupee,
+  LogOut,
+  MapPin,
+  ShieldAlert,
+  Video,
+  X,
+} from 'lucide-react';
 import {
   AdminAccessGate,
   clearSavedAccessRole,
@@ -26,11 +41,17 @@ import {
 import {
   getCurrentWeekBoundsIST,
   getISTHourMinute,
+  getMonthMetaFromIso,
   getTodayIST2026,
   getYesterdayIST2026,
 } from './utils/calendar2026';
 import { parseEmployeePortalIdFromSearch } from './utils/empLink';
-import { formatEmployeeDisplayName, formatINR } from './utils/format';
+import {
+  formatEmployeeDisplayName,
+  formatINR,
+  isAttendanceRecordPresent,
+  isEditorStaff,
+} from './utils/format';
 import { downloadDailyPdfReport } from './utils/pdfReport';
 import { installGlobalTapSoundListener } from './utils/sound';
 import { DailyEarningsView } from './views/DailyEarningsView';
@@ -44,7 +65,7 @@ import { OwnStaffAttendanceView } from './views/OwnStaffAttendanceView';
 import { RecentlyDeletedView } from './views/RecentlyDeletedView';
 import { SalaryPayoutsView } from './views/SalaryPayoutsView';
 import { StaffAttendanceView } from './views/StaffAttendanceView';
-import { StaffPersonalDetailsView } from './views/StaffPersonalDetailsView';
+import { StaffPersonalDetailsView, StaffCategoryFilter } from './views/StaffPersonalDetailsView';
 
 interface PasswordPromptState {
   title: string;
@@ -149,6 +170,7 @@ export default function App() {
   } = useAppStore(true);
 
   const [activeSection, setActiveSection] = useState<NavSection>('daily-earnings');
+  const [staffCategoryFilter, setStaffCategoryFilter] = useState<StaffCategoryFilter>('all');
   const [sectionHistory, setSectionHistory] = useState<NavSection[]>([]);
   const activeSectionRef = useRef<NavSection>(activeSection);
   activeSectionRef.current = activeSection;
@@ -228,6 +250,68 @@ export default function App() {
     }
     return bestAmt > 0 ? { name: bestName, amount: bestAmt } : null;
   }, [store.earningsRoster, store.dailyEarnings, store.dailyIncentives, yesterdayIst]);
+
+  const homeHeroStats = useMemo(() => {
+    let todayEarnings = 0;
+    let todayIncentives = 0;
+    let weekIncentives = 0;
+    let yearIncentives = 0;
+    for (const emp of store.earningsRoster) {
+      if (emp.status !== 'active') continue;
+      todayEarnings += Number(store.dailyEarnings[emp.id]?.[todayIst]) || 0;
+      const iMap = store.dailyIncentives[emp.id] || {};
+      todayIncentives += Number(iMap[todayIst]) || 0;
+      for (const [dt, amt] of Object.entries(iMap)) {
+        const val = Number(amt) || 0;
+        yearIncentives += val;
+        if (dt >= managerWeek.weekStartIso && dt <= managerWeek.weekEndIso) {
+          weekIncentives += val;
+        }
+      }
+    }
+    let todayVideos = 0;
+    for (const ed of store.editorsRoster || []) {
+      if (ed.status !== 'active') continue;
+      todayVideos += Number(store.dailyVideos?.[ed.id]?.[todayIst]) || 0;
+    }
+    let todayPresent = 0;
+    for (const entry of store.attendanceRoster) {
+      if (entry.status !== 'active') continue;
+      const rec = store.dailyAttendance[String(entry.staffId)]?.[todayIst];
+      if (isAttendanceRecordPresent(rec)) todayPresent += 1;
+    }
+    const activeTelecallers = store.staffProfiles.filter(
+      (s) => s.status === 'active' && !isEditorStaff(s)
+    ).length;
+    const activeEditors = store.staffProfiles.filter(
+      (s) => s.status === 'active' && isEditorStaff(s)
+    ).length;
+
+    return {
+      todayEarnings,
+      todayIncentives,
+      todayCombined: todayEarnings + todayIncentives,
+      coinsPool: accessRole === 'manager' ? weekIncentives : yearIncentives,
+      todayVideos,
+      todayPresent,
+      activeTelecallers,
+      activeEditors,
+      monthLabel: getMonthMetaFromIso(todayIst).shortName.toUpperCase(),
+    };
+  }, [
+    store.earningsRoster,
+    store.dailyEarnings,
+    store.dailyIncentives,
+    store.editorsRoster,
+    store.dailyVideos,
+    store.attendanceRoster,
+    store.dailyAttendance,
+    store.staffProfiles,
+    todayIst,
+    managerWeek.weekStartIso,
+    managerWeek.weekEndIso,
+    accessRole,
+  ]);
 
   const { todayTopIncentiveEarner, todayIncentiveEarners } = useMemo(() => {
     const list: SpotlightEarner[] = [];
@@ -585,10 +669,12 @@ export default function App() {
     <AppShell
       activeSection={effectiveSection}
       onSelectSection={navigateToSection}
+      onOpenStaffCategory={(cat) => setStaffCategoryFilter(cat)}
       canGoBack={sectionHistory.length > 0 || effectiveSection !== 'daily-earnings'}
       onBack={handleGoBack}
       accessRole={accessRole}
       onLockOut={handleLockOut}
+      coinsPool={homeHeroStats.coinsPool}
       syncStatus={syncStatus}
       syncMessage={syncMessage}
       firebaseStatus={firebaseStatus}
@@ -601,6 +687,131 @@ export default function App() {
       onSyncNow={() => syncNow(false)}
       onDownloadTodayPdf={() => handleDownloadPdf(effectiveSelectedDate)}
     >
+      {/* Today's Summary Hero Card & Money Matters Horizontal Strip (HOME / Daily Earnings) */}
+      {effectiveSection === 'daily-earnings' && (
+        <div className="space-y-4">
+          {/* Today's Summary Hero Card */}
+          <div className="rounded-3xl bg-white border border-gray-200 p-5 sm:p-6 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div className="space-y-2">
+              <div className="text-[11px] font-extrabold uppercase tracking-widest text-neutral-500">
+                TODAY&rsquo;S SUMMARY &bull; {homeHeroStats.monthLabel} 2026
+              </div>
+              <div className="flex flex-wrap items-baseline gap-3">
+                <span className="font-display text-3xl sm:text-4xl font-extrabold text-[#0D0D0D] tabular-nums">
+                  {formatINR(homeHeroStats.todayCombined)}
+                </span>
+                <span className="text-xs font-semibold text-neutral-600 tabular-nums">
+                  Earnings {formatINR(homeHeroStats.todayEarnings)} + Incentives{' '}
+                  {formatINR(homeHeroStats.todayIncentives)}
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                {yesterdayTopPerformer && (
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-gray-100 border border-gray-200 text-xs font-bold text-[#0D0D0D]">
+                    <Award className="h-3.5 w-3.5 text-[#B45309]" />
+                    Top Performer: {yesterdayTopPerformer.name} ({formatINR(yesterdayTopPerformer.amount)})
+                  </span>
+                )}
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-800 tabular-nums">
+                  {homeHeroStats.activeTelecallers} Telecallers
+                </span>
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 border border-blue-200 text-xs font-bold text-blue-800 tabular-nums">
+                  {homeHeroStats.activeEditors} Editors
+                </span>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => navigateToSection('daily-incentives')}
+              className="rounded-2xl bg-[#FEF3C7] border border-[#D4AF37] px-4 py-3.5 text-left hover:brightness-95 transition-all cursor-pointer shrink-0"
+            >
+              <div className="flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider text-[#92400E]">
+                <Coins className="h-3.5 w-3.5 text-[#B45309]" />
+                Assured Daily Rewards
+              </div>
+              <div className="font-display text-xl font-extrabold text-[#78350F] tabular-nums mt-0.5">
+                {homeHeroStats.coinsPool.toLocaleString('en-IN')} coins
+              </div>
+              <div className="text-[11px] font-semibold text-[#92400E]">
+                View Leaderboard &rarr;
+              </div>
+            </button>
+          </div>
+
+          {/* Money Matters & Payments Horizontal Strip */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <button
+              type="button"
+              onClick={() => navigateToSection('daily-earnings')}
+              className="rounded-2xl bg-white border border-gray-200 p-3.5 text-left hover:border-[#0D0D0D] transition-all cursor-pointer shadow-2xs"
+            >
+              <div className="flex items-center justify-between text-[10px] font-extrabold uppercase tracking-wider text-neutral-500">
+                <span>DAILY EARNINGS</span>
+                <IndianRupee className="h-3.5 w-3.5 text-emerald-600" />
+              </div>
+              <div className="font-display text-lg font-extrabold text-[#0D0D0D] tabular-nums mt-1">
+                {formatINR(homeHeroStats.todayEarnings)}
+              </div>
+              <div className="text-[11px] text-neutral-500 font-semibold mt-0.5">
+                Telecallers Revenue Today
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => navigateToSection('daily-incentives')}
+              className="rounded-2xl bg-white border border-gray-200 p-3.5 text-left hover:border-[#0D0D0D] transition-all cursor-pointer shadow-2xs"
+            >
+              <div className="flex items-center justify-between text-[10px] font-extrabold uppercase tracking-wider text-neutral-500">
+                <span>INCENTIVES &amp; REWARDS</span>
+                <Coins className="h-3.5 w-3.5 text-[#B45309]" />
+              </div>
+              <div className="font-display text-lg font-extrabold text-[#0D0D0D] tabular-nums mt-1">
+                {formatINR(homeHeroStats.todayIncentives)}
+              </div>
+              <div className="text-[11px] text-neutral-500 font-semibold mt-0.5">
+                Today&rsquo;s Coins &amp; Bonuses
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => navigateToSection('editors-videos')}
+              className="rounded-2xl bg-white border border-gray-200 p-3.5 text-left hover:border-[#0D0D0D] transition-all cursor-pointer shadow-2xs"
+            >
+              <div className="flex items-center justify-between text-[10px] font-extrabold uppercase tracking-wider text-neutral-500">
+                <span>DAILY VIDEOS LOG</span>
+                <Video className="h-3.5 w-3.5 text-blue-600" />
+              </div>
+              <div className="font-display text-lg font-extrabold text-[#0D0D0D] tabular-nums mt-1">
+                {homeHeroStats.todayVideos} Videos
+              </div>
+              <div className="text-[11px] text-neutral-500 font-semibold mt-0.5">
+                Editors Column Tracker
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => navigateToSection('staff-attendance')}
+              className="rounded-2xl bg-white border border-gray-200 p-3.5 text-left hover:border-[#0D0D0D] transition-all cursor-pointer shadow-2xs"
+            >
+              <div className="flex items-center justify-between text-[10px] font-extrabold uppercase tracking-wider text-neutral-500">
+                <span>DUAL-BRANCH ATTENDANCE</span>
+                <MapPin className="h-3.5 w-3.5 text-[#0D0D0D]" />
+              </div>
+              <div className="font-display text-lg font-extrabold text-[#0D0D0D] tabular-nums mt-1">
+                {homeHeroStats.todayPresent} Present
+              </div>
+              <div className="text-[11px] text-neutral-500 font-semibold mt-0.5 flex items-center gap-1">
+                <CalendarCheck className="h-3 w-3" /> Branch 1 &amp; 2 Live
+              </div>
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Spotlight Banners, Birthday Wishes & 12:30-1:00 PM Lunch Break Banners */}
       {(yesterdayTopPerformer ||
         todayTopIncentiveEarner ||
@@ -861,6 +1072,16 @@ export default function App() {
         <StaffPersonalDetailsView
           staffProfiles={store.staffProfiles}
           nextAutoId={store.idSequenceCounter + 1}
+          earningsRoster={store.earningsRoster}
+          editorsRoster={store.editorsRoster || []}
+          dailyEarnings={store.dailyEarnings}
+          dailyIncentives={store.dailyIncentives}
+          dailyVideos={store.dailyVideos || {}}
+          dailyVideoDetails={store.dailyVideoDetails || {}}
+          dailyAttendance={store.dailyAttendance}
+          selectedDate={effectiveSelectedDate}
+          categoryFilter={staffCategoryFilter}
+          onCategoryFilterChange={setStaffCategoryFilter}
           onOpenProfileClick={(staff) => openStaffProfileById(staff.id)}
           onAddNewClick={() => {
             setEditingStaff(null);

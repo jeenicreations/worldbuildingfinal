@@ -10,12 +10,14 @@ import { playSuccessChime } from '../utils/sound';
 interface DownloadAppButtonProps {
   compact?: boolean;
   fullWidth?: boolean;
+  label?: string;
   className?: string;
 }
 
 export const DownloadAppButton: React.FC<DownloadAppButtonProps> = ({
   compact = false,
   fullWidth = false,
+  label,
   className = '',
 }) => {
   const [modalOpen, setModalOpen] = useState(false);
@@ -43,12 +45,12 @@ export const DownloadAppButton: React.FC<DownloadAppButtonProps> = ({
         onClick={() => void handleClick()}
         className={`inline-flex items-center justify-center gap-1.5 font-bold cursor-pointer transition-all ${
           compact
-            ? 'px-3 py-1.5 rounded-xl text-xs bg-indigo-600 text-white hover:bg-indigo-700'
-            : 'px-4 py-2.5 rounded-2xl text-xs sm:text-sm bg-indigo-600 text-white hover:bg-indigo-700 shadow-sm'
+            ? 'px-3 py-1.5 rounded-full text-xs bg-[#0D0D0D] text-white hover:bg-neutral-800 border border-[#0D0D0D]'
+            : 'px-4 py-2.5 rounded-2xl text-xs sm:text-sm bg-[#0D0D0D] text-white hover:bg-neutral-800 shadow-sm'
         } ${fullWidth ? 'w-full' : ''} ${className}`}
       >
         <Download className="h-3.5 w-3.5 shrink-0" />
-        <span>{standalone ? 'App Installed ✓' : 'Download App / MOD APK'}</span>
+        <span>{standalone ? 'App Installed ✓' : label || 'Download App / MOD APK'}</span>
       </button>
 
       {installedMsg && (

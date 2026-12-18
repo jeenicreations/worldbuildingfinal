@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { CalendarDays, Gift, Search, Trash2 } from 'lucide-react';
+import { Award, CalendarDays, Coins, Gift, Search, Trash2 } from 'lucide-react';
 import { DateNav2026 } from '../components/DateNav2026';
 import { EmployeeBadge } from '../components/EmployeeBadge';
 import { isVisibleInMonth } from '../store/useAppStore';
@@ -90,8 +90,78 @@ export const DailyIncentivesView: React.FC<DailyIncentivesViewProps> = ({
     weekBounds.weekEndIso,
   ]);
 
+  const leaderboard = useMemo(() => {
+    return earningsRoster
+      .filter((emp) => emp.status === 'active')
+      .map((emp) => {
+        const iMap = dailyIncentives[emp.id] || {};
+        const coins = Object.entries(iMap).reduce((sum, [dt, amt]) => {
+          if (hideMonthlyAndYearly) {
+            return dt >= weekBounds.weekStartIso && dt <= weekBounds.weekEndIso ? sum + amt : sum;
+          }
+          return dt.startsWith(selectedMonthKey) ? sum + amt : sum;
+        }, 0);
+        return { emp, coins };
+      })
+      .filter((r) => r.coins > 0)
+      .sort((a, b) => b.coins - a.coins)
+      .slice(0, 5);
+  }, [
+    earningsRoster,
+    dailyIncentives,
+    hideMonthlyAndYearly,
+    selectedMonthKey,
+    weekBounds.weekStartIso,
+    weekBounds.weekEndIso,
+  ]);
+
   return (
     <div className="space-y-5">
+      {/* CRED-Inspired Gold Coins & Top Performer Leaderboard */}
+      <div className="rounded-3xl bg-white border border-gray-200 p-4 sm:p-5 shadow-xs space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <div className="h-8 w-8 rounded-full bg-[#FEF3C7] border border-[#D4AF37] text-[#B45309] flex items-center justify-center">
+              <Award className="h-4 w-4" />
+            </div>
+            <div>
+              <h3 className="font-display text-sm font-extrabold text-[#0D0D0D] uppercase tracking-tight">
+                REWARDS, COINS &amp; TOP PERFORMER LEADERBOARD
+              </h3>
+              <p className="text-[11px] text-neutral-500 font-semibold">
+                {hideMonthlyAndYearly
+                  ? `Active Week Pool (${weekBounds.label})`
+                  : `${monthMeta.fullName} 2026 Reward Leaderboard`}
+              </p>
+            </div>
+          </div>
+
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FEF3C7] border border-[#D4AF37] text-[#78350F] text-xs font-extrabold tabular-nums">
+            <Coins className="h-3.5 w-3.5 text-[#B45309]" />
+            {(hideMonthlyAndYearly ? summary.weekTotal : summary.monthTotal).toLocaleString('en-IN')} coins
+          </span>
+        </div>
+
+        {leaderboard.length > 0 && (
+          <div className="flex flex-wrap gap-2">
+            {leaderboard.map(({ emp, coins }, idx) => (
+              <div
+                key={emp.id}
+                className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#F8F9FA] border border-gray-200 text-xs font-bold text-[#0D0D0D]"
+              >
+                <span className="h-5 w-5 rounded-full bg-[#0D0D0D] text-white text-[10px] font-extrabold flex items-center justify-center">
+                  {idx + 1}
+                </span>
+                <span>{emp.nickname || emp.fullName}</span>
+                <span className="text-[#B45309] font-extrabold tabular-nums">
+                  {coins.toLocaleString('en-IN')} coins
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
       {/* Header & Summary Cards */}
       <div className={`grid grid-cols-1 ${hideMonthlyAndYearly ? 'sm:grid-cols-2 max-w-2xl' : 'sm:grid-cols-3'} gap-4`}>
         <div className="glass-accent-cyan rounded-2xl p-4">
