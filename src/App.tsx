@@ -9,6 +9,7 @@ import {
   FileCheck2,
   Gift,
   IndianRupee,
+  LayoutGrid,
   LogOut,
   MapPin,
   ShieldAlert,
@@ -41,7 +42,6 @@ import {
   StaffProfile,
 } from './types';
 import {
-  getCurrentWeekBoundsIST,
   getISTHourMinute,
   getMonthMetaFromIso,
   getTodayIST2026,
@@ -49,6 +49,7 @@ import {
 } from './utils/calendar2026';
 import {
   getSavedStaffApkEmpId,
+  isGoogleDataModeFromSearch,
   isStaffApkModeFromSearch,
   parseEmployeePortalIdFromSearch,
   saveStaffApkEmpId,
@@ -65,6 +66,7 @@ import { DailyEarningsView } from './views/DailyEarningsView';
 import { DailyIncentivesView } from './views/DailyIncentivesView';
 import { EditorsVideosView } from './views/EditorsVideosView';
 import { EmployeePortalView, SpotlightEarner } from './views/EmployeePortalView';
+import { GoogleDataPortalView } from './views/GoogleDataPortalView';
 import { GoogleSheetsSettingsView } from './views/GoogleSheetsSettingsView';
 import { OfficeRadarView } from './views/OfficeRadarView';
 import { OldEmployeesView } from './views/OldEmployeesView';
@@ -75,6 +77,7 @@ import { RecentlyDeletedView } from './views/RecentlyDeletedView';
 import { SalaryPayoutsView } from './views/SalaryPayoutsView';
 import { StaffAttendanceView } from './views/StaffAttendanceView';
 import { StaffPersonalDetailsView, StaffCategoryFilter } from './views/StaffPersonalDetailsView';
+import { StaffWorkingDataView } from './views/StaffWorkingDataView';
 
 interface PasswordPromptState {
   title: string;
@@ -125,6 +128,9 @@ export default function App() {
   const [staffApkMode] = useState<boolean>(() =>
     typeof window !== 'undefined' ? isStaffApkModeFromSearch(window.location.search) : false
   );
+  const [googleDataMode] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? isGoogleDataModeFromSearch(window.location.search) : false
+  );
   const [staffApkEmpId, setStaffApkEmpId] = useState<number | null>(() => {
     if (typeof window === 'undefined') return null;
     const fromUrl = parseEmployeePortalIdFromSearch(window.location.search);
@@ -163,6 +169,7 @@ export default function App() {
     addEarningsEmployee,
     linkEarningsEmployeeToStaff,
     setDailyEarning,
+    setTelecallerStaffDailyEarning,
     deleteDailyEarning,
     setDailyIncentive,
     deleteDailyIncentive,
@@ -261,10 +268,12 @@ export default function App() {
 
   const todayIst = getTodayIST2026();
   const yesterdayIst = getYesterdayIST2026();
-  const managerWeek = useMemo(() => getCurrentWeekBoundsIST(todayIst), [todayIst]);
+  const activeMonthMeta = useMemo(() => getMonthMetaFromIso(todayIst), [todayIst]);
+  const activeMonthStart = `${activeMonthMeta.key}-01`;
+  const activeMonthEnd = `${activeMonthMeta.key}-${String(activeMonthMeta.daysCount).padStart(2, '0')}`;
   const effectiveSelectedDate =
     accessRole === 'manager' &&
-    (selectedDate < managerWeek.weekStartIso || selectedDate > managerWeek.weekEndIso)
+    (selectedDate < activeMonthStart || selectedDate > activeMonthEnd)
       ? todayIst
       : selectedDate;
 
@@ -287,19 +296,14 @@ export default function App() {
   const homeHeroStats = useMemo(() => {
     let todayEarnings = 0;
     let todayIncentives = 0;
-    let weekIncentives = 0;
     let yearIncentives = 0;
     for (const emp of store.earningsRoster) {
       if (emp.status !== 'active') continue;
       todayEarnings += Number(store.dailyEarnings[emp.id]?.[todayIst]) || 0;
       const iMap = store.dailyIncentives[emp.id] || {};
       todayIncentives += Number(iMap[todayIst]) || 0;
-      for (const [dt, amt] of Object.entries(iMap)) {
-        const val = Number(amt) || 0;
-        yearIncentives += val;
-        if (dt >= managerWeek.weekStartIso && dt <= managerWeek.weekEndIso) {
-          weekIncentives += val;
-        }
+      for (const [, amt] of Object.entries(iMap)) {
+        yearIncentives += Number(amt) || 0;
       }
     }
     let todayVideos = 0;
@@ -324,7 +328,7 @@ export default function App() {
       todayEarnings,
       todayIncentives,
       todayCombined: todayEarnings + todayIncentives,
-      coinsPool: accessRole === 'manager' ? weekIncentives : yearIncentives,
+      coinsPool: accessRole === 'manager' ? todayIncentives : yearIncentives,
       todayVideos,
       todayPresent,
       activeTelecallers,
@@ -341,8 +345,6 @@ export default function App() {
     store.dailyAttendance,
     store.staffProfiles,
     todayIst,
-    managerWeek.weekStartIso,
-    managerWeek.weekEndIso,
     accessRole,
   ]);
 
@@ -581,6 +583,18 @@ export default function App() {
 
   const effectivePortalEmpId = portalEmpId ?? (staffApkMode ? staffApkEmpId : null);
 
+  if (googleDataMode) {
+    return (
+      <GoogleDataPortalView
+        staffProfiles={store.staffProfiles}
+        linkedStaff={effectivePortalEmpId !== null ? staffById.get(effectivePortalEmpId) : undefined}
+        dbStatus={dbSyncStatus}
+        onSyncNow={() => syncNow(false)}
+        onSubmitEditorLead={submitEditorLead}
+      />
+    );
+  }
+
   if (staffApkMode && effectivePortalEmpId === null) {
     const handleStaffApkEnter = (e: React.FormEvent) => {
       e.preventDefault();
@@ -783,8 +797,9 @@ export default function App() {
     (activeSection === 'salary-payouts' ||
       activeSection === 'recently-deleted' ||
       activeSection === 'old-employees' ||
-      activeSection === 'leads-vault' ||
-      activeSection === 'staff-messages')
+      activeSection === 'staff-messages' ||
+      activeSection === 'sheets-settings' ||
+      activeSection === 'staff-details')
       ? 'daily-earnings'
       : activeSection;
 
@@ -865,7 +880,24 @@ export default function App() {
           </div>
 
           {/* Money Matters & Payments Horizontal Strip */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+            <button
+              type="button"
+              onClick={() => navigateToSection('staff-working-data')}
+              className="rounded-2xl bg-[#0D0D0D] text-white border border-[#0D0D0D] p-3.5 text-left hover:bg-neutral-900 transition-all cursor-pointer shadow-xs"
+            >
+              <div className="flex items-center justify-between text-[10px] font-extrabold uppercase tracking-wider text-neutral-300">
+                <span>STAFF WORKING DATA</span>
+                <LayoutGrid className="h-3.5 w-3.5 text-[#D4AF37]" />
+              </div>
+              <div className="font-display text-lg font-extrabold text-white tabular-nums mt-1">
+                {homeHeroStats.activeTelecallers + homeHeroStats.activeEditors} Active
+              </div>
+              <div className="text-[11px] text-neutral-300 font-semibold mt-0.5">
+                Grid • Editors • Telecallers
+              </div>
+            </button>
+
             <button
               type="button"
               onClick={() => navigateToSection('daily-earnings')}
@@ -1174,15 +1206,51 @@ export default function App() {
         />
       )}
 
+      {effectiveSection === 'staff-working-data' && (
+        <StaffWorkingDataView
+          selectedDate={effectiveSelectedDate}
+          onSelectDate={setSelectedDate}
+          accessRole={accessRole}
+          staffProfiles={store.staffProfiles}
+          earningsRoster={store.earningsRoster}
+          editorsRoster={store.editorsRoster || []}
+          dailyEarnings={store.dailyEarnings}
+          dailyVideos={store.dailyVideos || {}}
+          dailyVideoDetails={store.dailyVideoDetails || {}}
+          dailyAttendance={store.dailyAttendance}
+          submittedLeads={store.submittedLeads || []}
+          onSetTelecallerEarning={setTelecallerStaffDailyEarning}
+          onStartStaffData={(staffId) => {
+            const sp = staffById.get(staffId) || null;
+            if (sp) setCompleteDataTarget({ staff: sp });
+          }}
+          onDeleteLead={
+            accessRole === 'owner'
+              ? (lead) =>
+                  askPasswordToMoveToTrash(
+                    'Delete Google Maps Lead?',
+                    `Enter Password to move "${lead.companyName}" (${lead.phone}) to Recently Deleted.`,
+                    () => deleteSubmittedLead(lead.id)
+                  )
+              : undefined
+          }
+          onDownloadPdf={handleDownloadPdf}
+        />
+      )}
+
       {effectiveSection === 'leads-vault' && (
         <OwnerLeadsVaultView
           leads={store.submittedLeads || []}
-          onDeleteLead={(lead) =>
-            askPasswordToMoveToTrash(
-              'Delete Google Maps Lead?',
-              `Enter Password to move "${lead.companyName}" (${lead.phone}) to Recently Deleted.`,
-              () => deleteSubmittedLead(lead.id)
-            )
+          accessRole={accessRole}
+          onDeleteLead={
+            accessRole === 'owner'
+              ? (lead) =>
+                  askPasswordToMoveToTrash(
+                    'Delete Google Maps Lead?',
+                    `Enter Password to move "${lead.companyName}" (${lead.phone}) to Recently Deleted.`,
+                    () => deleteSubmittedLead(lead.id)
+                  )
+              : undefined
           }
         />
       )}
@@ -1208,10 +1276,23 @@ export default function App() {
         <OwnStaffAttendanceView
           staffProfiles={store.staffProfiles}
           staffById={staffById}
+          dailyAttendance={store.dailyAttendance}
+          selectedDate={effectiveSelectedDate}
           onOpenStaffProfile={openStaffProfileById}
           onStartStaffData={(staffId) => {
             const sp = staffById.get(staffId) || null;
             if (sp) setCompleteDataTarget({ staff: sp });
+          }}
+          onDeleteDailyAttendance={(staffId, isoDate) => {
+            const rec = store.dailyAttendance[String(staffId)]?.[isoDate];
+            const sp = staffById.get(staffId);
+            askPasswordToMoveToTrash(
+              'Delete Mistaken Face-Scan Attendance?',
+              `Enter Admin Password to move ID #${staffId} (${
+                sp ? formatEmployeeDisplayName(sp.fullName, sp.nickname) : 'Staff'
+              }) "${rec?.status || 'Attendance Scan'}" on ${isoDate} to Recently Deleted.`,
+              () => deleteDailyAttendanceMark(staffId, isoDate)
+            );
           }}
         />
       )}

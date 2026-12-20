@@ -46,6 +46,7 @@ import {
   isAttendanceRecordPresent,
   isEditorStaff,
 } from '../utils/format';
+import { getStaffRoleDisplayBadge } from '../views/StaffWorkingDataView';
 import { playTapSound } from '../utils/sound';
 
 interface StaffCompleteDataModalProps {
@@ -292,15 +293,23 @@ export const StaffCompleteDataModal: React.FC<StaffCompleteDataModalProps> = ({
                 <h2 className="font-display text-sm sm:text-base font-extrabold truncate">
                   {formatEmployeeDisplayName(fullName, nickname)}
                 </h2>
-                <span
-                  className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider border ${
-                    isEditorRole
-                      ? 'bg-blue-50 text-blue-800 border-blue-200'
-                      : 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                  }`}
-                >
-                  {roleLabel}
-                </span>
+                {(() => {
+                  const badge = staff
+                    ? getStaffRoleDisplayBadge(staff)
+                    : {
+                        label: roleLabel,
+                        className: isEditorRole
+                          ? 'bg-[#DC2626] text-white border-[#DC2626]'
+                          : 'bg-[#16A34A] text-white border-[#16A34A]',
+                      };
+                  return (
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider border ${badge.className}`}
+                    >
+                      {badge.label}
+                    </span>
+                  );
+                })()}
                 {(staff?.status === 'resigned' || archiveRecord) && (
                   <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-800 border border-rose-200">
                     Old / Resigned
@@ -339,7 +348,7 @@ export const StaffCompleteDataModal: React.FC<StaffCompleteDataModalProps> = ({
                 className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold bg-[#0D0D0D] text-white hover:bg-neutral-800 cursor-pointer"
               >
                 <Pencil className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">Edit HR</span>
+                <span className="hidden sm:inline">Edit Profile</span>
               </button>
             )}
             <button
@@ -587,7 +596,7 @@ export const StaffCompleteDataModal: React.FC<StaffCompleteDataModalProps> = ({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="font-display text-xs font-extrabold uppercase tracking-wider text-neutral-600 flex items-center gap-1.5">
                 <User className="h-4 w-4 text-violet-700" />
-                Complete HR Profile &amp; Identity Records
+                Complete Staff Profile &amp; Identity Records
               </h3>
               {cleanPhone && (
                 <div className="flex flex-wrap items-center gap-1.5">

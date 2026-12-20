@@ -35,6 +35,7 @@ import {
 } from '../utils/cloudMerge';
 import { assignUniqueEmployeeColor } from '../utils/colors';
 import { formatEmployeeDisplayName } from '../utils/format';
+import { migrateStaffIdsSequentially } from '../utils/idMigration';
 import {
   DEFAULT_GAS_WEB_APP_URL,
   fetchCloudStateFromSheets,
@@ -59,9 +60,10 @@ import {
 
 export const STORAGE_KEY = 'wb_payments_2026_v2';
 const LEGACY_STORAGE_KEY = 'wb_payments_2026_v1';
-export const OWNER_ACCESS_CODES = ['nbk', '369', '7989736006'] as const;
-export const ADMIN_DELETE_PASSWORD = '7989736606';
-export const ADMIN_DELETE_CODES = ['nbk', '369', ADMIN_DELETE_PASSWORD, '7989736006'];
+export const OWNER_ACCESS_CODES = ['99080'] as const;
+export const MANAGER_ACCESS_CODES = ['369'] as const;
+export const ADMIN_DELETE_PASSWORD = '7989736006';
+export const ADMIN_DELETE_CODES = ['99080', ADMIN_DELETE_PASSWORD];
 
 const DEFAULT_STORE: AppDataStore = {
   version: 2,
@@ -113,7 +115,7 @@ function loadInitialStore(): AppDataStore {
       (max, s) => (typeof s.id === 'number' && s.id > max ? s.id : max),
       0
     );
-    return {
+    return migrateStaffIdsSequentially({
       version: 2,
       staffProfiles: Array.isArray(parsed.staffProfiles) ? parsed.staffProfiles : [],
       earningsRoster: Array.isArray(parsed.earningsRoster) ? parsed.earningsRoster : [],
@@ -194,7 +196,7 @@ function loadInitialStore(): AppDataStore {
             ? parsed.settings.settingsUpdatedAt
             : 1,
       },
-    };
+    });
   } catch {
     return DEFAULT_STORE;
   }
@@ -1124,6 +1126,61 @@ export function useAppStore(isUnlocked = true) {
       };
     });
   }, []);
+
+  // Auto-ensures a linked EarningsEmployee exists for any active staff member before recording earning
+  const setTelecallerStaffDailyEarning = useCallback(
+    (staff: StaffProfile, isoDate: string, rawValue: number) => {
+      const cleanAmount = Number.isFinite(rawValue) && rawValue > 0 ? Math.round(rawValue) : 0;
+      const now = Date.now();
+      setStore((prev) => {
+        const existingEmp = prev.earningsRoster.find(
+          (e) => e.staffId === staff.id && e.status === 'active'
+        );
+        const empId = existingEmp ? existingEmp.id : `er_staff_${staff.id}`;
+        const nextRoster = existingEmp
+          ? prev.earningsRoster
+          : [
+              ...prev.earningsRoster,
+              {
+                id: empId,
+                fullName: staff.fullName,
+                nickname: staff.nickname,
+                staffId: staff.id,
+                phone: staff.phone,
+                colorHex: staff.colorHex,
+                status: 'active' as const,
+                createdAt: new Date(now).toISOString(),
+                updatedAt: now,
+              },
+            ];
+        const empMap = { ...(prev.dailyEarnings[empId] || {}) };
+        const tsMap = { ...(prev.dailyEarningsUpdatedAt?.[empId] || {}) };
+        const nextTombstones = { ...(prev.tombstones || {}) };
+        if (cleanAmount <= 0) {
+          delete empMap[isoDate];
+          delete tsMap[isoDate];
+          nextTombstones[`earning:${empId}:${isoDate}`] = now;
+        } else {
+          empMap[isoDate] = cleanAmount;
+          tsMap[isoDate] = now;
+        }
+        return {
+          ...prev,
+          earningsRoster: nextRoster,
+          dailyEarnings: {
+            ...prev.dailyEarnings,
+            [empId]: empMap,
+          },
+          dailyEarningsUpdatedAt: {
+            ...(prev.dailyEarningsUpdatedAt || {}),
+            [empId]: tsMap,
+          },
+          tombstones: nextTombstones,
+        };
+      });
+    },
+    []
+  );
 
   const deleteDailyEarning = useCallback((employeeId: string, isoDate: string) => {
     const now = Date.now();
@@ -2717,9 +2774,10 @@ export function useAppStore(isUnlocked = true) {
         (max, s) => (typeof s.id === 'number' && s.id > max ? s.id : max),
         0
       );
-      setStore({
-        version: 2,
-        staffProfiles: parsed.staffProfiles || [],
+      setStore(
+        migrateStaffIdsSequentially({
+          version: 2,
+          staffProfiles: parsed.staffProfiles || [],
         earningsRoster: Array.isArray(parsed.earningsRoster) ? parsed.earningsRoster : [],
         dailyEarnings: parsed.dailyEarnings || {},
         dailyEarningsUpdatedAt: parsed.dailyEarningsUpdatedAt || {},
@@ -2768,7 +2826,8 @@ export function useAppStore(isUnlocked = true) {
           branch2Address: parsed.settings?.branch2Address || '',
           settingsUpdatedAt: Date.now(),
         },
-      });
+      })
+      );
       return { ok: true };
     } catch (err) {
       return {
@@ -2812,6 +2871,7 @@ export function useAppStore(isUnlocked = true) {
     addEarningsEmployee,
     linkEarningsEmployeeToStaff,
     setDailyEarning,
+    setTelecallerStaffDailyEarning,
     deleteDailyEarning,
     setDailyIncentive,
     deleteDailyIncentive,

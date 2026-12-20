@@ -52,7 +52,7 @@ export function unlockAudioContext(): void {
 }
 
 /**
- * Soft Tap / Click: sine/triangle 600Hz -> 900Hz, 35ms subtle pop
+ * Apple iOS-style Tactile Tap / Click: ultra-crisp, subtle 14ms damped harmonic pop
  */
 export function playTapSound(): void {
   if (!isSoundEnabled()) return;
@@ -62,20 +62,26 @@ export function playTapSound(): void {
   try {
     const now = ctx.currentTime;
     const osc = ctx.createOscillator();
+    const filter = ctx.createBiquadFilter();
     const gain = ctx.createGain();
 
-    osc.type = 'triangle';
-    osc.frequency.setValueAtTime(600, now);
-    osc.frequency.exponentialRampToValueAtTime(900, now + 0.032);
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(1180, now);
+    osc.frequency.exponentialRampToValueAtTime(520, now + 0.015);
+
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(1400, now);
+    filter.Q.setValueAtTime(1.1, now);
 
     gain.gain.setValueAtTime(0.001, now);
-    gain.gain.exponentialRampToValueAtTime(0.075, now + 0.005);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.036);
+    gain.gain.exponentialRampToValueAtTime(0.065, now + 0.002);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.018);
 
-    osc.connect(gain);
+    osc.connect(filter);
+    filter.connect(gain);
     gain.connect(ctx.destination);
     osc.start(now);
-    osc.stop(now + 0.04);
+    osc.stop(now + 0.022);
   } catch {
     // ignore audio errors
   }

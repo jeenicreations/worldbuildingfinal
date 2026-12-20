@@ -58,6 +58,7 @@ export type NavSection =
   | 'leads-vault'
   | 'staff-messages'
   | 'staff-attendance'
+  | 'staff-working-data'
   | 'own-staff-attendance'
   | 'office-radar'
   | 'staff-details'

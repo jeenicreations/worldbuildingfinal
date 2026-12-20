@@ -6,6 +6,7 @@ import type {
   RecentlyDeletedItem,
   StaffLiveRadarStatus,
 } from '../types';
+import { migrateStaffIdsSequentially } from './idMigration';
 
 export function normalizeDailyAttendanceMap(
   raw: unknown
@@ -242,8 +243,31 @@ function mergeRecentlyDeleted(
  */
 export function mergeStoresByUpdatedAt(
   local: AppDataStore,
-  remote: Partial<AppDataStore>
+  rawRemote: Partial<AppDataStore>
 ): AppDataStore {
+  const remote: Partial<AppDataStore> =
+    rawRemote.staffProfiles &&
+    rawRemote.staffProfiles.length > 0 &&
+    !rawRemote.tombstones?.__id_renumber_ceo1_mgr2_v1
+      ? migrateStaffIdsSequentially({
+          ...local,
+          ...rawRemote,
+          staffProfiles: rawRemote.staffProfiles,
+          earningsRoster: rawRemote.earningsRoster || [],
+          editorsRoster: rawRemote.editorsRoster || [],
+          attendanceRoster: rawRemote.attendanceRoster || [],
+          dailyAttendance: normalizeDailyAttendanceMap(rawRemote.dailyAttendance),
+          dailyVideos: rawRemote.dailyVideos || {},
+          dailyVideosUpdatedAt: rawRemote.dailyVideosUpdatedAt || {},
+          dailyVideoDetails: rawRemote.dailyVideoDetails || {},
+          staffLiveRadar: rawRemote.staffLiveRadar || {},
+          submittedLeads: rawRemote.submittedLeads || [],
+          staffMessages: rawRemote.staffMessages || [],
+          oldEmployees: rawRemote.oldEmployees || [],
+          tombstones: rawRemote.tombstones || {},
+        })
+      : rawRemote;
+
   const tombstones: Record<string, number> = { ...(local.tombstones || {}) };
   for (const [k, v] of Object.entries(remote.tombstones || {})) {
     if (typeof v === 'number' && v > (tombstones[k] || 0)) {
@@ -382,7 +406,7 @@ export function mergeStoresByUpdatedAt(
 
   const maxStaffId = staffProfiles.reduce((max, s) => (s.id > max ? s.id : max), 0);
 
-  return {
+  return migrateStaffIdsSequentially({
     version: 2,
     staffProfiles,
     earningsRoster,
@@ -429,5 +453,5 @@ export function mergeStoresByUpdatedAt(
         : {}),
       lastSyncedAt: new Date().toISOString(),
     },
-  };
+  });
 }

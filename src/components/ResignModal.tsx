@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { UserMinus, X } from 'lucide-react';
+import { ArrowLeft, UserMinus, X } from 'lucide-react';
 import { getMonthMetaFromIso, getTodayIST2026 } from '../utils/calendar2026';
+import { playTapSound } from '../utils/sound';
 
 interface ResignModalProps {
   isOpen: boolean;
@@ -44,6 +45,18 @@ export const ResignModal: React.FC<ResignModalProps> = ({
       <div className="glass-panel-dark rounded-3xl w-full max-w-md overflow-hidden border border-teal-200">
         <div className="px-5 py-4 bg-teal-50 border-b border-slate-200 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => {
+                playTapSound();
+                onClose();
+              }}
+              aria-label="Back"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-extrabold bg-white text-[#0F172A] border border-slate-300 hover:bg-slate-100 cursor-pointer shrink-0"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              Back
+            </button>
             <div className="h-9 w-9 rounded-xl bg-teal-100 border border-teal-200 text-teal-800 flex items-center justify-center">
               <UserMinus className="h-4 w-4" />
             </div>
@@ -95,7 +108,7 @@ export const ResignModal: React.FC<ResignModalProps> = ({
                 className="mt-0.5 rounded border-slate-300"
               />
               <span className="text-xs text-slate-700">
-                Also mark linked Staff HR / Attendance / Daily Earnings / Editors records for this Staff ID
+                Also mark linked Staff Profile / Attendance / Daily Earnings / Editors records for this Staff ID
                 as resigned from {monthMeta.shortName} 2026.
               </span>
             </label>

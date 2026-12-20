@@ -1,10 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { Camera, CreditCard, Shield, Smartphone, Upload, X, ZoomIn } from 'lucide-react';
+import { ArrowLeft, Camera, CreditCard, Shield, Smartphone, Upload, X, ZoomIn } from 'lucide-react';
 import { DegreeStatus, GuardianRelation, MaritalStatus, StaffProfile } from '../types';
 import { calculateAgeFromDOB, formatReadableDate, getTodayIST2026 } from '../utils/calendar2026';
 import { cleanDigits, formatAadhaar } from '../utils/format';
 import { compressDocumentPhoto, compressFacePhoto } from '../utils/image';
-import { playSuccessChime } from '../utils/sound';
+import { playSuccessChime, playTapSound } from '../utils/sound';
 import { ModernDatePicker } from './ModernDatePicker';
 
 const MOBILE_BRAND_PRESETS = [
@@ -22,7 +22,7 @@ const MOBILE_BRAND_PRESETS = [
 
 const CASTE_PRESETS = ['OC', 'BC-A', 'BC-B', 'BC-C', 'BC-D', 'BC-E', 'SC', 'ST'];
 const GUARDIAN_RELATIONS: GuardianRelation[] = ['Father', 'Mother', 'Brother', 'Husband', 'Others'];
-const ROLE_PRESETS = ['Telecaller', 'Editor', 'Staff', 'Supervisor'];
+const ROLE_PRESETS = ['Telecaller', 'Editor', 'CEO', 'Manager', 'Staff', 'Supervisor'];
 
 const DEGREE_OPTIONS: DegreeStatus[] = [
   'Degree Completed',
@@ -255,12 +255,24 @@ export const StaffProfileFormModal: React.FC<StaffProfileFormModalProps> = ({
       <div className="glass-panel-dark rounded-3xl w-full max-w-3xl max-h-[92vh] flex flex-col overflow-hidden">
         {/* Header with Auto-Assigned Unique Sequential ID */}
         <div className="px-6 py-4 bg-violet-50 border-b border-slate-200 flex items-center justify-between">
-          <div className="flex items-center gap-3 min-w-0">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <button
+              type="button"
+              onClick={() => {
+                playTapSound();
+                onClose();
+              }}
+              aria-label="Back"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-extrabold bg-white text-[#0F172A] border border-slate-300 hover:bg-slate-100 cursor-pointer shrink-0"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              Back
+            </button>
             <span className="px-3 py-1 rounded-full bg-violet-100 border border-violet-200 text-violet-800 text-xs font-bold tracking-wider shrink-0 font-display">
               ID #{displayId} {editingStaff ? '(LOCKED)' : '(AUTO)'}
             </span>
             <h3 className="font-display font-bold text-[#0F172A] text-sm sm:text-base truncate">
-              {editingStaff ? 'EDIT STAFF PERSONAL DETAILS' : 'ADD NEW STAFF MEMBER (HR & ID)'}
+              {editingStaff ? 'EDIT STAFF PERSONAL DETAILS' : 'ADD NEW STAFF MEMBER'}
             </h3>
           </div>
           <button

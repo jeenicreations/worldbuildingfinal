@@ -97,7 +97,7 @@ export const DailyIncentivesView: React.FC<DailyIncentivesViewProps> = ({
         const iMap = dailyIncentives[emp.id] || {};
         const coins = Object.entries(iMap).reduce((sum, [dt, amt]) => {
           if (hideMonthlyAndYearly) {
-            return dt >= weekBounds.weekStartIso && dt <= weekBounds.weekEndIso ? sum + amt : sum;
+            return dt === selectedDate ? sum + amt : sum;
           }
           return dt.startsWith(selectedMonthKey) ? sum + amt : sum;
         }, 0);
@@ -111,8 +111,7 @@ export const DailyIncentivesView: React.FC<DailyIncentivesViewProps> = ({
     dailyIncentives,
     hideMonthlyAndYearly,
     selectedMonthKey,
-    weekBounds.weekStartIso,
-    weekBounds.weekEndIso,
+    selectedDate,
   ]);
 
   return (
@@ -130,7 +129,7 @@ export const DailyIncentivesView: React.FC<DailyIncentivesViewProps> = ({
               </h3>
               <p className="text-[11px] text-neutral-500 font-semibold">
                 {hideMonthlyAndYearly
-                  ? `Active Week Pool (${weekBounds.label})`
+                  ? `Selected Date Leaderboard (${dayInfo.readableDate})`
                   : `${monthMeta.fullName} 2026 Reward Leaderboard`}
               </p>
             </div>
@@ -138,7 +137,7 @@ export const DailyIncentivesView: React.FC<DailyIncentivesViewProps> = ({
 
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FEF3C7] border border-[#D4AF37] text-[#78350F] text-xs font-extrabold tabular-nums">
             <Coins className="h-3.5 w-3.5 text-[#B45309]" />
-            {(hideMonthlyAndYearly ? summary.weekTotal : summary.monthTotal).toLocaleString('en-IN')} coins
+            {(hideMonthlyAndYearly ? summary.dateTotal : summary.monthTotal).toLocaleString('en-IN')} coins
           </span>
         </div>
 
@@ -163,7 +162,7 @@ export const DailyIncentivesView: React.FC<DailyIncentivesViewProps> = ({
       </div>
 
       {/* Header & Summary Cards */}
-      <div className={`grid grid-cols-1 ${hideMonthlyAndYearly ? 'sm:grid-cols-2 max-w-2xl' : 'sm:grid-cols-3'} gap-4`}>
+      <div className={`grid grid-cols-1 ${hideMonthlyAndYearly ? 'max-w-sm' : 'sm:grid-cols-3'} gap-4`}>
         <div className="glass-accent-cyan rounded-2xl p-4">
           <div className="text-[11px] font-bold uppercase tracking-wider text-sky-800 flex items-center gap-1.5">
             <Gift className="h-3.5 w-3.5" /> Selected Date Incentives
@@ -174,17 +173,7 @@ export const DailyIncentivesView: React.FC<DailyIncentivesViewProps> = ({
           <div className="text-xs text-slate-600 mt-0.5">{dayInfo.readableDate}</div>
         </div>
 
-        {hideMonthlyAndYearly ? (
-          <div className="glass-accent-emerald rounded-2xl p-4">
-            <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-800">
-              Current Week Incentives (Mon–Sun)
-            </div>
-            <div className="font-display text-2xl font-extrabold text-emerald-950 tabular-nums mt-1">
-              {formatINR(summary.weekTotal)}
-            </div>
-            <div className="text-xs text-slate-600 mt-0.5">{weekBounds.label}</div>
-          </div>
-        ) : (
+        {!hideMonthlyAndYearly && (
           <>
             <div className="glass-accent-violet rounded-2xl p-4">
               <div className="text-[11px] font-bold uppercase tracking-wider text-violet-800">
@@ -216,8 +205,14 @@ export const DailyIncentivesView: React.FC<DailyIncentivesViewProps> = ({
         loggedDates={loggedDates}
         dotColorClass="bg-sky-500"
         accentLabel="Incentive Logged"
-        restrictWeekStart={hideMonthlyAndYearly ? weekBounds.weekStartIso : undefined}
-        restrictWeekEnd={hideMonthlyAndYearly ? weekBounds.weekEndIso : undefined}
+        restrictMonthStart={hideMonthlyAndYearly ? `${getMonthMetaFromIso(todayIst).key}-01` : undefined}
+        restrictMonthEnd={
+          hideMonthlyAndYearly
+            ? `${getMonthMetaFromIso(todayIst).key}-${String(
+                getMonthMetaFromIso(todayIst).daysCount
+              ).padStart(2, '0')}`
+            : undefined
+        }
         onDownloadPdf={onDownloadPdf}
       />
 

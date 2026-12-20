@@ -111,7 +111,7 @@ export const StaffProfileDetailModal: React.FC<StaffProfileDetailModalProps> = (
               ID #{staff.id}
             </span>
             <span className="text-xs font-semibold uppercase tracking-wider text-slate-600">
-              Master HR Record
+              Master Staff Profile
             </span>
             {staff.status === 'resigned' && (
               <span className="px-2.5 py-0.5 rounded-full bg-teal-50 text-teal-800 border border-teal-200 text-xs font-semibold">

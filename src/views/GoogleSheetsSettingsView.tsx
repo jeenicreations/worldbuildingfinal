@@ -842,7 +842,7 @@ export const GoogleSheetsSettingsView: React.FC<GoogleSheetsSettingsViewProps> =
       <div className="glass-card rounded-2xl p-6 space-y-3">
         <h3 className="font-display font-bold text-[#0F172A] text-base">Local JSON Backup &amp; Restore</h3>
         <p className="text-xs text-slate-600">
-          Download a complete portable snapshot of all 2026 staff HR profiles, Caste/Sub-Caste, photos,
+          Download a complete portable snapshot of all 2026 staff profiles, Caste/Sub-Caste, photos,
           daily earnings, incentives, videos, attendance, salary payouts, old employees, and recovery vault.
         </p>
 

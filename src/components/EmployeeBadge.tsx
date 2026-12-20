@@ -46,7 +46,7 @@ export const EmployeeBadge: React.FC<EmployeeBadgeProps> = ({
           type="button"
           onClick={handleProfileClick}
           disabled={!effectiveId || !onOpenStaffProfile}
-          title={effectiveId ? `Open HR Profile for ID #${effectiveId}` : displayName}
+          title={effectiveId ? `Open Staff Profile for ID #${effectiveId}` : displayName}
           className={`relative shrink-0 rounded-full overflow-hidden border-2 bg-slate-100 transition-transform ${
             effectiveId && onOpenStaffProfile ? 'hover:scale-105 cursor-pointer' : 'cursor-default'
           } ${avatarSize}`}
@@ -65,7 +65,7 @@ export const EmployeeBadge: React.FC<EmployeeBadgeProps> = ({
           type="button"
           onClick={handleProfileClick}
           disabled={!effectiveId || !onOpenStaffProfile}
-          title={effectiveId ? `Open HR Profile for ID #${effectiveId}` : displayName}
+          title={effectiveId ? `Open Staff Profile for ID #${effectiveId}` : displayName}
           className={`shrink-0 rounded-full flex items-center justify-center font-bold border-2 transition-transform ${
             effectiveId && onOpenStaffProfile ? 'hover:scale-105 cursor-pointer' : 'cursor-default'
           } ${avatarSize}`}
@@ -89,7 +89,7 @@ export const EmployeeBadge: React.FC<EmployeeBadgeProps> = ({
               className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold tracking-wide bg-slate-100 border border-slate-300 text-[#0f172a] font-display ${
                 onOpenStaffProfile ? 'hover:bg-slate-200 cursor-pointer' : ''
               }`}
-              title={`View Staff ID #${effectiveId} HR Profile`}
+              title={`View Staff ID #${effectiveId} Profile`}
             >
               ID #{effectiveId}
             </button>

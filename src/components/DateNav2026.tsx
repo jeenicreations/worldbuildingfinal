@@ -19,6 +19,8 @@ interface DateNav2026Props {
   accentLabel?: string;
   restrictWeekStart?: string;
   restrictWeekEnd?: string;
+  restrictMonthStart?: string;
+  restrictMonthEnd?: string;
   onDownloadPdf?: (isoDate: string) => void;
 }
 
@@ -30,12 +32,18 @@ export const DateNav2026: React.FC<DateNav2026Props> = ({
   accentLabel = 'Logged',
   restrictWeekStart,
   restrictWeekEnd,
+  restrictMonthStart,
+  restrictMonthEnd,
   onDownloadPdf,
 }) => {
   const isRestrictedWeek = Boolean(restrictWeekStart && restrictWeekEnd);
+  const isRestrictedMonth = Boolean(restrictMonthStart && restrictMonthEnd);
+  const activeRangeStart = restrictWeekStart || restrictMonthStart || '';
+  const activeRangeEnd = restrictWeekEnd || restrictMonthEnd || '';
+  const hasRangeRestriction = Boolean(activeRangeStart && activeRangeEnd);
   const isDateAllowed = (iso: string) => {
-    if (!isRestrictedWeek) return true;
-    return iso >= restrictWeekStart! && iso <= restrictWeekEnd!;
+    if (!hasRangeRestriction) return true;
+    return iso >= activeRangeStart && iso <= activeRangeEnd;
   };
   const dayInfo = getDayInfo2026(selectedDate);
   const monthMeta = getMonthMetaFromIso(selectedDate);
@@ -89,6 +97,11 @@ export const DateNav2026: React.FC<DateNav2026Props> = ({
               {isRestrictedWeek && (
                 <span className="ml-2 font-bold text-sky-700">
                   (Current Week Only: {restrictWeekStart} to {restrictWeekEnd})
+                </span>
+              )}
+              {!isRestrictedWeek && isRestrictedMonth && (
+                <span className="ml-2 font-bold text-sky-700">
+                  (Active Month Daily View Only: {monthMeta.fullName} 2026)
                 </span>
               )}
             </p>
@@ -163,43 +176,45 @@ export const DateNav2026: React.FC<DateNav2026Props> = ({
         </div>
       </div>
 
-      {/* Month Tabs (Jan to Dec 2026) with exact day counts */}
-      <div className="grid grid-cols-3 sm:grid-cols-6 lg:grid-cols-12 gap-1.5">
-        {MONTHS_2026.map((m) => {
-          const isActive = m.index === monthMeta.index;
-          const hasLogsInMonth = Array.from(loggedDates).some((d) => d.startsWith(m.key));
-          const monthAllowed =
-            !isRestrictedWeek ||
-            (m.key >= restrictWeekStart!.slice(0, 7) && m.key <= restrictWeekEnd!.slice(0, 7));
-          return (
-            <button
-              key={m.key}
-              type="button"
-              disabled={!monthAllowed}
-              onClick={() => handleSelectMonth(m.index)}
-              className={`relative flex flex-col items-center justify-center py-1.5 px-1 rounded-xl border text-center transition-all ${
-                !monthAllowed
-                  ? 'opacity-35 cursor-not-allowed bg-slate-100 text-slate-400 border-slate-200'
-                  : isActive
-                  ? 'bg-slate-900 text-white border-slate-900 shadow-xs cursor-pointer'
-                  : 'bg-slate-50 text-slate-800 border-slate-200 hover:bg-slate-100 cursor-pointer'
-              }`}
-            >
-              <span className="text-xs font-bold leading-tight">{m.shortName}</span>
-              <span
-                className={`text-[10px] leading-tight tabular-nums ${
-                  isActive ? 'text-slate-300' : 'text-slate-500'
+      {/* Month Tabs (Jan to Dec 2026) — Hidden when locked to active month only */}
+      {!isRestrictedMonth && (
+        <div className="grid grid-cols-3 sm:grid-cols-6 lg:grid-cols-12 gap-1.5">
+          {MONTHS_2026.map((m) => {
+            const isActive = m.index === monthMeta.index;
+            const hasLogsInMonth = Array.from(loggedDates).some((d) => d.startsWith(m.key));
+            const monthAllowed =
+              !hasRangeRestriction ||
+              (m.key >= activeRangeStart.slice(0, 7) && m.key <= activeRangeEnd.slice(0, 7));
+            return (
+              <button
+                key={m.key}
+                type="button"
+                disabled={!monthAllowed}
+                onClick={() => handleSelectMonth(m.index)}
+                className={`relative flex flex-col items-center justify-center py-1.5 px-1 rounded-xl border text-center transition-all ${
+                  !monthAllowed
+                    ? 'opacity-35 cursor-not-allowed bg-slate-100 text-slate-400 border-slate-200'
+                    : isActive
+                    ? 'bg-slate-900 text-white border-slate-900 shadow-xs cursor-pointer'
+                    : 'bg-slate-50 text-slate-800 border-slate-200 hover:bg-slate-100 cursor-pointer'
                 }`}
               >
-                {m.daysCount}d
-              </span>
-              {hasLogsInMonth && !isActive && (
-                <span className={`absolute top-1 right-1 h-1.5 w-1.5 rounded-full ${dotColorClass}`} />
-              )}
-            </button>
-          );
-        })}
-      </div>
+                <span className="text-xs font-bold leading-tight">{m.shortName}</span>
+                <span
+                  className={`text-[10px] leading-tight tabular-nums ${
+                    isActive ? 'text-slate-300' : 'text-slate-500'
+                  }`}
+                >
+                  {m.daysCount}d
+                </span>
+                {hasLogsInMonth && !isActive && (
+                  <span className={`absolute top-1 right-1 h-1.5 w-1.5 rounded-full ${dotColorClass}`} />
+                )}
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {/* Full Clickable Day Strip (1 to 28/30/31) */}
       <div>

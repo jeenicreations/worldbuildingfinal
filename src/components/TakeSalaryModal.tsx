@@ -1,9 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { CheckCircle2, Wallet, X } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Wallet, X } from 'lucide-react';
 import { EarningsEmployee, SalaryPayout, StaffProfile } from '../types';
 import { MONTHS_2026, getTodayIST2026 } from '../utils/calendar2026';
 import { formatEmployeeDisplayName, formatINR } from '../utils/format';
-import { playSuccessChime } from '../utils/sound';
+import { playSuccessChime, playTapSound } from '../utils/sound';
 
 interface TakeSalaryModalProps {
   isOpen: boolean;
@@ -117,6 +117,18 @@ export const TakeSalaryModal: React.FC<TakeSalaryModalProps> = ({
       <div className="glass-panel-dark rounded-3xl w-full max-w-lg overflow-hidden border border-rose-200">
         <div className="px-5 py-4 bg-rose-50 border-b border-slate-200 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => {
+                playTapSound();
+                onClose();
+              }}
+              aria-label="Back"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-extrabold bg-white text-[#0F172A] border border-slate-300 hover:bg-slate-100 cursor-pointer shrink-0"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              Back
+            </button>
             <div className="h-9 w-9 rounded-xl bg-rose-100 border border-rose-200 text-rose-700 flex items-center justify-center">
               <Wallet className="h-4 w-4" />
             </div>

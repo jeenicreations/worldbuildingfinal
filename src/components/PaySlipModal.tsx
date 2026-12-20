@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Download, MessageCircle, Receipt, Share2, X } from 'lucide-react';
+import { ArrowLeft, Download, MessageCircle, Receipt, Share2, X } from 'lucide-react';
+import { playTapSound } from '../utils/sound';
 import { formatReadableDate } from '../utils/calendar2026';
 import { formatINR } from '../utils/format';
 import {
@@ -39,6 +40,19 @@ export const PaySlipModal: React.FC<PaySlipModalProps> = ({ paySlip, onClose }) 
         {/* Header */}
         <div className="px-6 py-4 bg-slate-900 text-white flex items-center justify-between">
           <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => {
+                playTapSound();
+                setStatusMsg('');
+                onClose();
+              }}
+              aria-label="Back"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-extrabold bg-white/15 text-white border border-white/25 hover:bg-white/25 cursor-pointer shrink-0"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              Back
+            </button>
             <div className="h-9 w-9 rounded-xl bg-white/15 flex items-center justify-center">
               <Receipt className="h-4 w-4 text-emerald-300" />
             </div>

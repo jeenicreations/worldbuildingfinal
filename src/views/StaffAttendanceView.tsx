@@ -40,7 +40,6 @@ import {
 } from '../types';
 import {
   DAYS_BY_MONTH,
-  getCurrentWeekBoundsIST,
   getDayInfo2026,
   getISTHourMinute,
   getMonthMetaFromIso,
@@ -149,7 +148,6 @@ export const StaffAttendanceView: React.FC<StaffAttendanceViewProps> = ({
   const dayInfo = getDayInfo2026(selectedDate);
   const selectedMonthKey = monthMeta.key;
   const todayIst = getTodayIST2026();
-  const weekBounds = useMemo(() => getCurrentWeekBoundsIST(todayIst), [todayIst]);
   const isOwner = accessRole === 'owner';
   const istNow = getISTHourMinute();
   const isPast11AmToday = selectedDate === todayIst && istNow.hour >= 11;
@@ -387,10 +385,57 @@ export const StaffAttendanceView: React.FC<StaffAttendanceViewProps> = ({
         loggedDates={loggedDates}
         dotColorClass="bg-emerald-500"
         accentLabel="Present (Camera)"
-        restrictWeekStart={accessRole === 'manager' ? weekBounds.weekStartIso : undefined}
-        restrictWeekEnd={accessRole === 'manager' ? weekBounds.weekEndIso : undefined}
+        restrictMonthStart={accessRole === 'manager' ? `${getMonthMetaFromIso(todayIst).key}-01` : undefined}
+        restrictMonthEnd={
+          accessRole === 'manager'
+            ? `${getMonthMetaFromIso(todayIst).key}-${String(
+                getMonthMetaFromIso(todayIst).daysCount
+              ).padStart(2, '0')}`
+            : undefined
+        }
         onDownloadPdf={onDownloadPdf}
       />
+
+      {accessRole === 'manager' && (
+        <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <div className="text-xs font-extrabold uppercase tracking-wider text-emerald-900">
+              GPS-Tracked Live Attendance (CEO #1 &bull; Manager #2 &bull; Restricted Admin)
+            </div>
+            <p className="text-[11px] text-emerald-800 font-semibold mt-0.5">
+              GPS location is verified against Office Branch 1 or Branch 2 before capturing Morning In / Evening Out.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {([1, 2] as const).map((mgrId) => {
+              const mgrStaff = staffById.get(mgrId);
+              if (!mgrStaff || mgrStaff.status === 'resigned') return null;
+              const rec = dailyAttendance[String(mgrStaff.id)]?.[selectedDate];
+              const doneIn = Boolean(rec?.checkInPhoto);
+              const doneOut = Boolean(rec?.checkOutPhoto);
+              return (
+                <button
+                  key={mgrStaff.id}
+                  type="button"
+                  onClick={() =>
+                    setCameraTarget({
+                      staff: mgrStaff,
+                      mode: !doneIn ? 'check-in' : 'check-out',
+                    })
+                  }
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-extrabold bg-[#16A34A] text-white hover:bg-[#15803D] cursor-pointer shadow-xs"
+                >
+                  <Camera className="h-3.5 w-3.5" />
+                  <span>
+                    ID #{mgrStaff.id} ({mgrId === 1 ? 'CEO' : 'Manager'}) •{' '}
+                    {!doneIn ? 'GPS Check-In' : !doneOut ? 'GPS Check-Out' : 'Re-Scan GPS'}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {dropMessage && (
         <div className="px-4 py-3 rounded-2xl bg-emerald-50 border border-emerald-300 text-emerald-900 text-xs sm:text-sm font-bold flex items-center justify-between gap-2">
@@ -591,7 +636,7 @@ export const StaffAttendanceView: React.FC<StaffAttendanceViewProps> = ({
                           onClick={() => onOpenStaffProfile(staff.id)}
                           className="text-sky-700 hover:underline font-bold cursor-pointer"
                         >
-                          View Full HR Details
+                          View Full Profile
                         </button>
                       </div>
                     </div>
@@ -885,7 +930,7 @@ export const StaffAttendanceView: React.FC<StaffAttendanceViewProps> = ({
         referenceFacePhoto={cameraTarget?.staff.facePhoto}
         defaultFacingMode="environment"
         lockFacingMode={false}
-        requireGps={false}
+        requireGps={accessRole === 'manager'}
         settings={settings}
         onClose={() => setCameraTarget(null)}
         onConfirmCapture={(photoDataUrl, capturedAt, gps) => {
@@ -1010,7 +1055,7 @@ export const StaffAttendanceView: React.FC<StaffAttendanceViewProps> = ({
                 </div>
                 {availableToAdd.length === 0 ? (
                   <div className="text-xs text-slate-600 p-3 rounded-xl glass-subcard">
-                    All active HR staff are already in Attendance (or create a staff member in Staff Personal
+                    All active staff are already in Attendance (or create a staff member in Staff Personal
                     Details first).
                   </div>
                 ) : (

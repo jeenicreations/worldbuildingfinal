@@ -331,7 +331,7 @@ export const LiveCameraModal: React.FC<LiveCameraModalProps> = ({
     if (missingHrReference) {
       playAlertTone();
       setFaceVerifiedOk(false);
-      setFaceVerifyMessage('Please upload reference face photo in HR first');
+      setFaceVerifyMessage('Please upload reference face photo in Staff Profile first');
       return;
     }
     if (requireGps && !gpsAllowed) {
@@ -362,10 +362,10 @@ export const LiveCameraModal: React.FC<LiveCameraModalProps> = ({
     setCapturedAt(new Date());
     stopStream();
 
-    // Strict Face-Matching Verification against HR reference photo
+    // Strict Face-Matching Verification against Staff Profile reference photo
     setFaceVerifying(true);
     setFaceVerifiedOk(false);
-    setFaceVerifyMessage('Verifying live face against HR reference photo...');
+    setFaceVerifyMessage('Verifying live face against Staff Profile reference photo...');
     const res = await verifyLiveFaceAgainstReference(jpegDataUrl, referenceFacePhoto, employeeName);
     setFaceVerifying(false);
     setFaceVerifiedOk(res.ok);
@@ -471,7 +471,7 @@ export const LiveCameraModal: React.FC<LiveCameraModalProps> = ({
             <ShieldAlert className="h-4 w-4 text-rose-700 shrink-0" />
             <span>
               {missingHrReference
-                ? 'Please upload reference face photo in HR first'
+                ? 'Please upload reference face photo in Staff Profile first'
                 : gpsError}
             </span>
           </div>

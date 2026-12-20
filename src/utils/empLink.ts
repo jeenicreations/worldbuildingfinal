@@ -33,10 +33,29 @@ export function buildStaffApkUrl(staff?: {
   return `${window.location.origin}${path}`;
 }
 
+export function buildGoogleDataUrl(staff?: {
+  id: number;
+  fullName: string;
+  nickname?: string;
+}): string {
+  const path = staff ? `${buildEmployeePortalPath(staff)}&mode=google_data` : '/?mode=google_data';
+  if (typeof window === 'undefined') return path;
+  return `${window.location.origin}${path}`;
+}
+
 export function isStaffApkModeFromSearch(search: string): boolean {
   try {
     const params = new URLSearchParams(search);
     return params.get('mode') === 'staff_apk';
+  } catch {
+    return false;
+  }
+}
+
+export function isGoogleDataModeFromSearch(search: string): boolean {
+  try {
+    const params = new URLSearchParams(search);
+    return params.get('mode') === 'google_data';
   } catch {
     return false;
   }

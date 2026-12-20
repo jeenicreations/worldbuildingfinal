@@ -14,7 +14,7 @@ import { DateNav2026 } from '../components/DateNav2026';
 import { EmployeeBadge } from '../components/EmployeeBadge';
 import { isVisibleInMonth } from '../store/useAppStore';
 import { AccessRole, EarningsEmployee, SalaryPayout, StaffProfile } from '../types';
-import { getCurrentWeekBoundsIST, getDayInfo2026, getMonthMetaFromIso, getTodayIST2026 } from '../utils/calendar2026';
+import { getDayInfo2026, getMonthMetaFromIso, getTodayIST2026 } from '../utils/calendar2026';
 import { formatEmployeeDisplayName, formatINR } from '../utils/format';
 
 interface DailyEarningsViewProps {
@@ -83,7 +83,6 @@ export const DailyEarningsView: React.FC<DailyEarningsViewProps> = ({
   const selectedMonthKey = monthMeta.key;
   const hideMonthlyAndYearly = accessRole === 'manager';
   const todayIst = getTodayIST2026();
-  const weekBounds = useMemo(() => getCurrentWeekBoundsIST(todayIst), [todayIst]);
 
   const loggedDates = useMemo(() => {
     const set = new Set<string>();
@@ -117,7 +116,6 @@ export const DailyEarningsView: React.FC<DailyEarningsViewProps> = ({
     let monthTotal = 0;
     let dateTotal = 0;
     let todayTotal = 0;
-    let weekTotal = 0;
 
     for (const emp of earningsRoster) {
       const eMap = dailyEarnings[emp.id] || {};
@@ -128,12 +126,10 @@ export const DailyEarningsView: React.FC<DailyEarningsViewProps> = ({
         if (dt.startsWith(selectedMonthKey)) monthTotal += val;
         if (dt === selectedDate) dateTotal += val;
         if (dt === todayIst) todayTotal += val;
-        if (dt >= weekBounds.weekStartIso && dt <= weekBounds.weekEndIso) weekTotal += val;
       }
       for (const [dt, val] of Object.entries(iMap)) {
         grandIncentives2026 += val;
         if (dt.startsWith(selectedMonthKey)) monthTotal += val;
-        if (dt >= weekBounds.weekStartIso && dt <= weekBounds.weekEndIso) weekTotal += val;
       }
     }
 
@@ -149,7 +145,6 @@ export const DailyEarningsView: React.FC<DailyEarningsViewProps> = ({
       monthTotal,
       dateTotal,
       todayTotal,
-      weekTotal,
       totalSalaryPaid,
       remainingBalanceDue,
       activeCount,
@@ -162,8 +157,6 @@ export const DailyEarningsView: React.FC<DailyEarningsViewProps> = ({
     selectedMonthKey,
     selectedDate,
     todayIst,
-    weekBounds.weekStartIso,
-    weekBounds.weekEndIso,
   ]);
 
   const parsedAddStaffId = staffIdInput.trim() ? Number(staffIdInput.trim()) : null;
@@ -286,18 +279,6 @@ export const DailyEarningsView: React.FC<DailyEarningsViewProps> = ({
           </div>
         </div>
 
-        {hideMonthlyAndYearly && (
-          <div className="glass-accent-cyan rounded-2xl p-4">
-            <div className="text-[11px] font-bold uppercase tracking-wider text-sky-800">
-              Current Week Total (Mon–Sun)
-            </div>
-            <div className="font-display text-xl sm:text-2xl font-extrabold text-sky-950 tabular-nums mt-1">
-              {formatINR(summary.weekTotal)}
-            </div>
-            <div className="text-[11px] text-slate-600 mt-1 truncate">{weekBounds.label}</div>
-          </div>
-        )}
-
         {!hideMonthlyAndYearly && (
           <div className="glass-accent-magenta rounded-2xl p-4">
             <div className="text-[11px] font-bold uppercase tracking-wider text-rose-800">
@@ -336,8 +317,14 @@ export const DailyEarningsView: React.FC<DailyEarningsViewProps> = ({
         loggedDates={loggedDates}
         dotColorClass="bg-emerald-500"
         accentLabel="Earnings Logged"
-        restrictWeekStart={hideMonthlyAndYearly ? weekBounds.weekStartIso : undefined}
-        restrictWeekEnd={hideMonthlyAndYearly ? weekBounds.weekEndIso : undefined}
+        restrictMonthStart={hideMonthlyAndYearly ? `${getMonthMetaFromIso(todayIst).key}-01` : undefined}
+        restrictMonthEnd={
+          hideMonthlyAndYearly
+            ? `${getMonthMetaFromIso(todayIst).key}-${String(
+                getMonthMetaFromIso(todayIst).daysCount
+              ).padStart(2, '0')}`
+            : undefined
+        }
         onDownloadPdf={onDownloadPdf}
       />
 
@@ -382,15 +369,13 @@ export const DailyEarningsView: React.FC<DailyEarningsViewProps> = ({
           <div className="divide-y divide-slate-200">
             {/* Desktop Column Header */}
             <div className="hidden lg:grid lg:grid-cols-12 gap-4 px-5 py-3 bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-700">
-              <div className={hideMonthlyAndYearly ? 'col-span-5' : 'col-span-4'}>
+              <div className={hideMonthlyAndYearly ? 'col-span-7' : 'col-span-4'}>
                 Employee (Photo • ID • Label • Phone)
               </div>
-              <div className={hideMonthlyAndYearly ? 'col-span-4' : 'col-span-2'}>
+              <div className={hideMonthlyAndYearly ? 'col-span-5' : 'col-span-2'}>
                 {dayInfo.readableDate} Earning (₹)
               </div>
-              {hideMonthlyAndYearly ? (
-                <div className="col-span-3 text-right">Current Week (Mon–Sun)</div>
-              ) : (
+              {!hideMonthlyAndYearly && (
                 <>
                   <div className="col-span-2 text-right">{monthMeta.shortName} 2026 Earned</div>
                   <div className="col-span-2 text-right">2026 Earnings + Inc</div>
@@ -418,13 +403,6 @@ export const DailyEarningsView: React.FC<DailyEarningsViewProps> = ({
               const totalEarnings2026 = Object.values(eMap).reduce((s, v) => s + v, 0);
               const totalIncentives2026 = Object.values(iMap).reduce((s, v) => s + v, 0);
               const combined2026 = totalEarnings2026 + totalIncentives2026;
-              const weekEmpTotal =
-                Object.entries(eMap)
-                  .filter(([dt]) => dt >= weekBounds.weekStartIso && dt <= weekBounds.weekEndIso)
-                  .reduce((s, [, v]) => s + v, 0) +
-                Object.entries(iMap)
-                  .filter(([dt]) => dt >= weekBounds.weekStartIso && dt <= weekBounds.weekEndIso)
-                  .reduce((s, [, v]) => s + v, 0);
 
               const salaryTaken = salaryPayouts
                 .filter((p) => p.employeeId === emp.id)
@@ -438,7 +416,7 @@ export const DailyEarningsView: React.FC<DailyEarningsViewProps> = ({
                 >
                   <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
                     {/* Left: Face Photo + ID # + Unique Color Pill + Phone */}
-                    <div className={`${hideMonthlyAndYearly ? 'lg:col-span-5' : 'lg:col-span-4'} min-w-0`}>
+                    <div className={`${hideMonthlyAndYearly ? 'lg:col-span-7' : 'lg:col-span-4'} min-w-0`}>
                       <EmployeeBadge
                         fullName={emp.fullName}
                         nickname={emp.nickname}
@@ -458,7 +436,7 @@ export const DailyEarningsView: React.FC<DailyEarningsViewProps> = ({
                     </div>
 
                     {/* 1. Selected Date Earning Input (Zero-Click Auto-Save) */}
-                    <div className={hideMonthlyAndYearly ? 'lg:col-span-4' : 'lg:col-span-2'}>
+                    <div className={hideMonthlyAndYearly ? 'lg:col-span-5' : 'lg:col-span-2'}>
                       <label className="lg:hidden block text-[11px] font-semibold text-slate-600 mb-1">
                         {dayInfo.readableDate} Earning (₹)
                       </label>
@@ -494,16 +472,7 @@ export const DailyEarningsView: React.FC<DailyEarningsViewProps> = ({
                       </div>
                     </div>
 
-                    {hideMonthlyAndYearly ? (
-                      <div className="lg:col-span-3 lg:text-right flex lg:block items-center justify-between">
-                        <span className="lg:hidden text-xs font-semibold text-slate-600">
-                          Current Week (Mon–Sun)
-                        </span>
-                        <span className="text-sm font-extrabold text-sky-800 tabular-nums">
-                          {formatINR(weekEmpTotal)}
-                        </span>
-                      </div>
-                    ) : (
+                    {!hideMonthlyAndYearly && (
                       <>
                         {/* 2. Selected Month Earned */}
                         <div className="lg:col-span-2 lg:text-right flex lg:block items-center justify-between">
@@ -707,7 +676,7 @@ export const DailyEarningsView: React.FC<DailyEarningsViewProps> = ({
                   {matchedAddStaff ? (
                     <div className="space-y-2">
                       <div className="text-[11px] font-bold text-emerald-800 uppercase">
-                        ✓ HR Record Found — Photo Auto-Linked
+                        ✓ Staff Profile Found — Photo Auto-Linked
                       </div>
                       <EmployeeBadge
                         fullName={matchedAddStaff.fullName}

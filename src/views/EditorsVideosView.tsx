@@ -266,7 +266,7 @@ export const EditorsVideosView: React.FC<EditorsVideosViewProps> = ({
   return (
     <div className="space-y-5">
       {/* Top Summary Cards */}
-      <div className={`grid grid-cols-1 ${hideMonthlyAndYearly ? 'sm:grid-cols-2 max-w-2xl' : 'sm:grid-cols-3'} gap-4`}>
+      <div className={`grid grid-cols-1 ${hideMonthlyAndYearly ? 'max-w-sm' : 'sm:grid-cols-3'} gap-4`}>
         <div className="glass-accent-sky rounded-2xl p-4">
           <div className="text-[11px] font-bold uppercase tracking-wider text-sky-800 flex items-center gap-1.5">
             <Video className="h-3.5 w-3.5" /> Videos Done on Selected Date
@@ -277,17 +277,7 @@ export const EditorsVideosView: React.FC<EditorsVideosViewProps> = ({
           <div className="text-xs text-slate-600 mt-0.5">{dayInfo.readableDate}</div>
         </div>
 
-        {hideMonthlyAndYearly ? (
-          <div className="glass-accent-emerald rounded-2xl p-4">
-            <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-800">
-              Current Week Videos (Mon–Sun)
-            </div>
-            <div className="font-display text-2xl font-extrabold text-emerald-950 tabular-nums mt-1">
-              {summary.weekTotal}
-            </div>
-            <div className="text-xs text-slate-600 mt-0.5">{weekBounds.label}</div>
-          </div>
-        ) : (
+        {!hideMonthlyAndYearly && (
           <>
             <div className="glass-accent-cyan rounded-2xl p-4">
               <div className="text-[11px] font-bold uppercase tracking-wider text-cyan-800">
@@ -319,8 +309,14 @@ export const EditorsVideosView: React.FC<EditorsVideosViewProps> = ({
         loggedDates={loggedDates}
         dotColorClass="bg-sky-500"
         accentLabel="Videos Logged"
-        restrictWeekStart={hideMonthlyAndYearly ? weekBounds.weekStartIso : undefined}
-        restrictWeekEnd={hideMonthlyAndYearly ? weekBounds.weekEndIso : undefined}
+        restrictMonthStart={hideMonthlyAndYearly ? `${getMonthMetaFromIso(todayIst).key}-01` : undefined}
+        restrictMonthEnd={
+          hideMonthlyAndYearly
+            ? `${getMonthMetaFromIso(todayIst).key}-${String(
+                getMonthMetaFromIso(todayIst).daysCount
+              ).padStart(2, '0')}`
+            : undefined
+        }
         onDownloadPdf={onDownloadPdf}
       />
 
@@ -410,10 +406,16 @@ export const EditorsVideosView: React.FC<EditorsVideosViewProps> = ({
         ) : (
           <div className="divide-y divide-slate-200">
             <div className="hidden lg:grid lg:grid-cols-12 gap-4 px-5 py-3 bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-700">
-              <div className="col-span-5">Editor</div>
-              <div className="col-span-3">{dayInfo.readableDate} Videos Done</div>
-              <div className="col-span-2 text-right">{monthMeta.shortName} 2026 Videos</div>
-              <div className="col-span-2 text-right">Overall 2026 Videos</div>
+              <div className={hideMonthlyAndYearly ? 'col-span-7' : 'col-span-5'}>Editor</div>
+              <div className={hideMonthlyAndYearly ? 'col-span-5' : 'col-span-3'}>
+                {dayInfo.readableDate} Videos Done
+              </div>
+              {!hideMonthlyAndYearly && (
+                <>
+                  <div className="col-span-2 text-right">{monthMeta.shortName} 2026 Videos</div>
+                  <div className="col-span-2 text-right">Overall 2026 Videos</div>
+                </>
+              )}
             </div>
 
             {visibleRoster.map((ed) => {
@@ -430,7 +432,7 @@ export const EditorsVideosView: React.FC<EditorsVideosViewProps> = ({
               return (
                 <div key={ed.id} className="px-4 sm:px-5 py-4 hover:bg-slate-50/80 transition-colors">
                   <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
-                    <div className="lg:col-span-5 min-w-0">
+                    <div className={hideMonthlyAndYearly ? 'lg:col-span-7 min-w-0' : 'lg:col-span-5 min-w-0'}>
                       <EmployeeBadge
                         fullName={ed.fullName}
                         nickname={ed.nickname}
@@ -449,7 +451,7 @@ export const EditorsVideosView: React.FC<EditorsVideosViewProps> = ({
                       />
                     </div>
 
-                    <div className="lg:col-span-3">
+                    <div className={hideMonthlyAndYearly ? 'lg:col-span-5' : 'lg:col-span-3'}>
                       <label className="lg:hidden block text-[11px] font-semibold text-slate-600 mb-1">
                         {dayInfo.readableDate} Videos Done
                       </label>
@@ -483,23 +485,27 @@ export const EditorsVideosView: React.FC<EditorsVideosViewProps> = ({
                       </div>
                     </div>
 
-                    <div className="lg:col-span-2 lg:text-right flex lg:block items-center justify-between">
-                      <span className="lg:hidden text-xs font-semibold text-slate-600">
-                        {monthMeta.shortName} 2026 Videos
-                      </span>
-                      <span className="text-sm font-bold text-[#0F172A] tabular-nums">
-                        {monthTotal}
-                      </span>
-                    </div>
+                    {!hideMonthlyAndYearly && (
+                      <>
+                        <div className="lg:col-span-2 lg:text-right flex lg:block items-center justify-between">
+                          <span className="lg:hidden text-xs font-semibold text-slate-600">
+                            {monthMeta.shortName} 2026 Videos
+                          </span>
+                          <span className="text-sm font-bold text-[#0F172A] tabular-nums">
+                            {monthTotal}
+                          </span>
+                        </div>
 
-                    <div className="lg:col-span-2 lg:text-right flex lg:block items-center justify-between">
-                      <span className="lg:hidden text-xs font-semibold text-slate-600">
-                        Overall 2026 Videos
-                      </span>
-                      <span className="text-sm font-extrabold text-sky-800 tabular-nums">
-                        {yearTotal}
-                      </span>
-                    </div>
+                        <div className="lg:col-span-2 lg:text-right flex lg:block items-center justify-between">
+                          <span className="lg:hidden text-xs font-semibold text-slate-600">
+                            Overall 2026 Videos
+                          </span>
+                          <span className="text-sm font-extrabold text-sky-800 tabular-nums">
+                            {yearTotal}
+                          </span>
+                        </div>
+                      </>
+                    )}
                   </div>
 
                   {detail && (
@@ -649,7 +655,7 @@ export const EditorsVideosView: React.FC<EditorsVideosViewProps> = ({
                   {matchedAddStaff ? (
                     <div className="space-y-2">
                       <div className="text-[11px] font-bold text-emerald-800 uppercase">
-                        ✓ HR Record Found — Photo Auto-Linked
+                        ✓ Staff Profile Found — Photo Auto-Linked
                       </div>
                       <EmployeeBadge
                         fullName={matchedAddStaff.fullName}

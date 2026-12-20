@@ -4,33 +4,47 @@ import {
   Check,
   CheckCircle2,
   Copy,
+  Database,
   ExternalLink,
   Link2,
   MessageCircle,
   Play,
   Search,
   Smartphone,
+  Trash2,
   UserCheck,
 } from 'lucide-react';
 import { DownloadAppButton } from '../components/DownloadAppButton';
 import { EmployeeBadge } from '../components/EmployeeBadge';
-import { StaffProfile } from '../types';
-import { buildEmployeePortalUrl, buildStaffApkUrl } from '../utils/empLink';
-import { cleanDigits, formatEmployeeDisplayName } from '../utils/format';
+import { AttendanceRecord, StaffProfile } from '../types';
+import { formatReadableDate, getTodayIST2026 } from '../utils/calendar2026';
+import { buildEmployeePortalUrl, buildGoogleDataUrl, buildStaffApkUrl } from '../utils/empLink';
+import {
+  cleanDigits,
+  formatEmployeeDisplayName,
+  getAttendanceDaySummary,
+} from '../utils/format';
 
 interface OwnStaffAttendanceViewProps {
   staffProfiles: StaffProfile[];
   staffById: Map<number, StaffProfile>;
+  dailyAttendance?: Record<string, Record<string, AttendanceRecord>>;
+  selectedDate?: string;
   onOpenStaffProfile: (staffId: number) => void;
   onStartStaffData?: (staffId: number) => void;
+  onDeleteDailyAttendance?: (staffId: number, isoDate: string) => void;
 }
 
 export const OwnStaffAttendanceView: React.FC<OwnStaffAttendanceViewProps> = ({
   staffProfiles,
   staffById,
+  dailyAttendance = {},
+  selectedDate,
   onOpenStaffProfile,
   onStartStaffData,
+  onDeleteDailyAttendance,
 }) => {
+  const effectiveDate = selectedDate || getTodayIST2026();
   const activeStaff = useMemo(
     () => staffProfiles.filter((s) => s.status === 'active').sort((a, b) => a.id - b.id),
     [staffProfiles]
@@ -42,6 +56,7 @@ export const OwnStaffAttendanceView: React.FC<OwnStaffAttendanceViewProps> = ({
   const [search, setSearch] = useState('');
   const [copiedId, setCopiedId] = useState<number | null>(null);
   const [copiedApkId, setCopiedApkId] = useState<number | 'generic' | null>(null);
+  const [copiedGoogleData, setCopiedGoogleData] = useState(false);
 
   const parsedId = useMemo(() => {
     const n = parseInt(staffIdInput.trim(), 10);
@@ -49,6 +64,17 @@ export const OwnStaffAttendanceView: React.FC<OwnStaffAttendanceViewProps> = ({
   }, [staffIdInput]);
 
   const matchedStaff = parsedId !== null ? staffById.get(parsedId) : undefined;
+  const googleDataUrl = buildGoogleDataUrl();
+
+  const handleCopyGoogleData = async () => {
+    try {
+      await navigator.clipboard.writeText(googleDataUrl);
+    } catch {
+      // Fallback
+    }
+    setCopiedGoogleData(true);
+    window.setTimeout(() => setCopiedGoogleData(false), 2500);
+  };
 
   const handleCopy = async (staff: StaffProfile) => {
     const url = buildEmployeePortalUrl(staff);
@@ -176,7 +202,7 @@ export const OwnStaffAttendanceView: React.FC<OwnStaffAttendanceViewProps> = ({
               ) : (
                 <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-800 border border-amber-300 self-start sm:self-center">
                   <AlertTriangle className="h-3.5 w-3.5" />
-                  Upload Reference Face Photo in HR first
+                  Upload Reference Face Photo in Staff Profile first
                 </span>
               )}
             </div>
@@ -306,7 +332,7 @@ export const OwnStaffAttendanceView: React.FC<OwnStaffAttendanceViewProps> = ({
             Universal Staff-Only APK Mode (?mode=staff_apk)
           </div>
           <p className="text-xs text-neutral-600">
-            Share this link with any employee to install a standalone Staff-Only App (asks only their Staff ID — hides all admin dashboards, HR lists &amp; revenue totals).
+            Share this link with any employee to install a standalone Staff-Only App (asks only their Staff ID — hides all admin dashboards, staff lists &amp; revenue totals).
           </p>
           <code className="block text-xs font-mono text-neutral-700 break-all pt-1">
             {buildStaffApkUrl()}
@@ -342,6 +368,66 @@ export const OwnStaffAttendanceView: React.FC<OwnStaffAttendanceViewProps> = ({
         </div>
       </div>
 
+      {/* Dedicated Google Data Link for Editors (Separate from Face-Scan Attendance) */}
+      <div className="rounded-3xl bg-white border-2 border-[#DC2626] p-5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="space-y-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-[#DC2626] text-white">
+              GOOGLE DATA • EDITORS
+            </span>
+            <span className="text-xs font-extrabold uppercase tracking-wider text-[#0D0D0D] flex items-center gap-1">
+              <Database className="h-3.5 w-3.5 text-[#DC2626]" />
+              Separate Google Data Notepad Link (No Face-Scan)
+            </span>
+          </div>
+          <p className="text-xs text-neutral-600">
+            Share this link exclusively with Editors for fast sector-wise Google Maps business data submission. Clears immediately after submit.
+          </p>
+          <code className="block text-xs font-mono text-[#DC2626] break-all pt-1">
+            {googleDataUrl}
+          </code>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => void handleCopyGoogleData()}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold bg-[#DC2626] text-white hover:bg-[#B91C1C] cursor-pointer"
+          >
+            {copiedGoogleData ? (
+              <>
+                <Check className="h-3.5 w-3.5" />
+                Copied Link ✓
+              </>
+            ) : (
+              <>
+                <Copy className="h-3.5 w-3.5" />
+                Copy Google Data Link
+              </>
+            )}
+          </button>
+          <a
+            href={`https://wa.me/?text=${encodeURIComponent(
+              `Editors Google Data Submission Link (No Face-Scan Required): ${googleDataUrl}`
+            )}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700"
+          >
+            <MessageCircle className="h-3.5 w-3.5" />
+            WhatsApp
+          </a>
+          <a
+            href={googleDataUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold bg-rose-50 text-[#DC2626] border border-rose-200 hover:bg-rose-100"
+          >
+            <ExternalLink className="h-3.5 w-3.5" />
+            Open
+          </a>
+        </div>
+      </div>
+
       {/* Quick Directory of All Staff Attendance Links */}
       <div className="space-y-3">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -367,7 +453,18 @@ export const OwnStaffAttendanceView: React.FC<OwnStaffAttendanceViewProps> = ({
             </div>
           ) : (
             <div className="divide-y divide-slate-200">
-              {filteredStaff.map((staff) => (
+              {filteredStaff.map((staff) => {
+                const dayRec = dailyAttendance[String(staff.id)]?.[effectiveDate];
+                const daySummary = getAttendanceDaySummary(dayRec);
+                const hasScanData = Boolean(
+                  dayRec &&
+                    (dayRec.checkInPhoto ||
+                      dayRec.checkOutPhoto ||
+                      dayRec.checkInTime ||
+                      dayRec.checkOutTime)
+                );
+
+                return (
                 <div
                   key={staff.id}
                   className="p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3 hover:bg-slate-50/80"
@@ -382,9 +479,26 @@ export const OwnStaffAttendanceView: React.FC<OwnStaffAttendanceViewProps> = ({
                       onOpenStaffProfile={onOpenStaffProfile}
                       size="sm"
                       extraTag={
-                        <span className="text-[11px] font-semibold text-slate-600">
-                          {staff.jobRole || 'Staff'}
-                        </span>
+                        <div className="flex flex-wrap items-center gap-1">
+                          <span className="text-[11px] font-semibold text-slate-600">
+                            {staff.jobRole || 'Staff'}
+                          </span>
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold border ${
+                              daySummary.code === 'P'
+                                ? 'bg-[#16A34A] text-white border-[#16A34A]'
+                                : daySummary.checkOutPending
+                                ? 'bg-amber-50 text-amber-800 border-amber-200'
+                                : 'bg-slate-100 text-slate-600 border-slate-200'
+                            }`}
+                          >
+                            {daySummary.code === 'P'
+                              ? `P ✓ (${dayRec?.checkInTime || ''} - ${dayRec?.checkOutTime || ''})`
+                              : daySummary.checkOutPending
+                              ? `In (${dayRec?.checkInTime || ''}) • Out Pending`
+                              : `Absent (${formatReadableDate(effectiveDate)})`}
+                          </span>
+                        </div>
                       }
                     />
                     <div className="text-[11px] font-mono text-indigo-700 mt-1 truncate">
@@ -401,6 +515,18 @@ export const OwnStaffAttendanceView: React.FC<OwnStaffAttendanceViewProps> = ({
                       >
                         <Play className="h-3 w-3 fill-current" />
                         Start
+                      </button>
+                    )}
+
+                    {hasScanData && onDeleteDailyAttendance && (
+                      <button
+                        type="button"
+                        onClick={() => onDeleteDailyAttendance(staff.id, effectiveDate)}
+                        title={`Delete mistaken face-scan on ${effectiveDate}`}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 cursor-pointer"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        Delete
                       </button>
                     )}
 
@@ -433,7 +559,8 @@ export const OwnStaffAttendanceView: React.FC<OwnStaffAttendanceViewProps> = ({
                     </a>
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>

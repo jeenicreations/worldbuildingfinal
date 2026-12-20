@@ -865,7 +865,7 @@ export const EmployeePortalView: React.FC<EmployeePortalViewProps> = ({
                 Live Front-Camera Attendance ({todayInfo.readableDate})
               </h2>
               <p className="text-xs text-slate-600">
-                Front Selfie Camera + HR Face Matching + Live GPS Geofence ({settings.officeRadiusMeters || 100}m radius).
+                Front Selfie Camera + Live Face Matching + Live GPS Geofence ({settings.officeRadiusMeters || 100}m radius).
               </p>
             </div>
 

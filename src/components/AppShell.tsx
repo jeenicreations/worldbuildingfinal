@@ -84,6 +84,13 @@ const NAV_ITEMS: NavItemConfig[] = [
     icon: Gift,
   },
   {
+    id: 'staff-working-data',
+    label: 'Staff Working Data',
+    subtitle: 'Square Photo Grid • Editors (Red) • Telecallers (Green)',
+    glassClass: 'glass-emerald',
+    icon: LayoutGrid,
+  },
+  {
     id: 'editors-videos',
     label: 'Editors (Video & Return Box)',
     subtitle: 'Daily videos & Google Maps leads',
@@ -92,8 +99,8 @@ const NAV_ITEMS: NavItemConfig[] = [
   },
   {
     id: 'leads-vault',
-    label: 'Editors Leads Vault (Owner)',
-    subtitle: 'Google Maps collected business leads',
+    label: 'Google Data Leads (Editors)',
+    subtitle: 'Sector-wise leads with Copy All',
     glassClass: 'glass-indigo',
     icon: Lock,
   },
@@ -127,7 +134,7 @@ const NAV_ITEMS: NavItemConfig[] = [
   },
   {
     id: 'staff-details',
-    label: 'Staff Personal Details (HR & ID)',
+    label: 'Staff Personal Details',
     subtitle: 'Sequential IDs, Caste, Aadhaar, Copy Link',
     glassClass: 'glass-violet',
     icon: IdCard,
@@ -243,7 +250,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                 WORLDBUILDING PAYMENTS
               </h1>
               <p className="text-[9px] sm:text-[11px] font-semibold tracking-wider text-neutral-500 uppercase truncate">
-                EMPLOYEE DAILY EARNINGS, INCENTIVES, EDITORS VIDEO &amp; LEAD LOG, DUAL-BRANCH GPS FACE-MATCH ATTENDANCE &amp; HR RECORDS
+                EMPLOYEE DAILY EARNINGS, INCENTIVES, EDITORS VIDEO LOG, DUAL-BRANCH GPS ATTENDANCE &amp; STAFF RECORDS
               </p>
             </div>
           </div>
@@ -444,7 +451,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                     type="button"
                     onClick={() => {
                       onOpenStaffCategory?.('telecaller');
-                      handleNavigate('staff-details');
+                      handleNavigate(accessRole === 'manager' ? 'staff-working-data' : 'staff-details');
                     }}
                     className="w-full text-left px-2.5 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 cursor-pointer"
                   >
@@ -452,14 +459,14 @@ export const AppShell: React.FC<AppShellProps> = ({
                   </button>
                 </div>
 
-                <div className="rounded-2xl border border-blue-200 bg-blue-50/60 p-2.5 space-y-1.5">
-                  <div className="text-[10px] font-extrabold uppercase tracking-wider text-blue-800 px-1">
+                <div className="rounded-2xl border border-rose-200 bg-rose-50/60 p-2.5 space-y-1.5">
+                  <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#DC2626] px-1">
                     Editors Column
                   </div>
                   <button
                     type="button"
                     onClick={() => handleNavigate('editors-videos')}
-                    className="w-full text-left px-2.5 py-1.5 rounded-xl bg-white border border-blue-200 text-xs font-bold text-[#0D0D0D] hover:bg-blue-50 cursor-pointer"
+                    className="w-full text-left px-2.5 py-1.5 rounded-xl bg-white border border-rose-200 text-xs font-bold text-[#0D0D0D] hover:bg-rose-50 cursor-pointer"
                   >
                     Daily Videos Log
                   </button>
@@ -467,9 +474,9 @@ export const AppShell: React.FC<AppShellProps> = ({
                     type="button"
                     onClick={() => {
                       onOpenStaffCategory?.('editor');
-                      handleNavigate('staff-details');
+                      handleNavigate(accessRole === 'manager' ? 'staff-working-data' : 'staff-details');
                     }}
-                    className="w-full text-left px-2.5 py-1.5 rounded-xl bg-blue-600 text-white text-xs font-bold hover:bg-blue-700 cursor-pointer"
+                    className="w-full text-left px-2.5 py-1.5 rounded-xl bg-[#DC2626] text-white text-xs font-bold hover:bg-[#B91C1C] cursor-pointer"
                   >
                     Editor Staff
                   </button>
@@ -483,8 +490,9 @@ export const AppShell: React.FC<AppShellProps> = ({
                       item.id !== 'salary-payouts' &&
                       item.id !== 'recently-deleted' &&
                       item.id !== 'old-employees' &&
-                      item.id !== 'leads-vault' &&
-                      item.id !== 'staff-messages'
+                      item.id !== 'staff-messages' &&
+                      item.id !== 'sheets-settings' &&
+                      item.id !== 'staff-details'
                     );
                   }
                   return true;
@@ -590,9 +598,11 @@ export const AppShell: React.FC<AppShellProps> = ({
           {/* 2. STAFF */}
           <button
             type="button"
-            onClick={() => handleNavigate('staff-details')}
+            onClick={() =>
+              handleNavigate(accessRole === 'manager' ? 'staff-working-data' : 'staff-details')
+            }
             className={`flex flex-col items-center justify-center gap-1 h-full cursor-pointer transition-colors ${
-              activeSection === 'staff-details'
+              activeSection === 'staff-details' || activeSection === 'staff-working-data'
                 ? 'text-white'
                 : 'text-neutral-400 hover:text-neutral-200'
             }`}

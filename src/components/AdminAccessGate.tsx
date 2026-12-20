@@ -19,12 +19,13 @@ import {
 } from '../utils/sound';
 import { DownloadAppButton } from './DownloadAppButton';
 
-export const OWNER_ACCESS_CODES = ['nbk', '369', '7989736006'] as const;
+export const OWNER_ACCESS_CODES = ['99080'] as const;
+export const MANAGER_ACCESS_CODES = ['369'] as const;
 export const VAULT_ACCESS_CODE = 'ABHI1439999@TAMBi';
-export const MANAGER_ALLOWED_IDS = [5, 17] as const;
+export const MANAGER_ALLOWED_IDS = [1, 2] as const;
 
-export const ADMIN_SESSION_KEY = 'wb_admin_unlocked_role_v4';
-export const MANAGER_STAFF_SESSION_KEY = 'wb_manager_staff_id_v4';
+export const ADMIN_SESSION_KEY = 'wb_admin_unlocked_role_v5';
+export const MANAGER_STAFF_SESSION_KEY = 'wb_manager_staff_id_v5';
 
 export function isOwnerAccessPassword(raw: string): boolean {
   const trimmed = raw.trim();
@@ -34,6 +35,7 @@ export function isOwnerAccessPassword(raw: string): boolean {
 export function resolveAccessRoleFromCode(raw: string): AccessRole | null {
   const trimmed = raw.trim();
   if (isOwnerAccessPassword(trimmed)) return 'owner';
+  if ((MANAGER_ACCESS_CODES as readonly string[]).includes(trimmed)) return 'manager';
   if (trimmed === VAULT_ACCESS_CODE) return 'vault';
   return null;
 }
@@ -82,11 +84,11 @@ export const AdminAccessGate: React.FC<AdminAccessGateProps> = ({
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
 
-  // Manager Face-Scan Modal (`#5` & `#17` ONLY)
+  // Manager Face-Scan Modal (`#1 CEO` & `#2 Manager` ONLY)
   const [faceScanOpen, setFaceScanOpen] = useState(false);
   const [scanStatus, setScanStatus] = useState<'aligning' | 'matched'>('aligning');
   const [scanMessage, setScanMessage] = useState(
-    'Align Manager face (Staff ID #5 or #17) inside frame'
+    'Align CEO (ID #1) or Manager (ID #2) face inside frame'
   );
   const [cameraError, setCameraError] = useState('');
   const [streamReady, setStreamReady] = useState(false);
@@ -144,7 +146,7 @@ export const AdminAccessGate: React.FC<AdminAccessGateProps> = ({
     stopCamera();
     setCameraError('');
     setScanStatus('aligning');
-    setScanMessage('Align Manager face (Staff ID #5 or #17) inside frame');
+    setScanMessage('Align CEO (ID #1) or Manager (ID #2) face inside frame');
     unlockedRef.current = false;
 
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
@@ -305,7 +307,7 @@ export const AdminAccessGate: React.FC<AdminAccessGateProps> = ({
               WORLDBUILDING PAYMENTS — ACCESS GATE
             </h1>
             <p className="text-[10px] sm:text-[11px] font-semibold tracking-wider text-neutral-600 uppercase mt-0.5 line-clamp-2">
-              EMPLOYEE DAILY EARNINGS, INCENTIVES, EDITORS VIDEO &amp; LEAD LOG, DUAL-BRANCH GPS FACE-MATCH ATTENDANCE &amp; HR RECORDS
+              EMPLOYEE DAILY EARNINGS, INCENTIVES, EDITORS VIDEO &amp; GOOGLE DATA, STAFF WORKING DATA &amp; RECORDS
             </p>
           </div>
         </div>
@@ -315,7 +317,7 @@ export const AdminAccessGate: React.FC<AdminAccessGateProps> = ({
             <Sparkles className="h-4 w-4 text-amber-600 shrink-0" />
             <span>
               Protected Access: Enter password or use{' '}
-              <strong>Manager Face-Scan Login</strong> (#5 &amp; #17).
+              <strong>CEO / Manager Face-Scan Login</strong> (ID #1 &amp; #2).
             </span>
           </div>
 
@@ -365,14 +367,14 @@ export const AdminAccessGate: React.FC<AdminAccessGateProps> = ({
             <div className="flex-1 border-t border-gray-200" />
           </div>
 
-          {/* 2. Manager Face-Scan Login Button */}
+          {/* 2. CEO / Manager Face-Scan Login Button */}
           <button
             type="button"
             onClick={() => setFaceScanOpen(true)}
-            className="w-full inline-flex items-center justify-center gap-2 px-5 py-2.5 sm:py-3 rounded-2xl text-sm font-display font-bold bg-emerald-50 text-emerald-900 border border-emerald-300 hover:bg-emerald-100 cursor-pointer transition-all"
+            className="w-full inline-flex items-center justify-center gap-2 px-5 py-2.5 sm:py-3 rounded-2xl text-sm font-display font-bold bg-[#16A34A] text-white border border-[#16A34A] hover:bg-green-700 cursor-pointer transition-all"
           >
-            <ScanFace className="h-4 w-4 text-emerald-700" />
-            Manager Face-Scan Login (#5 &amp; #17)
+            <ScanFace className="h-4 w-4 text-white" />
+            CEO &amp; Manager Face-Scan Login (ID #1 &amp; #2)
           </button>
 
           <div className="pt-1 border-t border-gray-200">
@@ -388,10 +390,10 @@ export const AdminAccessGate: React.FC<AdminAccessGateProps> = ({
             <div>
               <h2 className="font-display font-bold text-sm sm:text-base text-[#0F172A] flex items-center gap-2">
                 <ScanFace className="h-5 w-5 text-emerald-700" />
-                Manager Face-Scan Login (Strictly Staff ID #5 &amp; #17)
+                CEO &amp; Manager Face-Scan Login (ID #1 &amp; #2)
               </h2>
               <p className="text-xs text-slate-600">
-                Front Selfie Camera verifies live face against active HR photos for ID #5 or ID #17.
+                Front Selfie Camera verifies live face against active staff photos for ID #1 (CEO) or ID #2 (Manager).
               </p>
             </div>
             <button
@@ -415,9 +417,8 @@ export const AdminAccessGate: React.FC<AdminAccessGateProps> = ({
                   No Active Manager Reference Photos Found
                 </h3>
                 <p className="text-xs text-rose-900 leading-relaxed">
-                  Manager Face-Scan strictly allows active Staff ID #5 or Staff ID #17 with an
-                  uploaded HR Face Photo. Please log in with an Owner password to enroll or sync
-                  Staff #5 / #17 first.
+                  Face-Scan login allows active Staff ID #1 (CEO) or Staff ID #2 (Manager) with an
+                  uploaded Face Photo. Please log in with Owner password to enroll or sync ID #1 / #2 first.
                 </p>
                 <button
                   type="button"

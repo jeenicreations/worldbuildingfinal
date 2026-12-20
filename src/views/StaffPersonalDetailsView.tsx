@@ -30,6 +30,7 @@ import {
   isAttendanceRecordPresent,
   isEditorStaff,
 } from '../utils/format';
+import { getStaffRoleDisplayBadge } from './StaffWorkingDataView';
 
 export type StaffCategoryFilter = 'all' | 'telecaller' | 'editor';
 
@@ -189,7 +190,6 @@ export const StaffPersonalDetailsView: React.FC<StaffPersonalDetailsViewProps> =
   const renderStaffCard = (staff: StaffProfile) => {
     const displayName = formatEmployeeDisplayName(staff.fullName, staff.nickname);
     const badgeHex = staff.colorHex || '#0D0D0D';
-    const editorRole = isEditorStaff(staff);
     const cleanPhone = (staff.phone || '').replace(/\D/g, '').slice(-10);
     const statsLine = getStaffStatsLine(staff);
 
@@ -253,15 +253,16 @@ export const StaffPersonalDetailsView: React.FC<StaffPersonalDetailsViewProps> =
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5">
-            <span
-              className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider border ${
-                editorRole
-                  ? 'bg-blue-50 text-blue-800 border-blue-200'
-                  : 'bg-emerald-50 text-emerald-800 border-emerald-200'
-              }`}
-            >
-              {editorRole ? 'EDITOR' : 'TELECALLER'}
-            </span>
+            {(() => {
+              const badge = getStaffRoleDisplayBadge(staff);
+              return (
+                <span
+                  className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider border ${badge.className}`}
+                >
+                  {badge.label}
+                </span>
+              );
+            })()}
             {staff.status === 'resigned' && staff.resignedDate && (
               <span className="text-[10px] font-semibold text-neutral-500 truncate">
                 {formatReadableDate(staff.resignedDate)}
@@ -298,7 +299,7 @@ export const StaffPersonalDetailsView: React.FC<StaffPersonalDetailsViewProps> =
               className="flex-1 inline-flex items-center justify-center gap-1 px-2 py-1.5 rounded-xl bg-gray-100 text-[#0D0D0D] border border-gray-200 hover:bg-gray-200 text-[11px] font-bold cursor-pointer"
             >
               <Eye className="h-3 w-3 shrink-0" />
-              <span className="truncate">{onStartStaffData ? 'HR' : 'View Profile'}</span>
+              <span className="truncate">{onStartStaffData ? 'Profile' : 'View Profile'}</span>
             </button>
 
             {cleanPhone && (
@@ -376,14 +377,14 @@ export const StaffPersonalDetailsView: React.FC<StaffPersonalDetailsViewProps> =
         <div>
           <div className="flex flex-wrap items-center gap-2.5">
             <h2 className="font-display text-lg sm:text-xl font-extrabold text-[#0D0D0D] uppercase tracking-tight">
-              STAFF DIRECTORY &amp; HR PROFILES
+              STAFF DIRECTORY &amp; PROFILES
             </h2>
             <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#FEF3C7] text-[#78350F] border border-[#D4AF37] tabular-nums">
               Next Auto ID: #{nextAutoId}
             </span>
           </div>
           <p className="text-xs sm:text-sm text-neutral-600 mt-1">
-            Organized into <strong>Telecallers</strong> and <strong>Editors</strong>. Tap any card to view full HR profile, Call/SMS/WhatsApp, Aadhaar, Caste, Copy Link, or Move to Old.
+            Organized into <strong>Telecallers</strong> and <strong>Editors</strong>. Tap any card to view full profile, Call/SMS/WhatsApp, Aadhaar, Caste, Copy Link, or Move to Old.
           </p>
         </div>
 
@@ -521,7 +522,7 @@ export const StaffPersonalDetailsView: React.FC<StaffPersonalDetailsViewProps> =
         <div className="rounded-3xl bg-white border border-gray-200 p-12 text-center shadow-xs">
           <p className="text-[#0D0D0D] font-bold">No staff profiles found.</p>
           <p className="text-sm text-neutral-600 mt-1">
-            Click &ldquo;Add Staff Member (ID #{nextAutoId})&rdquo; to create your first master HR record.
+            Click &ldquo;Add Staff Member (ID #{nextAutoId})&rdquo; to create your first master staff profile.
           </p>
         </div>
       ) : layoutMode === 'columns' ? (

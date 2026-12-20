@@ -594,7 +594,7 @@ export const AutoFaceKioskScanner: React.FC<AutoFaceKioskScannerProps> = ({
                   : 'Enroll Staff Face Photos First',
                 subtitle: faceMatcher
                   ? 'Upload a clear front Face Photo in Staff Personal Details for recognition.'
-                  : 'Add staff Face Photos in HR to enable automatic recognition.',
+                  : 'Add staff Face Photos in Staff Profiles to enable automatic recognition.',
               });
             }
           } else {

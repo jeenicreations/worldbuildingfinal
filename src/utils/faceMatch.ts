@@ -174,7 +174,7 @@ export async function verifyLiveFaceAgainstReference(
     return {
       ok: false,
       reason: 'missing-reference',
-      message: 'Please upload reference face photo in HR first',
+      message: 'Please upload reference face photo in Staff Profile first',
     };
   }
 
@@ -209,7 +209,7 @@ export async function verifyLiveFaceAgainstReference(
         ok: false,
         reason: 'reference-no-face',
         message:
-          'No clear face was detected in the HR reference photo. Please upload a clear front-facing photo in Staff Personal Details.',
+          'No clear face was detected in the Staff reference photo. Please upload a clear front-facing photo in Staff Personal Details.',
       };
     }
 

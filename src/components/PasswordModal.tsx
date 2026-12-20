@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Lock, ShieldAlert, X } from 'lucide-react';
+import { ArrowLeft, Lock, ShieldAlert, X } from 'lucide-react';
 import { ADMIN_DELETE_CODES } from '../store/useAppStore';
 import { playAlertTone, playSuccessChime } from '../utils/sound';
 
@@ -56,9 +56,18 @@ export const PasswordModal: React.FC<PasswordModalProps> = ({
             dangerPermanent ? 'bg-rose-50' : 'bg-amber-50'
           }`}
         >
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Back"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-extrabold bg-white text-[#0D0D0D] border border-gray-300 hover:bg-gray-100 cursor-pointer"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              Back
+            </button>
             <div
-              className={`h-9 w-9 rounded-xl flex items-center justify-center border ${
+              className={`h-8 w-8 rounded-xl flex items-center justify-center border ${
                 dangerPermanent
                   ? 'bg-rose-100 text-rose-700 border-rose-200'
                   : 'bg-amber-100 text-amber-700 border-amber-200'
