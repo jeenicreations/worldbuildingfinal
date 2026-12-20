@@ -7,6 +7,7 @@ import {
   ExternalLink,
   Link2,
   MessageCircle,
+  Play,
   Search,
   Smartphone,
   UserCheck,
@@ -21,12 +22,14 @@ interface OwnStaffAttendanceViewProps {
   staffProfiles: StaffProfile[];
   staffById: Map<number, StaffProfile>;
   onOpenStaffProfile: (staffId: number) => void;
+  onStartStaffData?: (staffId: number) => void;
 }
 
 export const OwnStaffAttendanceView: React.FC<OwnStaffAttendanceViewProps> = ({
   staffProfiles,
   staffById,
   onOpenStaffProfile,
+  onStartStaffData,
 }) => {
   const activeStaff = useMemo(
     () => staffProfiles.filter((s) => s.status === 'active').sort((a, b) => a.id - b.id),
@@ -189,6 +192,17 @@ export const OwnStaffAttendanceView: React.FC<OwnStaffAttendanceViewProps> = ({
               </div>
 
               <div className="flex flex-wrap items-center gap-2 shrink-0">
+                {onStartStaffData && (
+                  <button
+                    type="button"
+                    onClick={() => onStartStaffData(matchedStaff.id)}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-extrabold bg-emerald-600 text-white hover:bg-emerald-700 shadow-xs cursor-pointer"
+                  >
+                    <Play className="h-3.5 w-3.5 fill-current" />
+                    Start
+                  </button>
+                )}
+
                 <button
                   type="button"
                   onClick={() => void handleCopy(matchedStaff)}
@@ -379,6 +393,17 @@ export const OwnStaffAttendanceView: React.FC<OwnStaffAttendanceViewProps> = ({
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    {onStartStaffData && (
+                      <button
+                        type="button"
+                        onClick={() => onStartStaffData(staff.id)}
+                        className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-xl text-xs font-extrabold bg-[#0D0D0D] text-white hover:bg-neutral-800 cursor-pointer"
+                      >
+                        <Play className="h-3 w-3 fill-current" />
+                        Start
+                      </button>
+                    )}
+
                     <button
                       type="button"
                       onClick={() => void handleCopy(staff)}

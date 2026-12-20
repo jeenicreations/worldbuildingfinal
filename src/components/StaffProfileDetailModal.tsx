@@ -15,6 +15,7 @@ import {
   MessageSquare,
   Pencil,
   Phone,
+  Play,
   Share2,
   Shield,
   ShieldCheck,
@@ -40,6 +41,7 @@ interface StaffProfileDetailModalProps {
   onMoveToOld?: (staff: StaffProfile) => void;
   onDelete?: (staff: StaffProfile) => void;
   onViewStatement?: (staff: StaffProfile) => void;
+  onStartCompleteData?: (staff: StaffProfile) => void;
 }
 
 export const StaffProfileDetailModal: React.FC<StaffProfileDetailModalProps> = ({
@@ -49,6 +51,7 @@ export const StaffProfileDetailModal: React.FC<StaffProfileDetailModalProps> = (
   onMoveToOld,
   onDelete,
   onViewStatement,
+  onStartCompleteData,
 }) => {
   const [zoomDoc, setZoomDoc] = useState<{ src: string; title: string } | null>(null);
   const [linkCopied, setLinkCopied] = useState(false);
@@ -117,6 +120,20 @@ export const StaffProfileDetailModal: React.FC<StaffProfileDetailModalProps> = (
             )}
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            {onStartCompleteData && (
+              <button
+                type="button"
+                onClick={() => {
+                  playTapSound();
+                  onClose();
+                  onStartCompleteData(staff);
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold bg-[#0D0D0D] text-white hover:bg-neutral-800 cursor-pointer"
+              >
+                <Play className="h-3.5 w-3.5 fill-current" />
+                Start (Full Data)
+              </button>
+            )}
             {onViewStatement && (
               <button
                 type="button"

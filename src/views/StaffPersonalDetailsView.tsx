@@ -8,6 +8,7 @@ import {
   MessageCircle,
   MessageSquare,
   Phone,
+  Play,
   Plus,
   Search,
   UserMinus,
@@ -47,6 +48,7 @@ interface StaffPersonalDetailsViewProps {
   onCategoryFilterChange?: (cat: StaffCategoryFilter) => void;
   onAddNewClick: () => void;
   onOpenProfileClick: (staff: StaffProfile) => void;
+  onStartStaffData?: (staff: StaffProfile) => void;
   onEditClick: (staff: StaffProfile) => void;
   onResignClick: (staff: StaffProfile) => void;
   onDeleteClick: (staff: StaffProfile) => void;
@@ -68,6 +70,7 @@ export const StaffPersonalDetailsView: React.FC<StaffPersonalDetailsViewProps> =
   onCategoryFilterChange,
   onAddNewClick,
   onOpenProfileClick,
+  onStartStaffData,
   onResignClick,
 }) => {
   const [search, setSearch] = useState('');
@@ -272,16 +275,30 @@ export const StaffPersonalDetailsView: React.FC<StaffPersonalDetailsViewProps> =
 
           {/* Primary Action + Quick Call / SMS / WhatsApp + Link */}
           <div className="flex items-center gap-1 pt-1">
+            {onStartStaffData && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onStartStaffData(staff);
+                }}
+                className="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-xl bg-[#0D0D0D] text-white hover:bg-neutral-800 text-[11px] font-extrabold cursor-pointer shrink-0"
+              >
+                <Play className="h-3 w-3 fill-current shrink-0" />
+                <span>Start</span>
+              </button>
+            )}
+
             <button
               type="button"
               onClick={(e) => {
                 e.stopPropagation();
                 onOpenProfileClick(staff);
               }}
-              className="flex-1 inline-flex items-center justify-center gap-1 px-2 py-1.5 rounded-xl bg-[#0D0D0D] text-white hover:bg-neutral-800 text-[11px] font-bold cursor-pointer"
+              className="flex-1 inline-flex items-center justify-center gap-1 px-2 py-1.5 rounded-xl bg-gray-100 text-[#0D0D0D] border border-gray-200 hover:bg-gray-200 text-[11px] font-bold cursor-pointer"
             >
               <Eye className="h-3 w-3 shrink-0" />
-              <span className="truncate">View Profile</span>
+              <span className="truncate">{onStartStaffData ? 'HR' : 'View Profile'}</span>
             </button>
 
             {cleanPhone && (

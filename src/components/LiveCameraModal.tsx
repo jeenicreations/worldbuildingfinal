@@ -63,6 +63,7 @@ export const LiveCameraModal: React.FC<LiveCameraModalProps> = ({
   const [streamReady, setStreamReady] = useState<boolean>(false);
 
   // Face verification state
+  const [modelsInitializing, setModelsInitializing] = useState<boolean>(false);
   const [faceVerifying, setFaceVerifying] = useState<boolean>(false);
   const [faceVerifiedOk, setFaceVerifiedOk] = useState<boolean>(false);
   const [faceVerifyMessage, setFaceVerifyMessage] = useState<string>('');
@@ -103,7 +104,7 @@ export const LiveCameraModal: React.FC<LiveCameraModalProps> = ({
     setGpsError('');
     try {
       const coords = await getCurrentPositionPromise();
-      const check = verifyInsideOfficeRadius(coords.lat, coords.lng, settings);
+      const check = verifyInsideOfficeRadius(coords.lat, coords.lng, settings, coords.accuracy);
       const ping: AttendanceGpsPing = {
         lat: coords.lat,
         lng: coords.lng,
@@ -210,7 +211,10 @@ export const LiveCameraModal: React.FC<LiveCameraModalProps> = ({
       return;
     }
 
-    void ensureFaceModelsLoaded().catch(() => undefined);
+    setModelsInitializing(true);
+    void ensureFaceModelsLoaded()
+      .catch(() => undefined)
+      .finally(() => setModelsInitializing(false));
     if (requireGps) {
       void checkGpsLocation();
     }
@@ -516,9 +520,14 @@ export const LiveCameraModal: React.FC<LiveCameraModalProps> = ({
                 activeFacingMode === 'user' ? '-scale-x-100' : ''
               }`}
             />
-            {(isStarting || !streamReady) && (
-              <div className="absolute inset-0 flex items-center justify-center bg-slate-950/80 text-white text-sm font-semibold">
-                Starting full-screen live camera ({activeFacingMode === 'user' ? 'Front' : 'Rear'})...
+            {(isStarting || !streamReady || modelsInitializing) && (
+              <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-slate-950/75 text-white text-sm font-semibold px-4 text-center z-10">
+                <Loader2 className="h-8 w-8 animate-spin text-emerald-400" />
+                <span>
+                  {!streamReady || isStarting
+                    ? `Initializing live camera (${activeFacingMode === 'user' ? 'Front Selfie' : 'Rear'})...`
+                    : 'Loading face recognition AI (4s max)...'}
+                </span>
               </div>
             )}
 

@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Archive, CalendarDays, Trash2, UserMinus } from 'lucide-react';
+import { Archive, CalendarDays, Play, Trash2, UserMinus } from 'lucide-react';
 import { EmployeeBadge } from '../components/EmployeeBadge';
 import {
   AttendanceRecord,
@@ -28,6 +28,7 @@ interface OldEmployeesViewProps {
   onMoveEarningsEmpToOld: (employeeId: string, resignedDate: string) => void;
   onOpenStaffProfile: (staffId: number) => void;
   onOpenStatementForArchive: (record: OldEmployeeRecord) => void;
+  onStartStaffData?: (staffId: number | null, archiveRecord?: OldEmployeeRecord) => void;
   onDeleteArchiveRecord?: (record: OldEmployeeRecord) => void;
 }
 
@@ -46,6 +47,7 @@ export const OldEmployeesView: React.FC<OldEmployeesViewProps> = ({
   onMoveEarningsEmpToOld,
   onOpenStaffProfile,
   onOpenStatementForArchive,
+  onStartStaffData,
   onDeleteArchiveRecord,
 }) => {
   const [transferMode, setTransferMode] = useState<'id' | 'unlinked'>('id');
@@ -308,15 +310,28 @@ export const OldEmployeesView: React.FC<OldEmployeesViewProps> = ({
                 })()
               )}
 
-              <button
-                type="button"
-                data-sound="custom"
-                onClick={handleConfirmTransfer}
-                className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-teal-700 text-white hover:bg-teal-800 cursor-pointer shrink-0"
-              >
-                <UserMinus className="h-3.5 w-3.5" />
-                Confirm Move to Old
-              </button>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                {matchedActiveStaff && onStartStaffData && (
+                  <button
+                    type="button"
+                    onClick={() => onStartStaffData(matchedActiveStaff.id)}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-extrabold bg-[#0D0D0D] text-white hover:bg-neutral-800 cursor-pointer"
+                  >
+                    <Play className="h-3.5 w-3.5 fill-current" />
+                    Start
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  data-sound="custom"
+                  onClick={handleConfirmTransfer}
+                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-teal-700 text-white hover:bg-teal-800 cursor-pointer shrink-0"
+                >
+                  <UserMinus className="h-3.5 w-3.5" />
+                  Confirm Move to Old
+                </button>
+              </div>
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-center text-xs">
@@ -484,6 +499,16 @@ export const OldEmployeesView: React.FC<OldEmployeesViewProps> = ({
                 )}
 
                 <div className="pt-1 flex flex-wrap items-center justify-end gap-2">
+                  {onStartStaffData && (
+                    <button
+                      type="button"
+                      onClick={() => onStartStaffData(rec.staffId, rec)}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-extrabold bg-[#0D0D0D] text-white hover:bg-neutral-800 cursor-pointer"
+                    >
+                      <Play className="h-3.5 w-3.5 fill-current" />
+                      Start
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => onOpenStatementForArchive(rec)}

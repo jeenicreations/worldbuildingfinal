@@ -25,6 +25,7 @@ import { DownloadAppButton } from './components/DownloadAppButton';
 import { EmployeeStatementModal } from './components/EmployeeStatementModal';
 import { PasswordModal } from './components/PasswordModal';
 import { ResignModal } from './components/ResignModal';
+import { StaffCompleteDataModal } from './components/StaffCompleteDataModal';
 import { StaffProfileDetailModal } from './components/StaffProfileDetailModal';
 import { StaffProfileFormModal } from './components/StaffProfileFormModal';
 import { TakeSalaryModal } from './components/TakeSalaryModal';
@@ -205,6 +206,10 @@ export default function App() {
   const [selectedDate, setSelectedDate] = useState<string>(() => getTodayIST2026());
   const [pdfToast, setPdfToast] = useState<string | null>(null);
   const [ownerLunchBanner, setOwnerLunchBanner] = useState(false);
+  const [completeDataTarget, setCompleteDataTarget] = useState<{
+    staff: StaffProfile | null;
+    archiveRecord?: OldEmployeeRecord | null;
+  } | null>(null);
 
   const navigateToSection = useCallback((next: NavSection) => {
     const prev = activeSectionRef.current;
@@ -1204,6 +1209,10 @@ export default function App() {
           staffProfiles={store.staffProfiles}
           staffById={staffById}
           onOpenStaffProfile={openStaffProfileById}
+          onStartStaffData={(staffId) => {
+            const sp = staffById.get(staffId) || null;
+            if (sp) setCompleteDataTarget({ staff: sp });
+          }}
         />
       )}
 
@@ -1235,6 +1244,7 @@ export default function App() {
           categoryFilter={staffCategoryFilter}
           onCategoryFilterChange={setStaffCategoryFilter}
           onOpenProfileClick={(staff) => openStaffProfileById(staff.id)}
+          onStartStaffData={(staff) => setCompleteDataTarget({ staff })}
           onAddNewClick={() => {
             setEditingStaff(null);
             setStaffFormOpen(true);
@@ -1312,6 +1322,10 @@ export default function App() {
           }
           onOpenStaffProfile={openStaffProfileById}
           onOpenStatementForArchive={openStatementForArchive}
+          onStartStaffData={(staffId, archiveRecord) => {
+            const sp = staffId !== null ? staffById.get(staffId) || null : null;
+            setCompleteDataTarget({ staff: sp, archiveRecord: archiveRecord || null });
+          }}
           onDeleteArchiveRecord={(rec) =>
             askPasswordToMoveToTrash(
               'Delete Old Employee Archive Record?',
@@ -1433,7 +1447,30 @@ export default function App() {
           )
         }
         onViewStatement={openStatementForStaff}
+        onStartCompleteData={(staff) => setCompleteDataTarget({ staff })}
       />
+
+      {completeDataTarget && (
+        <StaffCompleteDataModal
+          staff={completeDataTarget.staff}
+          archiveRecord={completeDataTarget.archiveRecord}
+          earningsEmployees={store.earningsRoster}
+          editors={store.editorsRoster || []}
+          dailyEarnings={store.dailyEarnings}
+          dailyIncentives={store.dailyIncentives}
+          dailyVideos={store.dailyVideos || {}}
+          dailyVideoDetails={store.dailyVideoDetails || {}}
+          dailyAttendance={store.dailyAttendance}
+          salaryPayouts={store.salaryPayouts}
+          selectedDate={effectiveSelectedDate}
+          onClose={() => setCompleteDataTarget(null)}
+          onEditHr={(staff) => {
+            setEditingStaff(staff);
+            setStaffFormOpen(true);
+          }}
+          onOpenStatement={openStatementForStaff}
+        />
+      )}
 
       <TakeSalaryModal
         isOpen={takeSalaryOpen}

@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   Clock,
   Cpu,
+  Loader2,
   Radio,
   RefreshCw,
   ScanFace,
@@ -26,7 +27,8 @@ import {
 } from '../utils/sound';
 
 const CC_CAMERA_URL_KEY = 'wb_cc_camera_url_v1';
-const MATCH_THRESHOLD = 0.56;
+const CDN_MODEL_URL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model';
+const MATCH_THRESHOLD = 0.63;
 const AUTO_CAPTURE_HOLD_MS = 2000;
 const CHECKOUT_COOLDOWN_MS = 15 * 60 * 1000;
 
@@ -103,6 +105,7 @@ export const AutoFaceKioskScanner: React.FC<AutoFaceKioskScannerProps> = ({
 
   // Model & Face Index state
   const [modelsLoaded, setModelsLoaded] = useState<boolean>(false);
+  const [useTinyLandmarks, setUseTinyLandmarks] = useState<boolean>(true);
   const [modelStatus, setModelStatus] = useState<string>('Initializing Face Recognition AI...');
   const [indexedCount, setIndexedCount] = useState<number>(0);
   const descriptorCacheRef = useRef<Map<string, Float32Array>>(new Map());
@@ -140,26 +143,62 @@ export const AutoFaceKioskScanner: React.FC<AutoFaceKioskScannerProps> = ({
     [enrolledRosterStaff]
   );
 
-  // 1. Load @vladmandic/face-api tiny models from /models
+  // 1. Load @vladmandic/face-api models from /models with CDN fallback & 4s timeout
   useEffect(() => {
     let cancelled = false;
+    const withTimeout = <T,>(p: Promise<T>, ms: number, label: string) =>
+      new Promise<T>((resolve, reject) => {
+        const t = window.setTimeout(() => reject(new Error(`${label} timed out`)), ms);
+        p.then(
+          (v) => {
+            window.clearTimeout(t);
+            resolve(v);
+          },
+          (e) => {
+            window.clearTimeout(t);
+            reject(e);
+          }
+        );
+      });
+
     (async () => {
       try {
         setModelStatus('Loading Tiny Face Detector & 128-D Recognition Models...');
-        await Promise.all([
-          faceapi.nets.tinyFaceDetector.loadFromUri('/models'),
-          faceapi.nets.faceLandmark68TinyNet.loadFromUri('/models'),
-          faceapi.nets.faceRecognitionNet.loadFromUri('/models'),
-        ]);
+        await withTimeout(
+          Promise.all([
+            faceapi.nets.tinyFaceDetector.loadFromUri('/models'),
+            faceapi.nets.faceLandmark68TinyNet.loadFromUri('/models'),
+            faceapi.nets.faceRecognitionNet.loadFromUri('/models'),
+          ]),
+          4000,
+          'Local models'
+        );
         if (!cancelled) {
+          setUseTinyLandmarks(true);
           setModelsLoaded(true);
           setModelStatus('Face AI Models Ready ✓');
         }
-      } catch (err) {
-        if (!cancelled) {
-          setModelStatus(
-            err instanceof Error ? `Model load failed: ${err.message}` : 'Failed to load AI models.'
+      } catch {
+        try {
+          if (!cancelled) setModelStatus('Loading Face AI Models from CDN fallback...');
+          await withTimeout(
+            Promise.all([
+              faceapi.nets.tinyFaceDetector.loadFromUri(CDN_MODEL_URL),
+              faceapi.nets.faceLandmark68Net.loadFromUri(CDN_MODEL_URL),
+              faceapi.nets.faceRecognitionNet.loadFromUri(CDN_MODEL_URL),
+            ]),
+            4000,
+            'CDN models'
           );
+          if (!cancelled) {
+            setUseTinyLandmarks(false);
+            setModelsLoaded(true);
+            setModelStatus('Face AI Models Ready (CDN) ✓');
+          }
+        } catch {
+          if (!cancelled) {
+            setModelStatus('Face AI timed out — use Manual Snap Mode if needed.');
+          }
         }
       }
     })();
@@ -199,9 +238,9 @@ export const AutoFaceKioskScanner: React.FC<AutoFaceKioskScannerProps> = ({
             const det = await faceapi
               .detectSingleFace(
                 img,
-                new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.3 })
+                new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.25 })
               )
-              .withFaceLandmarks(true)
+              .withFaceLandmarks(useTinyLandmarks)
               .withFaceDescriptor();
             if (det?.descriptor) {
               descriptor = det.descriptor;
@@ -226,7 +265,7 @@ export const AutoFaceKioskScanner: React.FC<AutoFaceKioskScannerProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [modelsLoaded, staffWithPhotos]);
+  }, [modelsLoaded, useTinyLandmarks, staffWithPhotos]);
 
   // 3. Device Camera Stream Management
   const stopDeviceStream = useCallback(() => {
@@ -352,9 +391,9 @@ export const AutoFaceKioskScanner: React.FC<AutoFaceKioskScannerProps> = ({
         const detection = await faceapi
           .detectSingleFace(
             mediaEl,
-            new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.45 })
+            new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.3 })
           )
-          .withFaceLandmarks(true)
+          .withFaceLandmarks(useTinyLandmarks)
           .withFaceDescriptor();
 
         if (stopped) return;
@@ -597,6 +636,7 @@ export const AutoFaceKioskScanner: React.FC<AutoFaceKioskScannerProps> = ({
     activeCcUrl,
     facingMode,
     faceMatcher,
+    useTinyLandmarks,
     selectedDate,
     readableDate,
     indexedCount,
@@ -791,8 +831,9 @@ export const AutoFaceKioskScanner: React.FC<AutoFaceKioskScannerProps> = ({
                     }`}
                   />
                   {!streamReady && (
-                    <div className="absolute inset-0 flex items-center justify-center bg-slate-900/80 text-white text-xs font-semibold">
-                      Starting Kiosk Live Camera ({facingMode === 'user' ? 'Front' : 'Rear'})...
+                    <div className="absolute inset-0 flex flex-col items-center justify-center gap-2.5 bg-slate-900/80 text-white text-xs font-semibold">
+                      <Loader2 className="h-7 w-7 animate-spin text-emerald-400" />
+                      <span>Starting Kiosk Live Camera ({facingMode === 'user' ? 'Front' : 'Rear'})...</span>
                     </div>
                   )}
                 </>

@@ -76,12 +76,11 @@ export function getCurrentPositionPromise(
 }
 
 export function isBranchConfigured(lat?: number | null, lng?: number | null): boolean {
-  return (
-    typeof lat === 'number' &&
-    Number.isFinite(lat) &&
-    typeof lng === 'number' &&
-    Number.isFinite(lng)
-  );
+  if (typeof lat !== 'number' || !Number.isFinite(lat)) return false;
+  if (typeof lng !== 'number' || !Number.isFinite(lng)) return false;
+  // Never treat blank / unset (0, 0) coordinates as an active geofence lock
+  if (Math.abs(lat) < 0.000001 && Math.abs(lng) < 0.000001) return false;
+  return true;
 }
 
 export function isOfficeGeofenceConfigured(settings: AppSettings): boolean {
@@ -94,32 +93,39 @@ export function isOfficeGeofenceConfigured(settings: AppSettings): boolean {
 export function verifyInsideOfficeRadius(
   lat: number,
   lng: number,
-  settings: AppSettings
+  settings: AppSettings,
+  accuracyMeters = 0
 ): {
   allowed: boolean;
   configured: boolean;
   distanceMeters: number;
   radiusMeters: number;
+  effectiveRadiusMeters: number;
+  gpsBufferMeters: number;
   branchLabel?: string;
   message: string;
 } {
   const b1Configured = isBranchConfigured(settings.officeLat, settings.officeLng);
   const b2Configured = isBranchConfigured(settings.branch2Lat, settings.branch2Lng);
+  const gpsBufferMeters = Math.min(Math.max(0, Math.round(accuracyMeters || 0)), 150);
 
   if (!b1Configured && !b2Configured) {
+    const r =
+      typeof settings.officeRadiusMeters === 'number' && settings.officeRadiusMeters > 0
+        ? settings.officeRadiusMeters
+        : 100;
     return {
       allowed: true,
       configured: false,
       distanceMeters: 0,
-      radiusMeters:
-        typeof settings.officeRadiusMeters === 'number' && settings.officeRadiusMeters > 0
-          ? settings.officeRadiusMeters
-          : 100,
-      message: 'Office GPS coordinates not locked yet in Settings — GPS ping recorded.',
+      radiusMeters: r,
+      effectiveRadiusMeters: r + gpsBufferMeters,
+      gpsBufferMeters,
+      message: 'Office GPS coordinates not set yet in Settings — GPS check bypassed.',
     };
   }
 
-  const branches: { name: string; distance: number; radius: number }[] = [];
+  const branches: { name: string; distance: number; radius: number; effectiveRadius: number }[] = [];
 
   if (b1Configured) {
     const r1 =
@@ -131,6 +137,7 @@ export function verifyInsideOfficeRadius(
       name: settings.officeLocationName?.trim() || 'Branch 1 (Primary Office)',
       distance: d1,
       radius: r1,
+      effectiveRadius: r1 + gpsBufferMeters,
     });
   }
 
@@ -144,33 +151,44 @@ export function verifyInsideOfficeRadius(
       name: settings.branch2Name?.trim() || 'Branch 2 (Secondary Office)',
       distance: d2,
       radius: r2,
+      effectiveRadius: r2 + gpsBufferMeters,
     });
   }
 
-  // Allow attendance if user is physically inside EITHER Branch 1 OR Branch 2
-  const matched = branches.filter((b) => b.distance <= b.radius).sort((a, b) => a.distance - b.distance)[0];
+  // Allow attendance if user is physically inside EITHER Branch 1 OR Branch 2 (with indoor GPS accuracy drift buffer up to 150m)
+  const matched = branches
+    .filter((b) => b.distance <= b.effectiveRadius)
+    .sort((a, b) => a.distance - b.distance)[0];
   if (matched) {
     return {
       allowed: true,
       configured: true,
       distanceMeters: matched.distance,
       radiusMeters: matched.radius,
+      effectiveRadiusMeters: matched.effectiveRadius,
+      gpsBufferMeters,
       branchLabel: matched.name,
-      message: `Verified Inside ${matched.name} (${matched.distance}m from office • Limit ${matched.radius}m)`,
+      message: `Verified Inside ${matched.name} (${matched.distance}m from office • Allowed ${matched.radius}m${
+        gpsBufferMeters > 0 ? ` + ${gpsBufferMeters}m GPS buffer` : ''
+      })`,
     };
   }
 
   const nearest = [...branches].sort((a, b) => a.distance - b.distance)[0];
   const msg =
     branches.length >= 2
-      ? `You are outside both office branch locations — currently ${branches[0].distance}m from ${branches[0].name} & ${branches[1].distance}m from ${branches[1].name}. Please reach Branch 1 or Branch 2 to mark attendance.`
-      : `You are outside the office location — currently ${nearest.distance} meters away (Allowed: ${nearest.radius}m). Please reach the office to mark attendance.`;
+      ? `You are outside both office branch locations — currently ${branches[0].distance}m from ${branches[0].name} & ${branches[1].distance}m from ${branches[1].name} (Limit ${nearest.radius}m + ${gpsBufferMeters}m GPS buffer). Please reach Branch 1 or Branch 2.`
+      : `You are outside the office location — currently ${nearest.distance} meters away (Allowed: ${nearest.radius}m${
+          gpsBufferMeters > 0 ? ` + ${gpsBufferMeters}m GPS buffer` : ''
+        }). Please reach the office to mark attendance.`;
 
   return {
     allowed: false,
     configured: true,
     distanceMeters: nearest.distance,
     radiusMeters: nearest.radius,
+    effectiveRadiusMeters: nearest.effectiveRadius,
+    gpsBufferMeters,
     message: msg,
   };
 }

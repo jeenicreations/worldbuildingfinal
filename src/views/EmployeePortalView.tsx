@@ -303,7 +303,7 @@ export const EmployeePortalView: React.FC<EmployeePortalViewProps> = ({
     setLiveGpsStatus((prev) => ({ ...prev, checking: true, radiusMeters: radius }));
     try {
       const pos = await getCurrentPositionPromise();
-      const check = verifyInsideOfficeRadius(pos.lat, pos.lng, settings);
+      const check = verifyInsideOfficeRadius(pos.lat, pos.lng, settings, pos.accuracy);
       onRecordGpsPing(staff.id, {
         lat: pos.lat,
         lng: pos.lng,

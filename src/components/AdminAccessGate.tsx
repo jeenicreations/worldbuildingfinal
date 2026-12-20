@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   ArrowRight,
   KeyRound,
+  Loader2,
   RefreshCw,
   ScanFace,
   Sparkles,
@@ -89,6 +90,8 @@ export const AdminAccessGate: React.FC<AdminAccessGateProps> = ({
   );
   const [cameraError, setCameraError] = useState('');
   const [streamReady, setStreamReady] = useState(false);
+  const [modelsInitializing, setModelsInitializing] = useState(false);
+  const [modelsError, setModelsError] = useState('');
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -153,10 +156,14 @@ export const AdminAccessGate: React.FC<AdminAccessGateProps> = ({
       let stream: MediaStream;
       try {
         stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: { ideal: 'user' }, width: { ideal: 1280 }, height: { ideal: 720 } },
+          video: { facingMode: 'user' },
           audio: false,
         });
-      } catch {
+      } catch (constraintErr) {
+        const errName = constraintErr instanceof Error ? constraintErr.name : '';
+        if (errName === 'NotAllowedError' || errName === 'PermissionDeniedError') {
+          throw constraintErr;
+        }
         stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
       }
       streamRef.current = stream;
@@ -165,7 +172,11 @@ export const AdminAccessGate: React.FC<AdminAccessGateProps> = ({
       }
     } catch (err) {
       setCameraError(
-        err instanceof Error ? err.message : 'Camera permission denied. Allow camera to login.'
+        err instanceof Error
+          ? err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError'
+            ? 'Camera permission denied. Allow camera access in browser settings and tap Retry Camera.'
+            : err.message
+          : 'Camera permission denied. Allow camera to login.'
       );
     }
   }, [stopCamera]);
@@ -173,9 +184,22 @@ export const AdminAccessGate: React.FC<AdminAccessGateProps> = ({
   useEffect(() => {
     if (!faceScanOpen) {
       stopCamera();
+      setModelsError('');
+      setModelsInitializing(false);
       return;
     }
-    void ensureFaceModelsLoaded().catch(() => undefined);
+    setModelsInitializing(true);
+    setModelsError('');
+    void ensureFaceModelsLoaded()
+      .then((res) => {
+        if (!res.loaded) {
+          setModelsError(
+            res.errorMessage ||
+              'Face AI models timed out. Tap Retry Camera or unlock using Password.'
+          );
+        }
+      })
+      .finally(() => setModelsInitializing(false));
     void startManagerCamera();
     return () => stopCamera();
   }, [faceScanOpen, startManagerCamera, stopCamera]);
@@ -208,9 +232,15 @@ export const AdminAccessGate: React.FC<AdminAccessGateProps> = ({
           const res = await verifyLiveFaceAgainstReference(
             jpeg,
             candidate.facePhoto,
-            candidate.fullName
+            candidate.fullName,
+            { allowModelFallback: false }
           );
           if (cancelled || unlockedRef.current) return;
+          if (res.reason === 'model-error') {
+            setModelsError(res.message);
+            setScanStatus('aligning');
+            return;
+          }
           if (res.ok) {
             unlockedRef.current = true;
             setScanStatus('matched');
@@ -428,9 +458,26 @@ export const AdminAccessGate: React.FC<AdminAccessGateProps> = ({
                     }}
                     className="h-full w-full object-cover -scale-x-100"
                   />
-                  {!streamReady && (
-                    <div className="absolute inset-0 flex items-center justify-center bg-slate-950/80 text-white text-sm font-semibold">
-                      Starting Front Selfie Camera...
+                  {(!streamReady || modelsInitializing) && (
+                    <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-slate-950/80 text-white text-sm font-semibold px-4 text-center z-10">
+                      <Loader2 className="h-8 w-8 animate-spin text-emerald-400" />
+                      <span>
+                        {!streamReady
+                          ? 'Starting Front Selfie Camera...'
+                          : 'Loading Manager Face AI Models...'}
+                      </span>
+                    </div>
+                  )}
+                  {modelsError && (
+                    <div className="absolute top-4 left-4 right-4 max-w-md mx-auto z-20 p-3 rounded-2xl bg-rose-50 border border-rose-300 text-rose-900 text-xs font-bold flex items-center justify-between gap-2 shadow-lg">
+                      <span>{modelsError}</span>
+                      <button
+                        type="button"
+                        onClick={() => void startManagerCamera()}
+                        className="px-2.5 py-1 rounded-lg bg-rose-700 text-white shrink-0 cursor-pointer"
+                      >
+                        Retry
+                      </button>
                     </div>
                   )}
                   {streamReady && (
