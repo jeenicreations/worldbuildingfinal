@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   Award,
@@ -10,6 +10,7 @@ import {
   Gift,
   IndianRupee,
   LayoutGrid,
+  Loader2,
   LogOut,
   MapPin,
   ShieldAlert,
@@ -23,13 +24,7 @@ import {
 } from './components/AdminAccessGate';
 import { AppShell } from './components/AppShell';
 import { DownloadAppButton } from './components/DownloadAppButton';
-import { EmployeeStatementModal } from './components/EmployeeStatementModal';
 import { PasswordModal } from './components/PasswordModal';
-import { ResignModal } from './components/ResignModal';
-import { StaffCompleteDataModal } from './components/StaffCompleteDataModal';
-import { StaffProfileDetailModal } from './components/StaffProfileDetailModal';
-import { StaffProfileFormModal } from './components/StaffProfileFormModal';
-import { TakeSalaryModal } from './components/TakeSalaryModal';
 import { useAppStore } from './store/useAppStore';
 import {
   AccessRole,
@@ -60,24 +55,85 @@ import {
   isAttendanceRecordPresent,
   isEditorStaff,
 } from './utils/format';
-import { downloadDailyPdfReport } from './utils/pdfReport';
 import { installGlobalTapSoundListener } from './utils/sound';
-import { DailyEarningsView } from './views/DailyEarningsView';
-import { DailyIncentivesView } from './views/DailyIncentivesView';
-import { EditorsVideosView } from './views/EditorsVideosView';
-import { EmployeePortalView, SpotlightEarner } from './views/EmployeePortalView';
-import { GoogleDataPortalView } from './views/GoogleDataPortalView';
-import { GoogleSheetsSettingsView } from './views/GoogleSheetsSettingsView';
-import { OfficeRadarView } from './views/OfficeRadarView';
-import { OldEmployeesView } from './views/OldEmployeesView';
-import { OwnStaffAttendanceView } from './views/OwnStaffAttendanceView';
-import { OwnerLeadsVaultView } from './views/OwnerLeadsVaultView';
-import { OwnerMessagesInboxView } from './views/OwnerMessagesInboxView';
-import { RecentlyDeletedView } from './views/RecentlyDeletedView';
-import { SalaryPayoutsView } from './views/SalaryPayoutsView';
-import { StaffAttendanceView } from './views/StaffAttendanceView';
-import { StaffPersonalDetailsView, StaffCategoryFilter } from './views/StaffPersonalDetailsView';
-import { StaffWorkingDataView } from './views/StaffWorkingDataView';
+import type { SpotlightEarner } from './views/EmployeePortalView';
+import type { StaffCategoryFilter } from './views/StaffPersonalDetailsView';
+
+const EmployeeStatementModal = lazy(() =>
+  import('./components/EmployeeStatementModal').then((m) => ({ default: m.EmployeeStatementModal }))
+);
+const ResignModal = lazy(() =>
+  import('./components/ResignModal').then((m) => ({ default: m.ResignModal }))
+);
+const StaffCompleteDataModal = lazy(() =>
+  import('./components/StaffCompleteDataModal').then((m) => ({ default: m.StaffCompleteDataModal }))
+);
+const StaffProfileDetailModal = lazy(() =>
+  import('./components/StaffProfileDetailModal').then((m) => ({ default: m.StaffProfileDetailModal }))
+);
+const StaffProfileFormModal = lazy(() =>
+  import('./components/StaffProfileFormModal').then((m) => ({ default: m.StaffProfileFormModal }))
+);
+const TakeSalaryModal = lazy(() =>
+  import('./components/TakeSalaryModal').then((m) => ({ default: m.TakeSalaryModal }))
+);
+const DailyEarningsView = lazy(() =>
+  import('./views/DailyEarningsView').then((m) => ({ default: m.DailyEarningsView }))
+);
+const DailyIncentivesView = lazy(() =>
+  import('./views/DailyIncentivesView').then((m) => ({ default: m.DailyIncentivesView }))
+);
+const EditorsVideosView = lazy(() =>
+  import('./views/EditorsVideosView').then((m) => ({ default: m.EditorsVideosView }))
+);
+const EmployeePortalView = lazy(() =>
+  import('./views/EmployeePortalView').then((m) => ({ default: m.EmployeePortalView }))
+);
+const GoogleDataPortalView = lazy(() =>
+  import('./views/GoogleDataPortalView').then((m) => ({ default: m.GoogleDataPortalView }))
+);
+const GoogleSheetsSettingsView = lazy(() =>
+  import('./views/GoogleSheetsSettingsView').then((m) => ({ default: m.GoogleSheetsSettingsView }))
+);
+const OfficeRadarView = lazy(() =>
+  import('./views/OfficeRadarView').then((m) => ({ default: m.OfficeRadarView }))
+);
+const OldEmployeesView = lazy(() =>
+  import('./views/OldEmployeesView').then((m) => ({ default: m.OldEmployeesView }))
+);
+const OwnStaffAttendanceView = lazy(() =>
+  import('./views/OwnStaffAttendanceView').then((m) => ({ default: m.OwnStaffAttendanceView }))
+);
+const OwnerLeadsVaultView = lazy(() =>
+  import('./views/OwnerLeadsVaultView').then((m) => ({ default: m.OwnerLeadsVaultView }))
+);
+const OwnerMessagesInboxView = lazy(() =>
+  import('./views/OwnerMessagesInboxView').then((m) => ({ default: m.OwnerMessagesInboxView }))
+);
+const RecentlyDeletedView = lazy(() =>
+  import('./views/RecentlyDeletedView').then((m) => ({ default: m.RecentlyDeletedView }))
+);
+const SalaryPayoutsView = lazy(() =>
+  import('./views/SalaryPayoutsView').then((m) => ({ default: m.SalaryPayoutsView }))
+);
+const StaffAttendanceView = lazy(() =>
+  import('./views/StaffAttendanceView').then((m) => ({ default: m.StaffAttendanceView }))
+);
+const StaffPersonalDetailsView = lazy(() =>
+  import('./views/StaffPersonalDetailsView').then((m) => ({ default: m.StaffPersonalDetailsView }))
+);
+const StaffWorkingDataView = lazy(() =>
+  import('./views/StaffWorkingDataView').then((m) => ({ default: m.StaffWorkingDataView }))
+);
+
+const FastPageFallback = () => (
+  <div className="min-h-[260px] flex items-center justify-center p-8 text-neutral-500">
+    <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white border border-gray-200 shadow-xs text-xs font-bold">
+      <Loader2 className="h-4 w-4 animate-spin text-[#0D0D0D]" />
+      Loading...
+    </div>
+  </div>
+);
 
 interface PasswordPromptState {
   title: string;
@@ -399,7 +455,8 @@ export default function App() {
   }, []);
 
   const handleDownloadPdf = useCallback(
-    (isoDate: string) => {
+    async (isoDate: string) => {
+      const { downloadDailyPdfReport } = await import('./utils/pdfReport');
       downloadDailyPdfReport(store, isoDate, { dailyOnly: accessRole === 'manager' });
       markPdfDateDownloaded(isoDate);
       setPdfToast(`Daily Report PDF (${isoDate}) downloaded ✓`);
@@ -407,9 +464,9 @@ export default function App() {
     [store, accessRole]
   );
 
-  // Next-Open Catch-Up Auto-Download for Yesterday's 24-Hour Report
+  // Next-Open Catch-Up Auto-Download for Yesterday's 24-Hour Report (Owner/Manager only)
   useEffect(() => {
-    if (!cloudHydrated) return;
+    if (!cloudHydrated || accessRole !== 'owner') return;
     const todayIso = getTodayIST2026();
     const yesterdayIso = getYesterdayIST2026();
     const hasAnyRecords =
@@ -423,16 +480,19 @@ export default function App() {
 
     const downloaded = new Set(getDownloadedPdfDates());
     if (!downloaded.has(yesterdayIso)) {
-      downloadDailyPdfReport(store, yesterdayIso);
-      markPdfDateDownloaded(yesterdayIso);
-      setPdfToast("Yesterday's 24-Hour Daily Report PDF downloaded automatically ✓");
+      void import('./utils/pdfReport').then(({ downloadDailyPdfReport }) => {
+        downloadDailyPdfReport(store, yesterdayIso);
+        markPdfDateDownloaded(yesterdayIso);
+        setPdfToast("Yesterday's 24-Hour Daily Report PDF downloaded automatically ✓");
+      });
     }
     // Run once right after initial cloud hydration settles
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cloudHydrated]);
+  }, [cloudHydrated, accessRole]);
 
   // Live Midnight / 24-Hour Auto-Download Watcher (11:59 PM IST)
   useEffect(() => {
+    if (accessRole !== 'owner') return;
     const checkMidnightIST = () => {
       const { hour, minute } = getISTHourMinute(new Date());
       if (hour === 23 && minute === 59) {
@@ -445,16 +505,18 @@ export default function App() {
           store.attendanceRoster.length > 0 ||
           store.salaryPayouts.length > 0;
         if (hasAnyRecords && !downloaded.has(todayIso)) {
-          downloadDailyPdfReport(store, todayIso);
-          markPdfDateDownloaded(todayIso);
-          setPdfToast("Today's 24-Hour Daily Report PDF (11:59 PM IST) downloaded automatically ✓");
+          void import('./utils/pdfReport').then(({ downloadDailyPdfReport }) => {
+            downloadDailyPdfReport(store, todayIso);
+            markPdfDateDownloaded(todayIso);
+            setPdfToast("Today's 24-Hour Daily Report PDF (11:59 PM IST) downloaded automatically ✓");
+          });
         }
       }
     };
 
     const intervalId = window.setInterval(checkMidnightIST, 20000);
     return () => window.clearInterval(intervalId);
-  }, [store]);
+  }, [store, accessRole]);
 
   useEffect(() => {
     if (!pdfToast) return;
@@ -585,13 +647,15 @@ export default function App() {
 
   if (googleDataMode) {
     return (
-      <GoogleDataPortalView
-        staffProfiles={store.staffProfiles}
-        linkedStaff={effectivePortalEmpId !== null ? staffById.get(effectivePortalEmpId) : undefined}
-        dbStatus={dbSyncStatus}
-        onSyncNow={() => syncNow(false)}
-        onSubmitEditorLead={submitEditorLead}
-      />
+      <Suspense fallback={<FastPageFallback />}>
+        <GoogleDataPortalView
+          staffProfiles={store.staffProfiles}
+          linkedStaff={effectivePortalEmpId !== null ? staffById.get(effectivePortalEmpId) : undefined}
+          dbStatus={dbSyncStatus}
+          onSyncNow={() => syncNow(false)}
+          onSubmitEditorLead={submitEditorLead}
+        />
+      </Suspense>
     );
   }
 
@@ -669,41 +733,43 @@ export default function App() {
 
   if (effectivePortalEmpId !== null) {
     return (
-      <EmployeePortalView
-        empId={effectivePortalEmpId}
-        staff={staffById.get(effectivePortalEmpId)}
-        earningsEmployees={store.earningsRoster}
-        editors={store.editorsRoster || []}
-        dailyEarnings={store.dailyEarnings}
-        dailyIncentives={store.dailyIncentives}
-        dailyVideos={store.dailyVideos || {}}
-        dailyVideoDetails={store.dailyVideoDetails || {}}
-        dailyAttendance={store.dailyAttendance}
-        salaryPayouts={store.salaryPayouts}
-        oldEmployees={store.oldEmployees}
-        staffLiveRadar={store.staffLiveRadar || {}}
-        settings={store.settings}
-        staffApkMode={staffApkMode}
-        onSwitchStaffId={() => {
-          saveStaffApkEmpId(null);
-          setStaffApkEmpId(null);
-        }}
-        submittedLeads={store.submittedLeads || []}
-        staffMessages={store.staffMessages || []}
-        yesterdayTopPerformer={yesterdayTopPerformer}
-        todayTopIncentiveEarner={todayTopIncentiveEarner}
-        todayIncentiveEarners={todayIncentiveEarners}
-        dbStatus={dbSyncStatus}
-        onSyncNow={() => syncNow(false)}
-        onCheckInCapture={checkInStaffAttendance}
-        onCheckOutCapture={checkOutStaffAttendance}
-        onRecordGpsPing={recordStaffGpsPing}
-        onToggleBreak={toggleStaffBreakStatus}
-        onSaveEditorVideoBreakdown={setEditorDailyVideoBreakdown}
-        onSubmitEditorLead={submitEditorLead}
-        onSendStaffChatMessage={sendStaffChatMessage}
-        onMarkStaffMessagesReadByStaff={markStaffMessagesReadByStaff}
-      />
+      <Suspense fallback={<FastPageFallback />}>
+        <EmployeePortalView
+          empId={effectivePortalEmpId}
+          staff={staffById.get(effectivePortalEmpId)}
+          earningsEmployees={store.earningsRoster}
+          editors={store.editorsRoster || []}
+          dailyEarnings={store.dailyEarnings}
+          dailyIncentives={store.dailyIncentives}
+          dailyVideos={store.dailyVideos || {}}
+          dailyVideoDetails={store.dailyVideoDetails || {}}
+          dailyAttendance={store.dailyAttendance}
+          salaryPayouts={store.salaryPayouts}
+          oldEmployees={store.oldEmployees}
+          staffLiveRadar={store.staffLiveRadar || {}}
+          settings={store.settings}
+          staffApkMode={staffApkMode}
+          onSwitchStaffId={() => {
+            saveStaffApkEmpId(null);
+            setStaffApkEmpId(null);
+          }}
+          submittedLeads={store.submittedLeads || []}
+          staffMessages={store.staffMessages || []}
+          yesterdayTopPerformer={yesterdayTopPerformer}
+          todayTopIncentiveEarner={todayTopIncentiveEarner}
+          todayIncentiveEarners={todayIncentiveEarners}
+          dbStatus={dbSyncStatus}
+          onSyncNow={() => syncNow(false)}
+          onCheckInCapture={checkInStaffAttendance}
+          onCheckOutCapture={checkOutStaffAttendance}
+          onRecordGpsPing={recordStaffGpsPing}
+          onToggleBreak={toggleStaffBreakStatus}
+          onSaveEditorVideoBreakdown={setEditorDailyVideoBreakdown}
+          onSubmitEditorLead={submitEditorLead}
+          onSendStaffChatMessage={sendStaffChatMessage}
+          onMarkStaffMessagesReadByStaff={markStaffMessagesReadByStaff}
+        />
+      </Suspense>
     );
   }
 
@@ -766,11 +832,13 @@ export default function App() {
         </header>
 
         <main className="max-w-5xl mx-auto px-4 sm:px-6 py-6">
-          <RecentlyDeletedView
-            items={store.recentlyDeleted}
-            onRestore={askPasswordToRestoreItem}
-            onDeleteForever={askPasswordToDeleteForever}
-          />
+          <Suspense fallback={<FastPageFallback />}>
+            <RecentlyDeletedView
+              items={store.recentlyDeleted}
+              onRestore={askPasswordToRestoreItem}
+              onDeleteForever={askPasswordToDeleteForever}
+            />
+          </Suspense>
         </main>
 
         <PasswordModal
@@ -1025,6 +1093,7 @@ export default function App() {
         </div>
       )}
 
+      <Suspense fallback={<FastPageFallback />}>
       {effectiveSection === 'daily-earnings' && (
         <DailyEarningsView
           selectedDate={effectiveSelectedDate}
@@ -1448,6 +1517,7 @@ export default function App() {
           onImportJson={importJsonBackup}
         />
       )}
+      </Suspense>
 
       {/* Auto PDF Download Toast Notification */}
       {pdfToast && (
@@ -1477,116 +1547,126 @@ export default function App() {
         onVerified={() => passwordPrompt?.onVerified()}
       />
 
-      <ResignModal
-        isOpen={Boolean(resignPrompt)}
-        employeeLabel={resignPrompt?.label || ''}
-        hasLinkedModules={resignPrompt?.hasLinked}
-        defaultDate={selectedDate}
-        onClose={() => setResignPrompt(null)}
-        onConfirm={(resignedDate, alsoLinked) => {
-          if (resignPrompt) {
-            resignEmployee(resignPrompt.target, resignedDate, alsoLinked);
-          }
-        }}
-      />
+      <Suspense fallback={null}>
+        {resignPrompt && (
+          <ResignModal
+            isOpen={true}
+            employeeLabel={resignPrompt.label || ''}
+            hasLinkedModules={resignPrompt.hasLinked}
+            defaultDate={selectedDate}
+            onClose={() => setResignPrompt(null)}
+            onConfirm={(resignedDate, alsoLinked) => {
+              resignEmployee(resignPrompt.target, resignedDate, alsoLinked);
+            }}
+          />
+        )}
 
-      <StaffProfileFormModal
-        isOpen={staffFormOpen}
-        nextAutoId={store.idSequenceCounter + 1}
-        editingStaff={editingStaff}
-        onClose={() => {
-          setStaffFormOpen(false);
-          setEditingStaff(null);
-        }}
-        onSave={handleSaveStaffForm}
-      />
+        {staffFormOpen && (
+          <StaffProfileFormModal
+            isOpen={true}
+            nextAutoId={store.idSequenceCounter + 1}
+            editingStaff={editingStaff}
+            onClose={() => {
+              setStaffFormOpen(false);
+              setEditingStaff(null);
+            }}
+            onSave={handleSaveStaffForm}
+          />
+        )}
 
-      <StaffProfileDetailModal
-        staff={viewingStaffDetail}
-        onClose={() => setViewingStaffDetail(null)}
-        onEdit={(staff) => {
-          setEditingStaff(staff);
-          setStaffFormOpen(true);
-        }}
-        onMoveToOld={(staff) =>
-          setResignPrompt({
-            target: { type: 'staff', staffId: staff.id },
-            label: `ID #${staff.id} — ${formatEmployeeDisplayName(staff.fullName, staff.nickname)}`,
-            hasLinked:
-              store.earningsRoster.some((e) => e.staffId === staff.id && e.status === 'active') ||
-              store.attendanceRoster.some((a) => a.staffId === staff.id && a.status === 'active'),
-          })
-        }
-        onDelete={(staff) =>
-          askPasswordToMoveToTrash(
-            'Delete Staff Profile?',
-            `Enter Admin Password to move ID #${staff.id} (${formatEmployeeDisplayName(
-              staff.fullName,
-              staff.nickname
-            )}) to Recently Deleted. ID #${staff.id} remains permanently reserved.`,
-            () => deleteStaffProfile(staff.id)
-          )
-        }
-        onViewStatement={openStatementForStaff}
-        onStartCompleteData={(staff) => setCompleteDataTarget({ staff })}
-      />
+        {viewingStaffDetail && (
+          <StaffProfileDetailModal
+            staff={viewingStaffDetail}
+            onClose={() => setViewingStaffDetail(null)}
+            onEdit={(staff) => {
+              setEditingStaff(staff);
+              setStaffFormOpen(true);
+            }}
+            onMoveToOld={(staff) =>
+              setResignPrompt({
+                target: { type: 'staff', staffId: staff.id },
+                label: `ID #${staff.id} — ${formatEmployeeDisplayName(staff.fullName, staff.nickname)}`,
+                hasLinked:
+                  store.earningsRoster.some((e) => e.staffId === staff.id && e.status === 'active') ||
+                  store.attendanceRoster.some((a) => a.staffId === staff.id && a.status === 'active'),
+              })
+            }
+            onDelete={(staff) =>
+              askPasswordToMoveToTrash(
+                'Delete Staff Profile?',
+                `Enter Admin Password to move ID #${staff.id} (${formatEmployeeDisplayName(
+                  staff.fullName,
+                  staff.nickname
+                )}) to Recently Deleted. ID #${staff.id} remains permanently reserved.`,
+                () => deleteStaffProfile(staff.id)
+              )
+            }
+            onViewStatement={openStatementForStaff}
+            onStartCompleteData={(staff) => setCompleteDataTarget({ staff })}
+          />
+        )}
 
-      {completeDataTarget && (
-        <StaffCompleteDataModal
-          staff={completeDataTarget.staff}
-          archiveRecord={completeDataTarget.archiveRecord}
-          earningsEmployees={store.earningsRoster}
-          editors={store.editorsRoster || []}
-          dailyEarnings={store.dailyEarnings}
-          dailyIncentives={store.dailyIncentives}
-          dailyVideos={store.dailyVideos || {}}
-          dailyVideoDetails={store.dailyVideoDetails || {}}
-          dailyAttendance={store.dailyAttendance}
-          salaryPayouts={store.salaryPayouts}
-          selectedDate={effectiveSelectedDate}
-          onClose={() => setCompleteDataTarget(null)}
-          onEditHr={(staff) => {
-            setEditingStaff(staff);
-            setStaffFormOpen(true);
-          }}
-          onOpenStatement={openStatementForStaff}
-        />
-      )}
+        {completeDataTarget && (
+          <StaffCompleteDataModal
+            staff={completeDataTarget.staff}
+            archiveRecord={completeDataTarget.archiveRecord}
+            earningsEmployees={store.earningsRoster}
+            editors={store.editorsRoster || []}
+            dailyEarnings={store.dailyEarnings}
+            dailyIncentives={store.dailyIncentives}
+            dailyVideos={store.dailyVideos || {}}
+            dailyVideoDetails={store.dailyVideoDetails || {}}
+            dailyAttendance={store.dailyAttendance}
+            salaryPayouts={store.salaryPayouts}
+            selectedDate={effectiveSelectedDate}
+            onClose={() => setCompleteDataTarget(null)}
+            onEditHr={(staff) => {
+              setEditingStaff(staff);
+              setStaffFormOpen(true);
+            }}
+            onOpenStatement={openStatementForStaff}
+          />
+        )}
 
-      <TakeSalaryModal
-        isOpen={takeSalaryOpen}
-        initialEmployee={takeSalaryEmp}
-        earningsRoster={store.earningsRoster}
-        staffById={staffById}
-        salaryPayouts={store.salaryPayouts}
-        getBalanceForEmployee={getBalanceForEmployee}
-        defaultDate={effectiveSelectedDate}
-        onClose={() => {
-          setTakeSalaryOpen(false);
-          setTakeSalaryEmp(null);
-        }}
-        onSubmit={addSalaryPayout}
-      />
+        {takeSalaryOpen && (
+          <TakeSalaryModal
+            isOpen={true}
+            initialEmployee={takeSalaryEmp}
+            earningsRoster={store.earningsRoster}
+            staffById={staffById}
+            salaryPayouts={store.salaryPayouts}
+            getBalanceForEmployee={getBalanceForEmployee}
+            defaultDate={effectiveSelectedDate}
+            onClose={() => {
+              setTakeSalaryOpen(false);
+              setTakeSalaryEmp(null);
+            }}
+            onSubmit={addSalaryPayout}
+          />
+        )}
 
-      <EmployeeStatementModal
-        isOpen={Boolean(statementTarget)}
-        onClose={() => setStatementTarget(null)}
-        employee={statementTarget?.employee}
-        editor={statementTarget?.editor}
-        staffProfile={statementTarget?.staffProfile}
-        dailyEarningsMap={statementEmpId ? store.dailyEarnings[statementEmpId] || {} : {}}
-        dailyIncentivesMap={statementEmpId ? store.dailyIncentives[statementEmpId] || {} : {}}
-        dailyVideosMap={statementEditorId ? store.dailyVideos?.[statementEditorId] || {} : {}}
-        dailyAttendanceMap={
-          statementStaffId !== null ? store.dailyAttendance[String(statementStaffId)] || {} : {}
-        }
-        payouts={
-          statementEmpId
-            ? store.salaryPayouts.filter((p) => p.employeeId === statementEmpId)
-            : []
-        }
-        onOpenStaffProfile={openStaffProfileById}
-      />
+        {statementTarget && (
+          <EmployeeStatementModal
+            isOpen={true}
+            onClose={() => setStatementTarget(null)}
+            employee={statementTarget.employee}
+            editor={statementTarget.editor}
+            staffProfile={statementTarget.staffProfile}
+            dailyEarningsMap={statementEmpId ? store.dailyEarnings[statementEmpId] || {} : {}}
+            dailyIncentivesMap={statementEmpId ? store.dailyIncentives[statementEmpId] || {} : {}}
+            dailyVideosMap={statementEditorId ? store.dailyVideos?.[statementEditorId] || {} : {}}
+            dailyAttendanceMap={
+              statementStaffId !== null ? store.dailyAttendance[String(statementStaffId)] || {} : {}
+            }
+            payouts={
+              statementEmpId
+                ? store.salaryPayouts.filter((p) => p.employeeId === statementEmpId)
+                : []
+            }
+            onOpenStaffProfile={openStaffProfileById}
+          />
+        )}
+      </Suspense>
     </AppShell>
   );
 }

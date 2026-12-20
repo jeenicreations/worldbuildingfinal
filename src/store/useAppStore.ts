@@ -23,6 +23,7 @@ import {
 } from '../types';
 import {
   fetchStoreFromBackend,
+  isExpressBackendExpected,
   pushStoreToBackend,
 } from '../utils/backendApi';
 import {
@@ -268,7 +269,7 @@ function getDomainFingerprint(s: AppDataStore): string {
 export function useAppStore(isUnlocked = true) {
   const [store, setStore] = useState<AppDataStore>(() => loadInitialStore());
   const [syncStatus, setSyncStatus] = useState<SyncStatus>(() =>
-    isValidCloudSyncUrl(loadInitialStore().settings.googleSheetsUrl) ? 'idle' : 'not-configured'
+    isValidCloudSyncUrl(store.settings.googleSheetsUrl) ? 'idle' : 'not-configured'
   );
   const [syncMessage, setSyncMessage] = useState<string>('');
   const [cloudHydrated, setCloudHydrated] = useState<boolean>(false);
@@ -284,6 +285,7 @@ export function useAppStore(isUnlocked = true) {
   const firebaseReadyRef = useRef(false);
   const skipNextFirebasePushRef = useRef(false);
   const dbReadyRef = useRef(false);
+  const backendAvailableRef = useRef(false);
   const skipNextDbPushRef = useRef(false);
   const sheetsReadyRef = useRef(false);
   const skipNextSheetsPushRef = useRef(false);
@@ -293,19 +295,65 @@ export function useAppStore(isUnlocked = true) {
     storeRef.current = store;
   }, [store]);
 
-  // Instantaneous localStorage persistence on every state change
+  // Debounced localStorage persistence (350ms) + immediate flush on tab hide/unload for 60fps typing
+  const persistTimerRef = useRef<number | null>(null);
   useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
-    } catch (err) {
-      console.error('Failed to persist to localStorage:', err);
+    if (persistTimerRef.current) {
+      window.clearTimeout(persistTimerRef.current);
     }
+    persistTimerRef.current = window.setTimeout(() => {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
+      } catch (err) {
+        console.error('Failed to persist to localStorage:', err);
+      }
+      persistTimerRef.current = null;
+    }, 350);
+
+    return () => {
+      if (persistTimerRef.current) {
+        window.clearTimeout(persistTimerRef.current);
+      }
+    };
   }, [store]);
 
-  // Initial Express Backend DB hydration (Firebase Firestore primary + optional MongoDB fallback)
+  useEffect(() => {
+    const flushNow = () => {
+      if (persistTimerRef.current) {
+        window.clearTimeout(persistTimerRef.current);
+        persistTimerRef.current = null;
+      }
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(storeRef.current));
+      } catch {
+        // ignore quota errors
+      }
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') flushNow();
+    };
+    window.addEventListener('pagehide', flushNow);
+    window.addEventListener('beforeunload', flushNow);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      flushNow();
+      window.removeEventListener('pagehide', flushNow);
+      window.removeEventListener('beforeunload', flushNow);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, []);
+
+  // Initial Express Backend DB hydration (skipped on static Vercel when no API server is configured)
   useEffect(() => {
     let cancelled = false;
     (async () => {
+      if (!isExpressBackendExpected()) {
+        setDbSyncStatus('synced');
+        setDbSyncMessage('Cloud Direct Mode (Firebase + Sheets)');
+        dbReadyRef.current = true;
+        return;
+      }
+
       const res = await fetchStoreFromBackend();
       if (cancelled) return;
 
@@ -313,6 +361,7 @@ export function useAppStore(isUnlocked = true) {
         res.backend === 'mongodb' ? 'MongoDB Backend' : 'Firebase Backend';
 
       if (res.ok && res.store) {
+        backendAvailableRef.current = true;
         const remoteHasData = storeHasDomainData(res.store);
         const localHasData = storeHasDomainData(store);
 
@@ -362,9 +411,9 @@ export function useAppStore(isUnlocked = true) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // 500ms debounced Express Firebase/MongoDB auto-sync on any state change after initial hydration
+  // 1200ms debounced Express Firebase/MongoDB auto-sync (only when Express backend responded OK)
   useEffect(() => {
-    if (!dbReadyRef.current) return;
+    if (!dbReadyRef.current || !backendAvailableRef.current) return;
     if (skipNextDbPushRef.current) {
       skipNextDbPushRef.current = false;
       return;
@@ -377,7 +426,7 @@ export function useAppStore(isUnlocked = true) {
 
     setDbSyncStatus('syncing');
     dbTimerRef.current = window.setTimeout(async () => {
-      const res = await pushStoreToBackend(store);
+      const res = await pushStoreToBackend(storeRef.current);
       if (res.ok) {
         setDbSyncStatus('synced');
         setDbSyncMessage(
@@ -392,10 +441,11 @@ export function useAppStore(isUnlocked = true) {
             'Backend Firebase needs Firestore Rules or FIREBASE_SERVICE_ACCOUNT_JSON'
         );
       } else {
+        backendAvailableRef.current = false;
         setDbSyncStatus('offline');
         setDbSyncMessage(res.error || 'Could not reach Express Firebase backend');
       }
-    }, 500);
+    }, 1200);
 
     return () => {
       if (dbTimerRef.current) {
@@ -727,7 +777,7 @@ export function useAppStore(isUnlocked = true) {
       }
     };
 
-    const intervalId = window.setInterval(pollCloud, 3000);
+    const intervalId = window.setInterval(pollCloud, 10_000);
     const handleFocus = () => {
       void pollCloud();
     };
@@ -741,7 +791,7 @@ export function useAppStore(isUnlocked = true) {
     };
   }, [isUnlocked, store.settings.googleSheetsUrl]);
 
-  // Fast 250ms coalesced Google Sheets push on local edits
+  // Fast 800ms coalesced Google Sheets push on local edits
   useEffect(() => {
     if (!isUnlocked || !sheetsReadyRef.current) return;
     if (skipNextSheetsPushRef.current) {
@@ -780,7 +830,7 @@ export function useAppStore(isUnlocked = true) {
         setSyncStatus('error');
         setSyncMessage(result.message);
       }
-    }, 250);
+    }, 800);
 
     return () => {
       if (syncTimerRef.current) {
