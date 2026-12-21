@@ -549,8 +549,8 @@ export const AppShell: React.FC<AppShellProps> = ({
         </div>
       )}
 
-      {/* Main Content Area (Generous bottom padding for fixed Obsidian Dock) */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 pt-5 pb-28 space-y-5">
+      {/* Main Content Area (Generous bottom padding for fixed Obsidian Dock + raised UPI button) */}
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 pt-5 pb-32 space-y-5">
         {firebaseStatus === 'error' && activeSection !== 'sheets-settings' && (
           <div className="glass-accent-magenta rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="min-w-0">

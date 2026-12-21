@@ -217,7 +217,7 @@ export const StaffWorkingDataView: React.FC<StaffWorkingDataViewProps> = ({
 
   if (editorsSubTab === 'google-data') {
     return (
-      <div className="space-y-4">
+      <div className="space-y-4 pb-28">
         <div className="flex flex-wrap items-center justify-between gap-2 bg-white rounded-2xl border border-gray-200 px-4 py-3">
           <button
             type="button"
@@ -245,7 +245,7 @@ export const StaffWorkingDataView: React.FC<StaffWorkingDataViewProps> = ({
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 pb-28">
       {/* Header */}
       <div className="rounded-3xl bg-white border border-gray-200 p-5 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="flex items-start gap-3">

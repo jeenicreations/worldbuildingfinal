@@ -1,4 +1,4 @@
-const CACHE_NAME = 'wb-payments-pwa-v9';
+const CACHE_NAME = 'wb-payments-pwa-v10';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();

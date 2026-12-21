@@ -13,6 +13,7 @@ interface EmployeeBadgeProps {
   onOpenStaffProfile?: (staffId: number) => void;
   size?: 'sm' | 'md';
   extraTag?: React.ReactNode;
+  wrapName?: boolean;
 }
 
 export const EmployeeBadge: React.FC<EmployeeBadgeProps> = ({
@@ -25,6 +26,7 @@ export const EmployeeBadge: React.FC<EmployeeBadgeProps> = ({
   onOpenStaffProfile,
   size = 'md',
   extraTag,
+  wrapName = false,
 }) => {
   const effectiveId = staffProfile?.id ?? staffId ?? null;
   const facePhoto = staffProfile?.facePhoto || '';
@@ -40,7 +42,7 @@ export const EmployeeBadge: React.FC<EmployeeBadgeProps> = ({
   };
 
   return (
-    <div className="flex items-center gap-3 min-w-0">
+    <div className={`flex ${wrapName ? 'items-start sm:items-center flex-1' : 'items-center'} gap-3 min-w-0`}>
       {facePhoto ? (
         <button
           type="button"
@@ -79,14 +81,14 @@ export const EmployeeBadge: React.FC<EmployeeBadgeProps> = ({
         </button>
       )}
 
-      <div className="min-w-0 flex flex-col gap-1">
+      <div className={`${wrapName ? 'flex-1 min-w-0' : 'min-w-0'} flex flex-col gap-1`}>
         <div className="flex flex-wrap items-center gap-1.5">
           {effectiveId !== null && (
             <button
               type="button"
               onClick={handleProfileClick}
               disabled={!onOpenStaffProfile}
-              className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold tracking-wide bg-slate-100 border border-slate-300 text-[#0f172a] font-display ${
+              className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold tracking-wide bg-slate-100 border border-slate-300 text-[#0f172a] font-display shrink-0 ${
                 onOpenStaffProfile ? 'hover:bg-slate-200 cursor-pointer' : ''
               }`}
               title={`View Staff ID #${effectiveId} Profile`}
@@ -95,7 +97,11 @@ export const EmployeeBadge: React.FC<EmployeeBadgeProps> = ({
             </button>
           )}
           <span
-            className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs sm:text-sm font-semibold truncate max-w-[240px] sm:max-w-[300px] border"
+            className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs sm:text-sm font-semibold border ${
+              wrapName
+                ? 'max-w-full whitespace-normal break-words leading-snug'
+                : 'truncate max-w-[240px] sm:max-w-[300px]'
+            }`}
             style={{
               backgroundColor: hexToSoftBg(badgeHex, 0.18),
               borderColor: badgeHex,
@@ -109,7 +115,9 @@ export const EmployeeBadge: React.FC<EmployeeBadgeProps> = ({
                 backgroundColor: badgeHex,
               }}
             />
-            <span className="truncate">{displayName}</span>
+            <span className={wrapName ? 'whitespace-normal break-words leading-snug' : 'truncate'}>
+              {displayName}
+            </span>
           </span>
           {extraTag}
         </div>

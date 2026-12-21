@@ -968,14 +968,21 @@ export const EmployeePortalView: React.FC<EmployeePortalViewProps> = ({
                     : 'bg-rose-50 border-rose-300 text-rose-900'
               }`}
             >
-              <div className="flex items-center gap-2">
-                <MapPin className="h-4 w-4 shrink-0" />
-                <span>
-                  {liveGpsStatus.checking
-                    ? 'Checking live GPS distance from office...'
-                    : liveGpsStatus.message ||
-                      `Office GPS Geofence Active (${settings.officeRadiusMeters || 100}m allowed)`}
-                </span>
+              <div className="flex items-start gap-2">
+                <MapPin className="h-4 w-4 shrink-0 mt-0.5" />
+                <div>
+                  <span>
+                    {liveGpsStatus.checking
+                      ? 'Checking live GPS distance from office...'
+                      : liveGpsStatus.message ||
+                        `Office GPS Geofence Active (${settings.officeRadiusMeters || 100}m allowed)`}
+                  </span>
+                  {!liveGpsStatus.checking && !liveGpsStatus.allowed && (
+                    <div className="text-[11px] font-medium text-rose-800 mt-1">
+                      If blocked: tap the Lock / Site Settings icon beside your browser address bar &rarr; Permissions &rarr; Allow Location &amp; Camera, then tap &ldquo;Refresh GPS ↻&rdquo;.
+                    </div>
+                  )}
+                </div>
               </div>
               <button
                 type="button"

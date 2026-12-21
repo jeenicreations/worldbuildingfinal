@@ -38,6 +38,7 @@ interface GoogleSheetsSettingsViewProps {
   onPullFromDb: () => Promise<{ ok: boolean; message: string }>;
   onExportJson: () => string;
   onImportJson: (jsonText: string) => { ok: boolean; error?: string };
+  onReindexStaffIds?: () => Promise<{ ok: boolean; message: string }>;
 }
 
 export const GoogleSheetsSettingsView: React.FC<GoogleSheetsSettingsViewProps> = ({
@@ -57,6 +58,7 @@ export const GoogleSheetsSettingsView: React.FC<GoogleSheetsSettingsViewProps> =
   onPullFromDb,
   onExportJson,
   onImportJson,
+  onReindexStaffIds,
 }) => {
   const [urlInput, setUrlInput] = useState(() =>
     isValidCloudSyncUrl(settings.googleSheetsUrl) ? settings.googleSheetsUrl : ''
@@ -101,7 +103,21 @@ export const GoogleSheetsSettingsView: React.FC<GoogleSheetsSettingsViewProps> =
 
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
   const [copied, setCopied] = useState(false);
+  const [reindexingIds, setReindexingIds] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const handleReindexIdsClick = async () => {
+    if (!onReindexStaffIds) return;
+    setReindexingIds(true);
+    try {
+      const res = await onReindexStaffIds();
+      setFeedback({ ok: res.ok, text: res.message });
+      if (res.ok) playSuccessChime();
+      else playAlertTone();
+    } finally {
+      setReindexingIds(false);
+    }
+  };
 
   const handleSaveAndTest = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -837,6 +853,31 @@ export const GoogleSheetsSettingsView: React.FC<GoogleSheetsSettingsViewProps> =
           </button>
         </div>
       </form>
+
+      {/* Owner Utility: Auto-Fix & Re-Index Duplicate Staff IDs (1, 2, 3...) */}
+      {onReindexStaffIds && (
+        <div className="glass-card rounded-2xl p-6 space-y-3 border border-emerald-200 bg-emerald-50/35">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h3 className="font-display font-bold text-[#0F172A] text-base">
+                Staff ID Integrity &amp; Deduplication (1, 2, 3...)
+              </h3>
+              <p className="text-xs text-slate-600 mt-0.5">
+                Preserves CEO as ID #1 and Manager as ID #2, eliminates any duplicate Staff IDs sequentially (3, 4, 5, 6...), re-links all earnings, incentives, videos &amp; attendance records, and syncs to Google Sheets.
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={reindexingIds}
+              onClick={() => void handleReindexIdsClick()}
+              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold bg-[#16A34A] text-white hover:bg-[#15803D] shadow-xs cursor-pointer shrink-0 disabled:opacity-50"
+            >
+              <RefreshCw className={`h-4 w-4 ${reindexingIds ? 'animate-spin' : ''}`} />
+              {reindexingIds ? 'Re-Indexing...' : 'Re-Index IDs (1, 2, 3...)'}
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Local JSON Export / Import */}
       <div className="glass-card rounded-2xl p-6 space-y-3">

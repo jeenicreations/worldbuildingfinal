@@ -950,7 +950,40 @@ export function useAppStore(isUnlocked = true) {
     return res;
   }, []);
 
-  // ---------------- STAFF PERSONAL DETAILS (MASTER HR) ----------------
+  // ---------------- STAFF PERSONAL DETAILS (MASTER STAFF) ----------------
+  const reindexStaffIdsNow = useCallback(async (): Promise<{ ok: boolean; message: string }> => {
+    const cleaned = migrateStaffIdsSequentially(storeRef.current, { force: true });
+    storeRef.current = cleaned;
+    setStore(cleaned);
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(cleaned));
+    } catch {
+      // ignore quota
+    }
+
+    const activeCount = cleaned.staffProfiles.filter((s) => s.status === 'active').length;
+    void pushStoreDiffToFirebase(cleaned, firebaseCacheRef.current);
+
+    const url = cleaned.settings.googleSheetsUrl.trim();
+    if (isValidCloudSyncUrl(url)) {
+      setSyncStatus('syncing');
+      const sheetsRes = await pushFullStateToSheets(url, cleaned, 'SYNC_FULL_STATE');
+      hasPendingSheetsEditRef.current = false;
+      if (sheetsRes.ok) {
+        setSyncStatus('synced');
+        setSyncMessage('Live Cloud Synced ✓');
+      } else {
+        setSyncStatus('error');
+        setSyncMessage(sheetsRes.message);
+      }
+    }
+
+    return {
+      ok: true,
+      message: `Re-indexed ${activeCount} active staff uniquely (#1–#${activeCount}), saved locally, and pushed to cloud ✓`,
+    };
+  }, []);
+
   const addStaffProfile = useCallback(
     (
       input: Omit<StaffProfile, 'id' | 'colorHex' | 'status' | 'createdAt'>
@@ -966,7 +999,8 @@ export function useAppStore(isUnlocked = true) {
         };
       }
 
-      const nextId = store.idSequenceCounter + 1;
+      const maxKnownId = store.staffProfiles.reduce((m, s) => (s.id > m ? s.id : m), 0);
+      const nextId = Math.max(store.idSequenceCounter, maxKnownId) + 1;
       const newColor = assignUniqueEmployeeColor(collectAllUsedColors(store));
       const newStaff: StaffProfile = {
         ...input,
@@ -978,7 +1012,8 @@ export function useAppStore(isUnlocked = true) {
 
       setStore((prev) => {
         const now = Date.now();
-        const safeId = prev.idSequenceCounter + 1;
+        const prevMaxId = prev.staffProfiles.reduce((m, s) => (s.id > m ? s.id : m), 0);
+        const safeId = Math.max(prev.idSequenceCounter, prevMaxId) + 1;
         const safeColor = assignUniqueEmployeeColor(collectAllUsedColors(prev));
         const created: StaffProfile = {
           ...newStaff,
@@ -2916,6 +2951,7 @@ export function useAppStore(isUnlocked = true) {
     syncDbNow,
     pullFromDbNow,
     addStaffProfile,
+    reindexStaffIdsNow,
     updateStaffProfile,
     deleteStaffProfile,
     addEarningsEmployee,

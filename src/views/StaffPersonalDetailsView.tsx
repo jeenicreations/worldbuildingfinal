@@ -371,7 +371,7 @@ export const StaffPersonalDetailsView: React.FC<StaffPersonalDetailsViewProps> =
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-5 pb-28">
       {/* Header Bar */}
       <div className="rounded-3xl bg-white border border-gray-200 p-5 shadow-xs flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>

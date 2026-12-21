@@ -142,6 +142,14 @@ export const LiveCameraModal: React.FC<LiveCameraModalProps> = ({
       setStreamReady(false);
       setIsStarting(true);
 
+      if (typeof window !== 'undefined' && window.isSecureContext === false) {
+        setIsStarting(false);
+        setCameraError(
+          'Live camera requires a secure HTTPS page. Open the live Vercel HTTPS URL directly in Chrome or Safari.'
+        );
+        return;
+      }
+
       if (
         typeof navigator === 'undefined' ||
         !navigator.mediaDevices ||
@@ -149,12 +157,31 @@ export const LiveCameraModal: React.FC<LiveCameraModalProps> = ({
       ) {
         setIsStarting(false);
         setCameraError(
-          'Live camera API (getUserMedia) is unavailable. Open this app over HTTPS (Vercel) or localhost in Chrome/Safari.'
+          'Live camera API (getUserMedia) is unavailable. Open this app directly over HTTPS in Chrome or Safari.'
         );
         return;
       }
 
       try {
+        // Optional permission pre-check for instant guidance
+        if (navigator.permissions && typeof navigator.permissions.query === 'function') {
+          try {
+            const perm = await navigator.permissions.query({
+              name: 'camera' as PermissionName,
+            });
+            if (perm.state === 'denied') {
+              throw new DOMException(
+                'Camera permission is currently blocked in browser site settings.',
+                'NotAllowedError'
+              );
+            }
+          } catch (permErr) {
+            if (permErr instanceof DOMException && permErr.name === 'NotAllowedError') {
+              throw permErr;
+            }
+          }
+        }
+
         let stream: MediaStream;
         try {
           stream = await navigator.mediaDevices.getUserMedia({
@@ -180,9 +207,11 @@ export const LiveCameraModal: React.FC<LiveCameraModalProps> = ({
         const msg =
           err instanceof Error
             ? err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError'
-              ? 'Camera permission was denied. Enable Camera access in your browser site settings, then tap "Retry Camera".'
+              ? 'Camera permission is blocked. Tap the Lock / Site Settings icon in your Chrome or Safari address bar -> Permissions -> Allow Camera, then tap "Retry Camera".'
               : err.name === 'NotFoundError' || err.name === 'DevicesNotFoundError'
-              ? 'No camera hardware was detected on this device.'
+              ? 'No camera hardware was detected on this device. Connect a camera or switch to a phone.'
+              : err.name === 'NotReadableError' || err.name === 'TrackStartError'
+              ? 'Camera is in use by another app or tab. Close other camera apps and tap "Retry Camera".'
               : err.message
             : 'Unable to start live camera.';
         setCameraError(msg);
@@ -496,17 +525,36 @@ export const LiveCameraModal: React.FC<LiveCameraModalProps> = ({
             className="h-full w-full object-cover"
           />
         ) : cameraError ? (
-          <div className="p-6 text-center text-white space-y-3 max-w-md bg-slate-900/90 rounded-2xl border border-slate-700 m-4">
+          <div className="p-6 text-center text-white space-y-3 max-w-md bg-slate-900/95 rounded-2xl border border-slate-700 m-4 shadow-2xl">
             <AlertTriangle className="h-10 w-10 text-amber-300 mx-auto" />
-            <p className="text-sm text-slate-200 leading-relaxed">{cameraError}</p>
-            <button
-              type="button"
-              onClick={() => void startCamera(activeFacingMode)}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-sky-600 text-white hover:bg-sky-700 cursor-pointer"
-            >
-              <RefreshCw className="h-3.5 w-3.5" />
-              Retry Camera
-            </button>
+            <p className="text-sm font-semibold text-white leading-relaxed">{cameraError}</p>
+            <div className="text-[11px] text-slate-300 text-left bg-white/10 rounded-xl p-3 space-y-1">
+              <div><strong>Android Chrome:</strong> Tap Lock / Tune icon in top bar &rarr; Permissions &rarr; Allow Camera &amp; Location</div>
+              <div><strong>iPhone Safari:</strong> Tap aA / Site Settings &rarr; Website Settings &rarr; Camera &amp; Location &rarr; Allow</div>
+            </div>
+            <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => void startCamera(activeFacingMode)}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-sky-600 text-white hover:bg-sky-700 cursor-pointer"
+              >
+                <RefreshCw className="h-3.5 w-3.5" />
+                Retry Camera
+              </button>
+              {requireGps && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    void checkGpsLocation();
+                    void startCamera(activeFacingMode);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700 cursor-pointer"
+                >
+                  <MapPin className="h-3.5 w-3.5" />
+                  Retry Camera &amp; GPS
+                </button>
+              )}
+            </div>
           </div>
         ) : (
           <>

@@ -36,6 +36,15 @@ export function getCurrentPositionPromise(
   timeoutMs = 12000
 ): Promise<CoordinatesResult> {
   return new Promise((resolve, reject) => {
+    if (typeof window !== 'undefined' && window.isSecureContext === false) {
+      reject(
+        new Error(
+          'GPS requires a secure HTTPS link. Open the live Vercel HTTPS URL directly in Chrome or Safari.'
+        )
+      );
+      return;
+    }
+
     if (typeof navigator === 'undefined' || !navigator.geolocation) {
       reject(
         new Error(
@@ -57,13 +66,17 @@ export function getCurrentPositionPromise(
         if (err.code === err.PERMISSION_DENIED) {
           reject(
             new Error(
-              'Location permission was denied. Please enable GPS Location access for this site in Chrome/Safari settings.'
+              'Location permission is blocked. Tap the Lock / Site Settings icon in your address bar -> Permissions -> Allow Location -> then tap Retry GPS.'
             )
           );
         } else if (err.code === err.POSITION_UNAVAILABLE) {
-          reject(new Error('GPS signal unavailable. Please move near a window or turn on Location.'));
+          reject(
+            new Error(
+              'GPS signal unavailable or device Location is OFF. Turn on phone Location Services, move near a window, and tap Retry GPS.'
+            )
+          );
         } else {
-          reject(new Error('GPS location timed out. Please retry in an open area.'));
+          reject(new Error('GPS lock timed out. Move near a window or open area and tap Retry GPS.'));
         }
       },
       {

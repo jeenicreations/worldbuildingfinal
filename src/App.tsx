@@ -220,6 +220,7 @@ export default function App() {
     syncDbNow,
     pullFromDbNow,
     addStaffProfile,
+    reindexStaffIdsNow,
     updateStaffProfile,
     deleteStaffProfile,
     addEarningsEmployee,
@@ -1515,6 +1516,7 @@ export default function App() {
           onPullFromDb={pullFromDbNow}
           onExportJson={exportJsonBackup}
           onImportJson={importJsonBackup}
+          onReindexStaffIds={reindexStaffIdsNow}
         />
       )}
       </Suspense>

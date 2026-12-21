@@ -232,7 +232,7 @@ export const DailyEarningsView: React.FC<DailyEarningsViewProps> = ({
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-5 pb-28">
       {/* Top Summary Cards */}
       <div
         className={`grid grid-cols-1 ${

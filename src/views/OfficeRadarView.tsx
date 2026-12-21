@@ -119,7 +119,7 @@ export const OfficeRadarView: React.FC<OfficeRadarViewProps> = ({
   }, [rows]);
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-5 pb-28">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
@@ -283,9 +283,9 @@ export const OfficeRadarView: React.FC<OfficeRadarViewProps> = ({
                   key={staff.id}
                   className="p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3 hover:bg-slate-50/70"
                 >
-                  <div className="flex items-center gap-3 min-w-0">
+                  <div className="flex items-start sm:items-center gap-3 flex-1 min-w-0">
                     <span
-                      className={`h-3.5 w-3.5 rounded-full shrink-0 ${dotClass}`}
+                      className={`h-3.5 w-3.5 rounded-full shrink-0 mt-1 sm:mt-0 ${dotClass}`}
                       title={statusLabel}
                     />
                     <EmployeeBadge
@@ -294,6 +294,7 @@ export const OfficeRadarView: React.FC<OfficeRadarViewProps> = ({
                       staffId={staff.id}
                       staffProfile={staff}
                       colorHex={staff.colorHex}
+                      wrapName
                       extraTag={
                         <span className="text-[11px] font-semibold text-slate-600">
                           {staff.jobRole || 'Staff'}
