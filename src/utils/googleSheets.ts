@@ -201,6 +201,32 @@ export function buildFullCloudSyncPayload(store: AppDataStore, actionName = 'SYN
     }
   }
 
+  // Append Owner Live Location (GPS) Attendance rows so Attendance sheet includes Owner records
+  for (const [isoDate, oRec] of Object.entries(store.ownerAttendance || {}).sort(([a], [b]) =>
+    a.localeCompare(b)
+  )) {
+    const monthKey = isoDate.slice(0, 7);
+    const monthMeta = MONTHS_2026.find((m) => m.key === monthKey);
+    const gpsInfo = oRec.checkOutGps || oRec.checkInGps;
+    const coordsText = gpsInfo
+      ? `GPS: ${gpsInfo.lat.toFixed(5)}, ${gpsInfo.lng.toFixed(5)} (${gpsInfo.distanceMeters}m${gpsInfo.branchLabel ? ` • ${gpsInfo.branchLabel}` : ''})`
+      : 'Owner GPS';
+    attendance2026.push([
+      'OWNER',
+      'OWNER (WORLDBUILDING)',
+      store.ownerProfile?.phone || '-',
+      monthMeta ? monthMeta.sheetTabName : monthKey,
+      isoDate,
+      formatReadableDate(isoDate),
+      'Live Location Recorded ✓',
+      oRec.checkInTime || '-',
+      oRec.checkOutTime || '-',
+      oRec.totalDuration || '-',
+      coordsText,
+      nowIst,
+    ]);
+  }
+
   // 3b. Editors Videos 2026
   const editorsVideos2026: Array<Array<string | number>> = [];
   for (const ed of store.editorsRoster || []) {
@@ -397,6 +423,8 @@ export function buildFullCloudSyncPayload(store: AppDataStore, actionName = 'SYN
     salaryPayouts: store.salaryPayouts,
     oldEmployees: store.oldEmployees,
     recentlyDeleted: store.recentlyDeleted,
+    ownerProfile: store.ownerProfile || { photo: '', phone: '', updatedAt: 0 },
+    ownerAttendance: store.ownerAttendance || {},
     submittedLeads: store.submittedLeads || [],
     staffMessages: store.staffMessages || [],
     tombstones: store.tombstones || {},

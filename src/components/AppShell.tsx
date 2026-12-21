@@ -22,6 +22,7 @@ import {
   MessageSquare,
   Radio,
   RefreshCw,
+  ShieldCheck,
   Trash2,
   Users,
   Video,
@@ -138,6 +139,13 @@ const NAV_ITEMS: NavItemConfig[] = [
     subtitle: 'Sequential IDs, Caste, Aadhaar, Copy Link',
     glassClass: 'glass-violet',
     icon: IdCard,
+  },
+  {
+    id: 'owner-details',
+    label: 'Owner Details',
+    subtitle: 'Owner Photo, Phone & Live GPS Attendance',
+    glassClass: 'glass-amber',
+    icon: ShieldCheck,
   },
   {
     id: 'salary-payouts',

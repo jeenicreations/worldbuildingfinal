@@ -14,6 +14,7 @@ import {
   LogOut,
   MapPin,
   ShieldAlert,
+  ShieldCheck,
   Video,
   X,
 } from 'lucide-react';
@@ -103,6 +104,9 @@ const OldEmployeesView = lazy(() =>
 );
 const OwnStaffAttendanceView = lazy(() =>
   import('./views/OwnStaffAttendanceView').then((m) => ({ default: m.OwnStaffAttendanceView }))
+);
+const OwnerDetailsView = lazy(() =>
+  import('./views/OwnerDetailsView').then((m) => ({ default: m.OwnerDetailsView }))
 );
 const OwnerLeadsVaultView = lazy(() =>
   import('./views/OwnerLeadsVaultView').then((m) => ({ default: m.OwnerLeadsVaultView }))
@@ -241,6 +245,8 @@ export default function App() {
     toggleStaffBreakStatus,
     deleteDailyAttendanceMark,
     deleteAttendanceRosterEntry,
+    updateOwnerProfile,
+    recordOwnerGpsAttendance,
     addEditorProfile,
     linkEditorToStaff,
     setDailyVideoCount,
@@ -949,7 +955,24 @@ export default function App() {
           </div>
 
           {/* Money Matters & Payments Horizontal Strip */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+            <button
+              type="button"
+              onClick={() => navigateToSection('owner-details')}
+              className="rounded-2xl bg-white border-2 border-[#0D0D0D] p-3.5 text-left hover:bg-neutral-50 transition-all cursor-pointer shadow-xs"
+            >
+              <div className="flex items-center justify-between text-[10px] font-extrabold uppercase tracking-wider text-neutral-600">
+                <span>OWNER DETAILS</span>
+                <ShieldCheck className="h-3.5 w-3.5 text-[#16A34A]" />
+              </div>
+              <div className="font-display text-sm sm:text-base font-extrabold text-[#0D0D0D] truncate mt-1">
+                {store.ownerProfile?.phone || 'Photo & Phone'}
+              </div>
+              <div className="text-[11px] font-semibold text-[#16A34A] mt-0.5 truncate">
+                {store.ownerAttendance?.[todayIst] ? 'Live Location Recorded ✓' : 'Live GPS Attendance'}
+              </div>
+            </button>
+
             <button
               type="button"
               onClick={() => navigateToSection('staff-working-data')}
@@ -1232,9 +1255,12 @@ export default function App() {
           staffById={staffById}
           dailyAttendance={store.dailyAttendance}
           oldEmployees={store.oldEmployees}
+          ownerProfile={store.ownerProfile}
+          ownerAttendance={store.ownerAttendance}
           accessRole={accessRole}
           settings={store.settings}
           yesterdayTopPerformer={yesterdayTopPerformer}
+          onNavigateToOwnerDetails={() => navigateToSection('owner-details')}
           onAddStaffToAttendance={addStaffToAttendance}
           onPopulateAllStaffToAttendance={populateAllStaffToAttendance}
           onCheckInCapture={checkInStaffAttendance}
@@ -1424,6 +1450,18 @@ export default function App() {
             )
           }
           onViewStatementClick={openStatementForStaff}
+        />
+      )}
+
+      {effectiveSection === 'owner-details' && (
+        <OwnerDetailsView
+          ownerProfile={store.ownerProfile || { photo: '', phone: '', updatedAt: 0 }}
+          ownerAttendance={store.ownerAttendance || {}}
+          settings={store.settings}
+          accessRole={accessRole}
+          selectedDate={effectiveSelectedDate}
+          onUpdateOwnerProfile={updateOwnerProfile}
+          onRecordOwnerGpsAttendance={recordOwnerGpsAttendance}
         />
       )}
 

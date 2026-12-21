@@ -84,6 +84,8 @@ const DEFAULT_STORE: AppDataStore = {
   salaryPayouts: [],
   oldEmployees: [],
   recentlyDeleted: [],
+  ownerProfile: { photo: '', phone: '', updatedAt: 0 },
+  ownerAttendance: {},
   submittedLeads: [],
   staffMessages: [],
   tombstones: {},
@@ -149,6 +151,21 @@ function loadInitialStore(): AppDataStore {
       salaryPayouts: Array.isArray(parsed.salaryPayouts) ? parsed.salaryPayouts : [],
       oldEmployees: Array.isArray(parsed.oldEmployees) ? parsed.oldEmployees : [],
       recentlyDeleted: Array.isArray(parsed.recentlyDeleted) ? parsed.recentlyDeleted : [],
+      ownerProfile:
+        parsed.ownerProfile && typeof parsed.ownerProfile === 'object'
+          ? {
+              photo: String(parsed.ownerProfile.photo || ''),
+              phone: String(parsed.ownerProfile.phone || ''),
+              updatedAt:
+                typeof parsed.ownerProfile.updatedAt === 'number'
+                  ? parsed.ownerProfile.updatedAt
+                  : 0,
+            }
+          : { photo: '', phone: '', updatedAt: 0 },
+      ownerAttendance:
+        parsed.ownerAttendance && typeof parsed.ownerAttendance === 'object'
+          ? parsed.ownerAttendance
+          : {},
       submittedLeads: Array.isArray(parsed.submittedLeads) ? parsed.submittedLeads : [],
       staffMessages: Array.isArray(parsed.staffMessages) ? parsed.staffMessages : [],
       tombstones: parsed.tombstones && typeof parsed.tombstones === 'object' ? parsed.tombstones : {},
@@ -254,6 +271,8 @@ function getDomainFingerprint(s: AppDataStore): string {
     salaryPayouts: s.salaryPayouts,
     oldEmployees: s.oldEmployees,
     recentlyDeleted: s.recentlyDeleted,
+    ownerProfile: s.ownerProfile || { photo: '', phone: '', updatedAt: 0 },
+    ownerAttendance: s.ownerAttendance || {},
     submittedLeads: s.submittedLeads || [],
     staffMessages: s.staffMessages || [],
     tombstones: s.tombstones || {},
@@ -680,6 +699,8 @@ export function useAppStore(isUnlocked = true) {
     store.salaryPayouts,
     store.oldEmployees,
     store.recentlyDeleted,
+    store.ownerProfile,
+    store.ownerAttendance,
     store.submittedLeads,
     store.staffMessages,
     store.tombstones,
@@ -852,6 +873,8 @@ export function useAppStore(isUnlocked = true) {
     store.salaryPayouts,
     store.oldEmployees,
     store.recentlyDeleted,
+    store.ownerProfile,
+    store.ownerAttendance,
     store.submittedLeads,
     store.staffMessages,
     store.tombstones,
@@ -2216,6 +2239,64 @@ export function useAppStore(isUnlocked = true) {
     []
   );
 
+  const updateOwnerProfile = useCallback(
+    (updates: { photo?: string; phone?: string }) => {
+      const now = Date.now();
+      setStore((prev) => ({
+        ...prev,
+        ownerProfile: {
+          photo: updates.photo !== undefined ? updates.photo : prev.ownerProfile?.photo || '',
+          phone: updates.phone !== undefined ? updates.phone : prev.ownerProfile?.phone || '',
+          updatedAt: now,
+        },
+      }));
+    },
+    []
+  );
+
+  const recordOwnerGpsAttendance = useCallback(
+    (
+      mode: 'check-in' | 'check-out',
+      isoDate: string,
+      gps: AttendanceGpsPing,
+      capturedAt: Date = new Date()
+    ) => {
+      const timeLabel = formatISTTimeOnly(capturedAt);
+      const isoTimestamp = capturedAt.toISOString();
+      const now = Date.now();
+
+      setStore((prev) => {
+        const existing = prev.ownerAttendance?.[isoDate];
+        const nextCheckInTs = mode === 'check-in' ? isoTimestamp : existing?.checkInTimestamp;
+        const nextCheckOutTs = mode === 'check-out' ? isoTimestamp : existing?.checkOutTimestamp;
+        const dur = computeWorkingDuration(nextCheckInTs, nextCheckOutTs);
+
+        const updatedRecord = {
+          date: isoDate,
+          status: 'Live Location Recorded ✓' as const,
+          checkInTime: mode === 'check-in' ? timeLabel : existing?.checkInTime,
+          checkInTimestamp: nextCheckInTs,
+          checkInGps: mode === 'check-in' ? gps : existing?.checkInGps,
+          checkOutTime: mode === 'check-out' ? timeLabel : existing?.checkOutTime,
+          checkOutTimestamp: nextCheckOutTs,
+          checkOutGps: mode === 'check-out' ? gps : existing?.checkOutGps,
+          totalDuration:
+            nextCheckInTs && nextCheckOutTs ? dur.label : existing?.totalDuration || '—',
+          updatedAt: now,
+        };
+
+        return {
+          ...prev,
+          ownerAttendance: {
+            ...(prev.ownerAttendance || {}),
+            [isoDate]: updatedRecord,
+          },
+        };
+      });
+    },
+    []
+  );
+
   const toggleStaffBreakStatus = useCallback((staffId: number, onBreak: boolean) => {
     const key = String(staffId);
     const now = Date.now();
@@ -2881,6 +2962,21 @@ export function useAppStore(isUnlocked = true) {
         salaryPayouts: Array.isArray(parsed.salaryPayouts) ? parsed.salaryPayouts : [],
         oldEmployees: Array.isArray(parsed.oldEmployees) ? parsed.oldEmployees : [],
         recentlyDeleted: Array.isArray(parsed.recentlyDeleted) ? parsed.recentlyDeleted : [],
+        ownerProfile:
+          parsed.ownerProfile && typeof parsed.ownerProfile === 'object'
+            ? {
+                photo: String(parsed.ownerProfile.photo || ''),
+                phone: String(parsed.ownerProfile.phone || ''),
+                updatedAt:
+                  typeof parsed.ownerProfile.updatedAt === 'number'
+                    ? parsed.ownerProfile.updatedAt
+                    : 0,
+              }
+            : { photo: '', phone: '', updatedAt: 0 },
+        ownerAttendance:
+          parsed.ownerAttendance && typeof parsed.ownerAttendance === 'object'
+            ? parsed.ownerAttendance
+            : {},
         submittedLeads: Array.isArray(parsed.submittedLeads) ? parsed.submittedLeads : [],
         staffMessages: Array.isArray(parsed.staffMessages) ? parsed.staffMessages : [],
         tombstones: parsed.tombstones || {},
@@ -2972,6 +3068,8 @@ export function useAppStore(isUnlocked = true) {
     toggleStaffBreakStatus,
     deleteDailyAttendanceMark,
     deleteAttendanceRosterEntry,
+    updateOwnerProfile,
+    recordOwnerGpsAttendance,
     addEditorProfile,
     linkEditorToStaff,
     setDailyVideoCount,

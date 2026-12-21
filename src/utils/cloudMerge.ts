@@ -3,6 +3,8 @@ import type {
   AttendanceRecord,
   AttendanceStatus,
   EditorDailyVideoDetail,
+  OwnerLiveAttendanceRecord,
+  OwnerProfile,
   RecentlyDeletedItem,
   StaffLiveRadarStatus,
 } from '../types';
@@ -248,7 +250,7 @@ export function mergeStoresByUpdatedAt(
   const remote: Partial<AppDataStore> =
     rawRemote.staffProfiles &&
     rawRemote.staffProfiles.length > 0 &&
-    !rawRemote.tombstones?.__id_renumber_ceo1_mgr2_v1
+    !rawRemote.tombstones?.__id_renumber_ceo1_mgr2_v2
       ? migrateStaffIdsSequentially({
           ...local,
           ...rawRemote,
@@ -404,6 +406,32 @@ export function mergeStoresByUpdatedAt(
     tombstones
   ).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 
+  const localOwnerTs = local.ownerProfile?.updatedAt || 0;
+  const remoteOwnerTs = remote.ownerProfile?.updatedAt || 0;
+  const ownerProfile: OwnerProfile =
+    remote.ownerProfile &&
+    (remoteOwnerTs > localOwnerTs ||
+      (!local.ownerProfile?.photo &&
+        !local.ownerProfile?.phone &&
+        Boolean(remote.ownerProfile.photo || remote.ownerProfile.phone)))
+      ? {
+          photo: remote.ownerProfile.photo ?? local.ownerProfile?.photo ?? '',
+          phone: remote.ownerProfile.phone ?? local.ownerProfile?.phone ?? '',
+          updatedAt: Math.max(localOwnerTs, remoteOwnerTs),
+        }
+      : local.ownerProfile || { photo: '', phone: '', updatedAt: 0 };
+
+  const ownerAttendance: Record<string, OwnerLiveAttendanceRecord> = {
+    ...(local.ownerAttendance || {}),
+  };
+  for (const [dt, rRec] of Object.entries(remote.ownerAttendance || {})) {
+    if (!rRec || typeof rRec !== 'object') continue;
+    const lRec = ownerAttendance[dt];
+    if (!lRec || (rRec.updatedAt || 0) > (lRec.updatedAt || 0)) {
+      ownerAttendance[dt] = rRec;
+    }
+  }
+
   const maxStaffId = staffProfiles.reduce((max, s) => (s.id > max ? s.id : max), 0);
 
   return migrateStaffIdsSequentially({
@@ -424,6 +452,8 @@ export function mergeStoresByUpdatedAt(
     salaryPayouts,
     oldEmployees,
     recentlyDeleted,
+    ownerProfile,
+    ownerAttendance,
     submittedLeads,
     staffMessages,
     tombstones,

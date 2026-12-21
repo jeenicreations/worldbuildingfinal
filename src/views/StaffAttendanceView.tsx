@@ -5,11 +5,13 @@ import {
   Camera,
   CheckCircle2,
   Clock,
+  MapPin,
   MessageCircle,
   Play,
   Plus,
   ScanFace,
   Search,
+  ShieldCheck,
   Sparkles,
   Trash2,
   UserCheck,
@@ -36,6 +38,8 @@ import {
   AttendanceRecord,
   AttendanceRosterEntry,
   OldEmployeeRecord,
+  OwnerLiveAttendanceRecord,
+  OwnerProfile,
   StaffProfile,
 } from '../types';
 import {
@@ -67,9 +71,12 @@ interface StaffAttendanceViewProps {
   staffById: Map<number, StaffProfile>;
   dailyAttendance: Record<string, Record<string, AttendanceRecord>>;
   oldEmployees?: OldEmployeeRecord[];
+  ownerProfile?: OwnerProfile;
+  ownerAttendance?: Record<string, OwnerLiveAttendanceRecord>;
   settings: AppSettings;
   accessRole?: AccessRole;
   yesterdayTopPerformer?: { name: string; amount: number } | null;
+  onNavigateToOwnerDetails?: () => void;
   onAddStaffToAttendance: (staffId: number) => { ok: boolean; error?: string };
   onPopulateAllStaffToAttendance?: () => number;
   onCheckInCapture: (
@@ -114,9 +121,12 @@ export const StaffAttendanceView: React.FC<StaffAttendanceViewProps> = ({
   staffById,
   dailyAttendance,
   oldEmployees = [],
+  ownerProfile,
+  ownerAttendance = {},
   settings,
   accessRole = 'owner',
   yesterdayTopPerformer,
+  onNavigateToOwnerDetails,
   onAddStaffToAttendance,
   onPopulateAllStaffToAttendance,
   onCheckInCapture,
@@ -269,6 +279,65 @@ export const StaffAttendanceView: React.FC<StaffAttendanceViewProps> = ({
           </div>
         </div>
       </div>
+
+      {/* Linked Owner Live Location (GPS) Status Strip */}
+      {(() => {
+        const ownerRec = ownerAttendance[selectedDate];
+        const gps = ownerRec?.checkOutGps || ownerRec?.checkInGps;
+        return (
+          <div className="rounded-2xl bg-white border border-gray-200 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 shadow-2xs">
+            <div className="flex items-center gap-3 min-w-0">
+              {ownerProfile?.photo ? (
+                <img
+                  src={ownerProfile.photo}
+                  alt="Owner"
+                  className="h-9 w-9 rounded-full object-cover border border-[#0D0D0D] shrink-0"
+                />
+              ) : (
+                <div className="h-9 w-9 rounded-full bg-[#0D0D0D] text-white flex items-center justify-center shrink-0">
+                  <ShieldCheck className="h-4 w-4 text-[#D4AF37]" />
+                </div>
+              )}
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-xs font-extrabold uppercase tracking-wider text-[#0D0D0D]">
+                    Owner Live GPS Attendance
+                  </span>
+                  {ownerRec ? (
+                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-[#16A34A] text-white">
+                      {ownerRec.status}
+                    </span>
+                  ) : (
+                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-gray-100 text-neutral-600">
+                      Not Marked
+                    </span>
+                  )}
+                </div>
+                <div className="text-[11px] text-neutral-600 tabular-nums truncate">
+                  {ownerRec
+                    ? `In: ${ownerRec.checkInTime || '—'} • Out: ${ownerRec.checkOutTime || 'Pending'}${
+                        gps ? ` • GPS ${gps.lat.toFixed(4)}, ${gps.lng.toFixed(4)} (${gps.distanceMeters}m)` : ''
+                      }`
+                    : ownerProfile?.phone
+                    ? `Phone: ${ownerProfile.phone}`
+                    : 'Open Owner Details to set photo, phone & mark Live GPS'}
+                </div>
+              </div>
+            </div>
+
+            {onNavigateToOwnerDetails && (
+              <button
+                type="button"
+                onClick={onNavigateToOwnerDetails}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-extrabold bg-[#0D0D0D] text-white hover:bg-neutral-800 cursor-pointer shrink-0 self-start sm:self-center"
+              >
+                <MapPin className="h-3.5 w-3.5 text-[#D4AF37]" />
+                Owner Details
+              </button>
+            )}
+          </div>
+        );
+      })()}
 
       {/* 11:00 AM IST Automatic WhatsApp Absence Enquiry Banner */}
       {isPast11AmToday && overdue11AmStaff.length > 0 && (

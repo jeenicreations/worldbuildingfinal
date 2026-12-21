@@ -1,6 +1,29 @@
 export type AccessRole = 'owner' | 'manager' | 'vault';
 export type AttendanceStatus = 'Present' | 'Absent';
-export type AttendanceCaptureMethod = 'Manual Snap' | 'Auto Face Kiosk' | 'Owner Direct';
+export type AttendanceCaptureMethod =
+  | 'Manual Snap'
+  | 'Auto Face Kiosk'
+  | 'Owner Direct'
+  | 'Owner GPS';
+
+export interface OwnerProfile {
+  photo: string; // Crisp portrait/square image data URL
+  phone: string; // 10-digit or formatted phone number
+  updatedAt?: number;
+}
+
+export interface OwnerLiveAttendanceRecord {
+  date: string; // YYYY-MM-DD
+  status: 'Live Location Recorded ✓';
+  checkInTime?: string;
+  checkInTimestamp?: string;
+  checkInGps?: AttendanceGpsPing;
+  checkOutTime?: string;
+  checkOutTimestamp?: string;
+  checkOutGps?: AttendanceGpsPing;
+  totalDuration?: string;
+  updatedAt?: number;
+}
 
 export type GuardianRelation = 'Father' | 'Mother' | 'Brother' | 'Husband' | 'Others';
 
@@ -62,6 +85,7 @@ export type NavSection =
   | 'own-staff-attendance'
   | 'office-radar'
   | 'staff-details'
+  | 'owner-details'
   | 'salary-payouts'
   | 'old-employees'
   | 'recently-deleted'
@@ -283,6 +307,8 @@ export interface AppDataStore {
   salaryPayouts: SalaryPayout[];
   oldEmployees: OldEmployeeRecord[];
   recentlyDeleted: RecentlyDeletedItem[];
+  ownerProfile?: OwnerProfile;
+  ownerAttendance?: Record<string, OwnerLiveAttendanceRecord>;
   submittedLeads?: EditorSubmittedLead[];
   staffMessages?: StaffChatMessage[];
   tombstones?: Record<string, number>;

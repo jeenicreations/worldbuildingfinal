@@ -17,6 +17,8 @@ import {
   EditorDailyVideoDetail,
   EditorProfile,
   OldEmployeeRecord,
+  OwnerLiveAttendanceRecord,
+  OwnerProfile,
   RecentlyDeletedItem,
   SalaryPayout,
   StaffLiveRadarStatus,
@@ -176,6 +178,19 @@ export function buildFirestoreCollectionDocs(
     updatedAt: Date.now(),
   });
 
+  if (store.ownerProfile) {
+    put(COLLECTIONS.meta, 'ownerProfile', {
+      photo: store.ownerProfile.photo || '',
+      phone: store.ownerProfile.phone || '',
+      updatedAt: store.ownerProfile.updatedAt || 0,
+    });
+  }
+
+  put(COLLECTIONS.meta, 'ownerAttendance', {
+    map: store.ownerAttendance || {},
+    updatedAt: Date.now(),
+  });
+
   for (const sp of store.staffProfiles) {
     put(COLLECTIONS.staffProfiles, String(sp.id), sp as unknown as Record<string, unknown>);
   }
@@ -277,6 +292,8 @@ function reconstructStoreFromRawMaps(
   const mainMeta = metaMap?.get('main');
   const tombDoc = metaMap?.get('tombstones');
   const radarDoc = metaMap?.get('radar');
+  const ownerProfileDoc = metaMap?.get('ownerProfile');
+  const ownerAttendanceDoc = metaMap?.get('ownerAttendance');
 
   const staffProfiles = Array.from(rawCollections.get(COLLECTIONS.staffProfiles)?.values() || []).map(
     (d) => d as unknown as StaffProfile
@@ -385,6 +402,20 @@ function reconstructStoreFromRawMaps(
       salaryPayouts,
       oldEmployees,
       recentlyDeleted,
+      ...(ownerProfileDoc
+        ? {
+            ownerProfile: {
+              photo: String(ownerProfileDoc.photo || ''),
+              phone: String(ownerProfileDoc.phone || ''),
+              updatedAt:
+                typeof ownerProfileDoc.updatedAt === 'number' ? ownerProfileDoc.updatedAt : 0,
+            } as OwnerProfile,
+          }
+        : {}),
+      ownerAttendance:
+        ownerAttendanceDoc?.map && typeof ownerAttendanceDoc.map === 'object'
+          ? (ownerAttendanceDoc.map as Record<string, OwnerLiveAttendanceRecord>)
+          : {},
       submittedLeads,
       staffMessages,
       tombstones:
